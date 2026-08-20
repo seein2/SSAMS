@@ -2,6 +2,10 @@ spring:
   application:
     name: ssams
 
+  docker:
+    compose:
+      enabled: false
+
   jpa:
     open-in-view: false
     hibernate:
