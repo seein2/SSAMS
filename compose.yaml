@@ -1,0 +1,10 @@
+services:
+  mysql:
+    image: mysql:8.4.11
+    environment:
+      MYSQL_DATABASE: ssams
+      MYSQL_USER: ssams
+      MYSQL_PASSWORD: ssams-local-password
+      MYSQL_ROOT_PASSWORD: ssams-local-root-password
+    ports:
+      - '3306'
