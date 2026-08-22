@@ -8,6 +8,8 @@ CREATE TABLE app_user (
     email            VARCHAR(254) NULL,
     preferred_lang   VARCHAR(10)  NOT NULL DEFAULT 'ko',
     status           VARCHAR(30)  NOT NULL DEFAULT 'INVITED',
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
 
     PRIMARY KEY (id),
     CONSTRAINT uk_app_user_login_id UNIQUE (login_id)
@@ -24,6 +26,8 @@ CREATE TABLE child (
     swim_level   VARCHAR(20)   NOT NULL DEFAULT 'UNASSESSED',
     health_note  VARCHAR(1000) NULL,
     status       VARCHAR(30)   NOT NULL DEFAULT 'ACTIVE',
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
 
     PRIMARY KEY (id),
     CONSTRAINT fk_child_parent FOREIGN KEY (parent_id) REFERENCES app_user (id) ON DELETE RESTRICT,
