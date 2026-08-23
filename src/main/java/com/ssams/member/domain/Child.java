@@ -39,12 +39,12 @@ public class Child extends BaseTimeEntity {
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
-    @Column(name = "gender", nullable = true, length = 20)
+    @Column(name = "gender", nullable = true, length = 30)
     private Gender gender;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
-    @Column(name = "swim_level", nullable = false, length = 20)
+    @Column(name = "swim_level", nullable = false, length = 30)
     private SwimLevel swimLevel = SwimLevel.UNASSESSED;
 
     @Column(name = "health_note", nullable = true, length = 1000)
