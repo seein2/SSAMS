@@ -3,3 +3,9 @@ spring:
     url: ${MYSQL_URL}
     username: ${MYSQL_USER}
     password: ${MYSQL_PASSWORD}
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true
