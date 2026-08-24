@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>강사 홈 | SSAMS</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<main class="page-shell">
+    <section class="card">
+        <p class="eyebrow">COACH</p>
+        <h1>강사 화면</h1>
+        <p class="lead">강사 업무 화면입니다.</p>
+        <div class="actions">
+            <a class="button secondary" th:href="@{/}">홈</a>
+            <form th:action="@{/logout}" method="post">
+                <button class="button primary" type="submit">로그아웃</button>
+            </form>
+        </div>
+    </section>
+</main>
+</body>
+</html>
