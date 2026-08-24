@@ -16,6 +16,20 @@ spring:
   flyway:
     enabled: true
 
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
+      include-binding-errors: never
+
+server:
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        same-site: lax
+
 management:
   endpoints:
     web:
