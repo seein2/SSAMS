@@ -43,7 +43,7 @@ class CoreDomainPersistenceTest {
     @Test
     void oneParentCanOwnMultipleChildren() {
         // given: 학부모 한 명과 자녀 두 명
-        AppUser parent = saveParent("parent01");
+        AppUser parent = saveParent();
 
         childRepository.save(Child.create(parent, "첫째"));
         childRepository.save(Child.create(parent, "둘째"));
@@ -64,7 +64,7 @@ class CoreDomainPersistenceTest {
     @Test
     void enumValuesAreStoredAsStrings() {
         // given: 기본 Enum 값을 가진 학부모와 자녀
-        AppUser parent = saveParent("parent02");
+        AppUser parent = saveParent();
         Child child = childRepository.save(Child.create(parent, "테스트 학생"));
         entityManager.flush();
 
@@ -89,7 +89,7 @@ class CoreDomainPersistenceTest {
     @Test
     void referencedParentCannotBeDeleted() {
         // given: 자녀가 참조 중인 학부모
-        AppUser parent = saveParent("parent03");
+        AppUser parent = saveParent();
         childRepository.save(Child.create(parent, "테스트 학생"));
         Long parentId = parent.getId();
         entityManager.flush();
@@ -103,13 +103,9 @@ class CoreDomainPersistenceTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
-    private AppUser saveParent(String loginId) {
+    private AppUser saveParent() {
         return appUserRepository.save(
-                AppUser.createParent(
-                        loginId,
-                        "test-password-hash",
-                        "테스트 학부모"
-                )
+                AppUser.createInvitedParent("테스트 학부모", null, null)
         );
     }
 }

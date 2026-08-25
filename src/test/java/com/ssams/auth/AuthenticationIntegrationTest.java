@@ -4,6 +4,7 @@ import com.ssams.TestcontainersConfiguration;
 import com.ssams.auth.security.SsamsPrincipal;
 import com.ssams.member.domain.AppUser;
 import com.ssams.member.domain.UserStatus;
+import com.ssams.member.repository.AccountInvitationRepository;
 import com.ssams.member.repository.AppUserRepository;
 import com.ssams.member.repository.ChildRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,6 +57,9 @@ class AuthenticationIntegrationTest {
 	AppUserRepository appUserRepository;
 
 	@Autowired
+	AccountInvitationRepository accountInvitationRepository;
+
+	@Autowired
 	ChildRepository childRepository;
 
 	@Autowired
@@ -66,7 +70,8 @@ class AuthenticationIntegrationTest {
 
 	@BeforeEach
 	void cleanDatabase() {
-		// FK 제약을 지키기 위해 자녀를 먼저 삭제하고, 테스트마다 독립된 DB 상태를 만든다.
+		// FK 제약을 지키기 위해 초대와 자녀를 먼저 삭제한다.
+		accountInvitationRepository.deleteAllInBatch();
 		childRepository.deleteAllInBatch();
 		appUserRepository.deleteAllInBatch();
 	}
@@ -479,10 +484,9 @@ class AuthenticationIntegrationTest {
 	}
 
 	private AppUser saveActiveParent(String loginId, String rawPassword) {
-		// INVITED 학부모가 새 비밀번호를 설정해 ACTIVE가 되는 상태 전이를 재현한다.
-		String temporaryPassword = passwordEncoder.encode("Temporary-invitation-secret-123!");
-		AppUser parent = AppUser.createParent(loginId, temporaryPassword, "테스트 학부모");
-		parent.completeInvitation(passwordEncoder.encode(rawPassword));
+		// 자격증명이 없는 INVITED 학부모가 초대를 완료하는 상태 전이를 재현한다.
+		AppUser parent = AppUser.createInvitedParent("테스트 학부모", null, null);
+		parent.completeInvitation(loginId, passwordEncoder.encode(rawPassword), "ko");
 		return appUserRepository.saveAndFlush(parent);
 	}
 
@@ -492,7 +496,7 @@ class AuthenticationIntegrationTest {
 		AppUser user;
 
 		if (status == UserStatus.INVITED) {
-			user = AppUser.createParent(loginId, encodedPassword, "초대 학부모");
+			user = AppUser.createInvitedParent("초대 학부모", null, null);
 		} else {
 			user = AppUser.createAdmin(loginId, encodedPassword, "비활성 관리자");
 			if (status == UserStatus.SUSPENDED) {

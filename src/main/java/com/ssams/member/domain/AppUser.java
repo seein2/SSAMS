@@ -34,10 +34,10 @@ public class AppUser extends BaseTimeEntity {
     @Column(nullable = false, length = 30)
     private UserRole role;
 
-    @Column(name = "login_id", nullable = false, length = 100)
+    @Column(name = "login_id", length = 100)
     private String loginId;
 
-    @Column(name = "password_hash", nullable = false, length = 255)
+    @Column(name = "password_hash", length = 255)
     private String passwordHash;
 
     @Column(name = "name", nullable = false, length = 100)
@@ -60,13 +60,13 @@ public class AppUser extends BaseTimeEntity {
     protected AppUser() {
     }
 
-    // 학부모 계정 생성
-    public static AppUser createParent(String loginId, String encodedPassword, String name) {
+    // 초대 대기 중인 학부모 계정 생성
+    public static AppUser createInvitedParent(String name, String phone, String email) {
         AppUser user = new AppUser();
         user.role = UserRole.PARENT;
-        user.loginId = requireText(loginId, "loginId");
-        user.passwordHash = requireText(encodedPassword, "encodedPassword");
         user.name = requireText(name, "name");
+        user.phone = nullableText(phone);
+        user.email = nullableText(email);
         user.preferredLang = "ko";
         user.status = UserStatus.INVITED;
         return user;
@@ -97,13 +97,26 @@ public class AppUser extends BaseTimeEntity {
     }
 
     // 계정 활성화
-    public void completeInvitation(String encodedPassword) {
-        if (status != UserStatus.INVITED) {
-            throw new IllegalStateException("이미 활성화된 계정입니다. 상태: " + status);
+    public void completeInvitation(String loginId, String encodedPassword, String preferredLang) {
+        if (!isInvitedParent()) {
+            throw new IllegalStateException("초대 대기 중인 학부모 계정만 활성화할 수 있습니다.");
+        }
+        if (this.loginId != null || passwordHash != null) {
+            throw new IllegalStateException("초대 대기 계정에는 자격증명이 없어야 합니다.");
         }
 
-        passwordHash = requireText(encodedPassword, "encodedPassword");
+        String completedLoginId = requireText(loginId, "loginId");
+        String completedPasswordHash = requireText(encodedPassword, "encodedPassword");
+        String completedPreferredLang = requireSupportedLanguage(preferredLang);
+
+        this.loginId = completedLoginId;
+        passwordHash = completedPasswordHash;
+        this.preferredLang = completedPreferredLang;
         status = UserStatus.ACTIVE;
+    }
+
+    public boolean isInvitedParent() {
+        return role == UserRole.PARENT && status == UserStatus.INVITED;
     }
 
     // 계정 비활성화
@@ -117,6 +130,9 @@ public class AppUser extends BaseTimeEntity {
 
     // 계정 탈퇴
     public void withdraw() {
+        if (status == UserStatus.INVITED) {
+            throw new IllegalStateException("초대 대기 계정은 탈퇴 처리할 수 없습니다.");
+        }
         status = UserStatus.WITHDRAWN;
     }
 
@@ -130,6 +146,22 @@ public class AppUser extends BaseTimeEntity {
 
     public String getPasswordHash() {
         return passwordHash;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getPreferredLang() {
+        return preferredLang;
     }
 
     public UserRole getRole() {
@@ -146,5 +178,20 @@ public class AppUser extends BaseTimeEntity {
             throw new IllegalArgumentException(fieldName + " must not be blank");
         }
         return value;
+    }
+
+    private static String nullableText(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    private static String requireSupportedLanguage(String preferredLang) {
+        String language = requireText(preferredLang, "preferredLang");
+        if (!language.equals("ko") && !language.equals("en")) {
+            throw new IllegalArgumentException("지원하지 않는 언어입니다.");
+        }
+        return language;
     }
 }
