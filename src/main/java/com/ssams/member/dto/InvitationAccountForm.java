@@ -7,13 +7,13 @@ import jakarta.validation.constraints.Size;
 
 import java.nio.charset.StandardCharsets;
 
-public final class InvitationCompletionForm {
+public final class InvitationAccountForm {
 
     private static final int BCRYPT_MAX_PASSWORD_BYTES = 72;
 
-    @NotBlank(message = "초대 코드를 입력해 주세요.")
-    @Size(max = 128, message = "초대 정보를 확인해 주세요.")
-    private String invitationCode;
+    @NotBlank(message = "계정 설정 정보를 확인해 주세요.")
+    @Size(max = 128, message = "계정 설정 정보를 확인해 주세요.")
+    private String flowId;
 
     @NotBlank(message = "로그인 ID를 입력해 주세요.")
     @Size(min = 4, max = 50, message = "로그인 ID는 4자 이상 50자 이하로 입력해 주세요.")
@@ -24,23 +24,19 @@ public final class InvitationCompletionForm {
     private String loginId;
 
     @NotBlank(message = "비밀번호를 입력해 주세요.")
-    @Size(min = 10, max = 50, message = "비밀번호는 10자 이상 50자 이하로 입력해 주세요.")
+    @Size(min = 10, max = 72, message = "비밀번호는 10자 이상 72자 이하로 입력해 주세요.")
     private String password;
 
     @NotBlank(message = "비밀번호 확인을 입력해 주세요.")
-    @Size(max = 50, message = "비밀번호 확인은 50자 이하로 입력해 주세요.")
+    @Size(max = 72, message = "비밀번호 확인은 72자 이하로 입력해 주세요.")
     private String passwordConfirmation;
 
-    @NotBlank(message = "선호 언어를 선택해 주세요.")
-    @Pattern(regexp = "^(ko|en)$", message = "지원하는 언어를 선택해 주세요.")
-    private String preferredLanguage = "ko";
-
-    public String getInvitationCode() {
-        return invitationCode;
+    public String getFlowId() {
+        return flowId;
     }
 
-    public void setInvitationCode(String invitationCode) {
-        this.invitationCode = invitationCode;
+    public void setFlowId(String flowId) {
+        this.flowId = flowId;
     }
 
     public String getLoginId() {
@@ -67,14 +63,6 @@ public final class InvitationCompletionForm {
         this.passwordConfirmation = passwordConfirmation;
     }
 
-    public String getPreferredLanguage() {
-        return preferredLanguage;
-    }
-
-    public void setPreferredLanguage(String preferredLanguage) {
-        this.preferredLanguage = preferredLanguage;
-    }
-
     @AssertTrue(message = "비밀번호 확인이 일치하지 않습니다.")
     public boolean isPasswordConfirmationMatching() {
         if (password == null || passwordConfirmation == null) {
@@ -95,13 +83,12 @@ public final class InvitationCompletionForm {
     }
 
     public void clearSensitiveFields() {
-        invitationCode = null;
         password = null;
         passwordConfirmation = null;
     }
 
     @Override
     public String toString() {
-        return "InvitationCompletionForm{sensitiveFields=[REDACTED]}";
+        return "InvitationAccountForm{flowId=[REDACTED], sensitiveFields=[REDACTED]}";
     }
 }

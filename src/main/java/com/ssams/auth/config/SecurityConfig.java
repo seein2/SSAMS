@@ -45,8 +45,17 @@ public class SecurityConfig {
 		return http
 			.authenticationManager(authenticationManager)
 			.authorizeHttpRequests(authorize -> authorize
-				.requestMatchers(HttpMethod.GET, "/invitations/complete").permitAll()
-				.requestMatchers(HttpMethod.POST, "/invitations/complete").permitAll()
+				.requestMatchers(
+					HttpMethod.GET,
+					"/invitations/complete",
+					"/invitations/complete/account"
+				).anonymous()
+				.requestMatchers(
+					HttpMethod.POST,
+					"/invitations/complete/verify",
+					"/invitations/complete/account",
+					"/invitations/complete/restart"
+				).anonymous()
 				.requestMatchers(
 					"/", "/login", "/access-denied", "/error",
 					"/css/**", "/js/**", "/images/**", "/favicon.ico",

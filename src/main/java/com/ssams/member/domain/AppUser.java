@@ -97,7 +97,7 @@ public class AppUser extends BaseTimeEntity {
     }
 
     // 계정 활성화
-    public void completeInvitation(String loginId, String encodedPassword, String preferredLang) {
+    public void completeInvitation(String loginId, String encodedPassword) {
         if (!isInvitedParent()) {
             throw new IllegalStateException("초대 대기 중인 학부모 계정만 활성화할 수 있습니다.");
         }
@@ -107,11 +107,9 @@ public class AppUser extends BaseTimeEntity {
 
         String completedLoginId = requireText(loginId, "loginId");
         String completedPasswordHash = requireText(encodedPassword, "encodedPassword");
-        String completedPreferredLang = requireSupportedLanguage(preferredLang);
 
         this.loginId = completedLoginId;
         passwordHash = completedPasswordHash;
-        this.preferredLang = completedPreferredLang;
         status = UserStatus.ACTIVE;
     }
 
@@ -187,11 +185,4 @@ public class AppUser extends BaseTimeEntity {
         return value.trim();
     }
 
-    private static String requireSupportedLanguage(String preferredLang) {
-        String language = requireText(preferredLang, "preferredLang");
-        if (!language.equals("ko") && !language.equals("en")) {
-            throw new IllegalArgumentException("지원하지 않는 언어입니다.");
-        }
-        return language;
-    }
 }

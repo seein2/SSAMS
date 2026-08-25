@@ -16,8 +16,7 @@ body {
 }
 
 button,
-input,
-select {
+input {
     font: inherit;
 }
 
@@ -84,8 +83,7 @@ label {
     font-weight: 700;
 }
 
-input,
-select {
+input {
     width: 100%;
     padding: 13px 14px;
     border: 1px solid #b9ceda;
@@ -94,8 +92,7 @@ select {
     background: #fff;
 }
 
-input:focus,
-select:focus {
+input:focus {
     border-color: #0b89a8;
     outline: 3px solid rgba(11, 137, 168, 0.14);
 }

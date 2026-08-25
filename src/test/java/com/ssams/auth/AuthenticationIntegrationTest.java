@@ -486,7 +486,7 @@ class AuthenticationIntegrationTest {
 	private AppUser saveActiveParent(String loginId, String rawPassword) {
 		// 자격증명이 없는 INVITED 학부모가 초대를 완료하는 상태 전이를 재현한다.
 		AppUser parent = AppUser.createInvitedParent("테스트 학부모", null, null);
-		parent.completeInvitation(loginId, passwordEncoder.encode(rawPassword), "ko");
+		parent.completeInvitation(loginId, passwordEncoder.encode(rawPassword));
 		return appUserRepository.saveAndFlush(parent);
 	}
 

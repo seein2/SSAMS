@@ -93,26 +93,56 @@ class ParentInvitationTransactionService {
         invitationRepository.flush();
     }
 
-    @Transactional
-    void completeInvitation(
-            String tokenHash,
-            String loginId,
-            String rawPassword,
-            String preferredLanguage
-    ) {
+    @Transactional(readOnly = true)
+    VerificationReceipt verifyInvitation(String tokenHash, Duration completionGrantTtl) {
         AccountInvitationRepository.InvitationReference reference = invitationRepository
                 .findReferenceByTokenHash(tokenHash)
                 .orElseThrow(InvalidInvitationException::new);
+        AppUser parent = appUserRepository.findById(reference.getUserId())
+                .orElseThrow(InvalidInvitationException::new);
+        AccountInvitation invitation = invitationRepository.findById(reference.getInvitationId())
+                .orElseThrow(InvalidInvitationException::new);
+        LocalDateTime verifiedAt = now();
 
+        if (!Objects.equals(invitation.getUserId(), parent.getId())
+                || !parent.isInvitedParent()
+                || !invitation.isUsableAt(verifiedAt)) {
+            throw new InvalidInvitationException();
+        }
+
+        LocalDateTime grantValidUntil = verifiedAt.plus(completionGrantTtl);
+        if (invitation.getExpiresAt().isBefore(grantValidUntil)) {
+            grantValidUntil = invitation.getExpiresAt();
+        }
+
+        return new VerificationReceipt(
+                invitation.getId(),
+                parent.getId(),
+                grantValidUntil
+        );
+    }
+
+    @Transactional
+    void completeInvitation(
+            Long parentId,
+            Long invitationId,
+            LocalDateTime grantValidUntil,
+            String loginId,
+            String rawPassword
+    ) {
         // 모든 기존 계정의 초대 변경은 app_user -> account_invitation 순서로 잠근다.
-        AppUser parent = appUserRepository.findByIdForUpdate(reference.getUserId())
+        if (parentId == null || invitationId == null || grantValidUntil == null) {
+            throw new InvalidInvitationException();
+        }
+        AppUser parent = appUserRepository.findByIdForUpdate(parentId)
                 .orElseThrow(InvalidInvitationException::new);
         AccountInvitation invitation = invitationRepository
-                .findByIdForUpdate(reference.getInvitationId())
+                .findByIdForUpdate(invitationId)
                 .orElseThrow(InvalidInvitationException::new);
         LocalDateTime completedAt = now();
 
-        if (!Objects.equals(invitation.getUserId(), parent.getId())
+        if (!completedAt.isBefore(grantValidUntil)
+                || !Objects.equals(invitation.getUserId(), parent.getId())
                 || !parent.isInvitedParent()
                 || !invitation.isUsableAt(completedAt)) {
             throw new InvalidInvitationException();
@@ -123,7 +153,7 @@ class ParentInvitationTransactionService {
 
         // 평문 비밀번호 인코딩은 이 트랜잭션 서비스 한 곳에서만 수행한다.
         String encodedPassword = passwordEncoder.encode(rawPassword);
-        parent.completeInvitation(loginId, encodedPassword, preferredLanguage);
+        parent.completeInvitation(loginId, encodedPassword);
         invitation.accept(completedAt);
 
         // DB UNIQUE를 같은 트랜잭션 안에서 확인한다. 예외는 외부 facade에서 번역한다.
@@ -144,5 +174,8 @@ class ParentInvitationTransactionService {
     }
 
     record IssuanceReceipt(Long parentId, LocalDateTime expiresAt) {
+    }
+
+    record VerificationReceipt(Long invitationId, Long parentId, LocalDateTime validUntil) {
     }
 }

@@ -4,9 +4,14 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -21,25 +26,41 @@ public class ParentInvitationService {
     private static final int MIN_PASSWORD_CODE_POINTS = 10;
     private static final int MAX_BCRYPT_BYTES = 72;
     private static final Duration MAX_INVITATION_TTL = Duration.ofDays(7);
+    private static final Duration MAX_COMPLETION_GRANT_TTL = Duration.ofMinutes(30);
 
     private final ParentInvitationTransactionService transactionService;
     private final InvitationTokenService tokenService;
+    private final Clock clock;
     private final Duration invitationTtl;
+    private final Duration completionGrantTtl;
 
     public ParentInvitationService(
             ParentInvitationTransactionService transactionService,
             InvitationTokenService tokenService,
-            @Value("${ssams.invitation.ttl:PT72H}") Duration invitationTtl
+            Clock clock,
+            @Value("${ssams.invitation.ttl:PT72H}") Duration invitationTtl,
+            @Value("${ssams.invitation.completion-grant-ttl:PT10M}") Duration completionGrantTtl
     ) {
         this.transactionService = transactionService;
         this.tokenService = tokenService;
-        this.invitationTtl = requirePositiveTtl(invitationTtl);
+        this.clock = clock;
+        this.invitationTtl = requirePositiveDuration(
+                invitationTtl,
+                MAX_INVITATION_TTL,
+                "invitationTtl"
+        );
+        this.completionGrantTtl = requirePositiveDuration(
+                completionGrantTtl,
+                MAX_COMPLETION_GRANT_TTL,
+                "completionGrantTtl"
+        );
     }
 
     /**
      * Issue #5의 학생 등록 트랜잭션에서 재사용할 내부 계정 생성 유스케이스다.
      * 별도의 학부모 생성 HTTP 엔드포인트는 제공하지 않는다.
      */
+    @Transactional(propagation = Propagation.MANDATORY)
     public IssuedInvitation createInvitedParentAndIssue(
             String name,
             String phone,
@@ -79,30 +100,63 @@ public class ParentInvitationService {
         transactionService.revokeInvitations(parentId);
     }
 
+    public InvitationCompletionGrant verifyInvitation(String invitationCode) {
+        String normalizedCode = normalizeInvitationCode(invitationCode);
+        ParentInvitationTransactionService.VerificationReceipt receipt =
+                transactionService.verifyInvitation(
+                        tokenService.hash(normalizedCode),
+                        completionGrantTtl
+                );
+
+        return new InvitationCompletionGrant(
+                tokenService.generateRawToken(),
+                receipt.invitationId(),
+                receipt.parentId(),
+                receipt.validUntil()
+        );
+    }
+
+    public boolean isCompletionGrantUsable(InvitationCompletionGrant grant) {
+        return grant != null && grant.isUsableAt(now());
+    }
+
+    public boolean matchesCompletionFlow(
+            InvitationCompletionGrant grant,
+            String flowId
+    ) {
+        return grant != null && grant.matchesFlowId(flowId);
+    }
+
     public void completeInvitation(
-            String invitationCode,
+            InvitationCompletionGrant grant,
+            String flowId,
             String loginId,
             String password,
-            String passwordConfirmation,
-            String preferredLanguage
+            String passwordConfirmation
     ) {
-        String normalizedCode = normalizeInvitationCode(invitationCode);
+        requireUsableGrant(grant, flowId);
         String normalizedLoginId = normalizeLoginId(loginId);
         String validatedPassword = validatePassword(password, passwordConfirmation);
-        String normalizedLanguage = normalizePreferredLanguage(preferredLanguage);
 
         try {
             transactionService.completeInvitation(
-                    tokenService.hash(normalizedCode),
+                    grant.parentId(),
+                    grant.invitationId(),
+                    grant.getValidUntil(),
                     normalizedLoginId,
-                    validatedPassword,
-                    normalizedLanguage
+                    validatedPassword
             );
         } catch (DataIntegrityViolationException exception) {
             if (isLoginIdUniqueViolation(exception)) {
                 throw new LoginIdUnavailableException();
             }
             throw exception;
+        }
+    }
+
+    private void requireUsableGrant(InvitationCompletionGrant grant, String flowId) {
+        if (grant == null || !grant.matchesFlowId(flowId) || !grant.isUsableAt(now())) {
+            throw new InvalidInvitationException();
         }
     }
 
@@ -142,17 +196,6 @@ public class ParentInvitationService {
         return password;
     }
 
-    private static String normalizePreferredLanguage(String preferredLanguage) {
-        if (preferredLanguage == null) {
-            throw new InvalidInvitationInputException();
-        }
-        String normalized = preferredLanguage.strip().toLowerCase(Locale.ROOT);
-        if (!normalized.equals("ko") && !normalized.equals("en")) {
-            throw new InvalidInvitationInputException();
-        }
-        return normalized;
-    }
-
     private static String normalizeRequired(String value, int maxLength, String fieldName) {
         Objects.requireNonNull(value, fieldName + " must not be null");
         String normalized = value.strip();
@@ -173,14 +216,22 @@ public class ParentInvitationService {
         return normalized;
     }
 
-    private static Duration requirePositiveTtl(Duration ttl) {
-        Objects.requireNonNull(ttl, "invitationTtl must not be null");
-        if (ttl.isZero() || ttl.isNegative() || ttl.compareTo(MAX_INVITATION_TTL) > 0) {
+    private static Duration requirePositiveDuration(
+            Duration duration,
+            Duration maximum,
+            String propertyName
+    ) {
+        Objects.requireNonNull(duration, propertyName + " must not be null");
+        if (duration.isZero() || duration.isNegative() || duration.compareTo(maximum) > 0) {
             throw new IllegalArgumentException(
-                    "invitationTtl must be greater than zero and at most seven days"
+                    propertyName + " must be greater than zero and at most " + maximum
             );
         }
-        return ttl;
+        return duration;
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 
     private static boolean isLoginIdUniqueViolation(Throwable throwable) {

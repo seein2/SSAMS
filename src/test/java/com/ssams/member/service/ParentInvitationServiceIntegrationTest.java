@@ -19,7 +19,11 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -60,6 +64,9 @@ class ParentInvitationServiceIntegrationTest {
     JdbcTemplate jdbcTemplate;
 
     @Autowired
+    TransactionTemplate transactionTemplate;
+
+    @Autowired
     TestPasswordEncoder passwordEncoder;
 
     @AfterEach
@@ -72,7 +79,7 @@ class ParentInvitationServiceIntegrationTest {
 
     @Test
     void createsCredentiallessInvitedParentAndStoresOnlyTokenHash() {
-        IssuedInvitation issued = parentInvitationService.createInvitedParentAndIssue(
+        IssuedInvitation issued = issueParent(
                 "  테스트 학부모  ",
                 "  010-1234-5678  ",
                 "  parent@example.com  "
@@ -107,18 +114,78 @@ class ParentInvitationServiceIntegrationTest {
                 issued.getInvitationCode()
         );
         assertThat(rawTokenRows).isZero();
+
+        InvitationCompletionGrant grant = parentInvitationService.verifyInvitation(
+                issued.getInvitationCode()
+        );
+        assertThat(grant.getFlowId()).matches("[A-Za-z0-9_-]{43}");
+        assertThat(grant.getValidUntil()).isBeforeOrEqualTo(invitation.getExpiresAt());
+        assertThat(grant.toString())
+                .contains("flowId=[REDACTED]")
+                .doesNotContain(issued.getInvitationCode())
+                .doesNotContain(invitation.getTokenHash())
+                .doesNotContain(grant.getFlowId());
+    }
+
+    @Test
+    void initialIssuanceRequiresStudentRegistrationTransaction() {
+        assertThatThrownBy(() -> parentInvitationService.createInvitedParentAndIssue(
+                "트랜잭션 없는 학부모",
+                null,
+                null
+        )).isInstanceOf(IllegalTransactionStateException.class);
+
+        assertThat(appUserRepository.findAll()).isEmpty();
+        assertThat(invitationRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void verificationRejectsExpiredInvitation() {
+        IssuedInvitation issued = issueParent();
+        jdbcTemplate.update("""
+                UPDATE account_invitation
+                SET expires_at = created_at + INTERVAL 1 MICROSECOND
+                WHERE user_id = ?
+                """, issued.getParentId());
+
+        assertInvalidInvitation(() -> parentInvitationService.verifyInvitation(
+                issued.getInvitationCode()
+        ));
+    }
+
+    @Test
+    void verificationRejectsRevokedInvitation() {
+        IssuedInvitation issued = issueParent();
+        parentInvitationService.revokeInvitations(issued.getParentId());
+
+        assertInvalidInvitation(() -> parentInvitationService.verifyInvitation(
+                issued.getInvitationCode()
+        ));
+    }
+
+    @Test
+    void verificationRejectsAcceptedInvitation() {
+        IssuedInvitation issued = issueParent();
+        complete(issued.getInvitationCode(), "accepted.parent");
+
+        assertInvalidInvitation(() -> parentInvitationService.verifyInvitation(
+                issued.getInvitationCode()
+        ));
     }
 
     @Test
     void completesInvitationWithNormalizedLoginIdAndEncodedPassword() {
         IssuedInvitation issued = issueParent();
+        InvitationCompletionGrant grant = parentInvitationService.verifyInvitation(
+                "  " + issued.getInvitationCode() + "  "
+        );
 
         parentInvitationService.completeInvitation(
-                "  " + issued.getInvitationCode() + "  ",
+                grant,
+                grant.getFlowId(),
                 "  Parent.Account  ",
                 VALID_PASSWORD,
-                VALID_PASSWORD,
-                " EN "
+                VALID_PASSWORD
         );
 
         AppUser parent = findParent(issued.getParentId());
@@ -126,7 +193,7 @@ class ParentInvitationServiceIntegrationTest {
 
         assertThat(parent.getStatus()).isEqualTo(UserStatus.ACTIVE);
         assertThat(parent.getLoginId()).isEqualTo("parent.account");
-        assertThat(parent.getPreferredLang()).isEqualTo("en");
+        assertThat(parent.getPreferredLang()).isEqualTo("ko");
         assertThat(parent.getPasswordHash()).isNotEqualTo(VALID_PASSWORD);
         assertThat(passwordEncoder.matches(VALID_PASSWORD, parent.getPasswordHash())).isTrue();
         assertThat(invitation.getAcceptedAt()).isNotNull();
@@ -141,13 +208,16 @@ class ParentInvitationServiceIntegrationTest {
                 "테스트 관리자"
         ));
         IssuedInvitation issued = issueParent();
+        InvitationCompletionGrant grant = parentInvitationService.verifyInvitation(
+                issued.getInvitationCode()
+        );
 
         assertThatThrownBy(() -> parentInvitationService.completeInvitation(
-                issued.getInvitationCode(),
+                grant,
+                grant.getFlowId(),
                 "ALREADY.USED",
                 VALID_PASSWORD,
-                VALID_PASSWORD,
-                "ko"
+                VALID_PASSWORD
         ))
                 .isInstanceOf(LoginIdUnavailableException.class)
                 .hasMessage("사용할 수 없는 로그인 ID입니다.");
@@ -156,15 +226,54 @@ class ParentInvitationServiceIntegrationTest {
     }
 
     @Test
+    void mismatchedCompletionFlowDoesNotActivateParent() {
+        IssuedInvitation issued = issueParent();
+        InvitationCompletionGrant grant = parentInvitationService.verifyInvitation(
+                issued.getInvitationCode()
+        );
+
+        assertInvalidInvitation(() -> parentInvitationService.completeInvitation(
+                grant,
+                "different-completion-flow",
+                "flow.mismatch",
+                VALID_PASSWORD,
+                VALID_PASSWORD
+        ));
+
+        assertInvitationStillPending(issued.getParentId());
+    }
+
+    @Test
+    void expiredCompletionGrantDoesNotActivateParent() {
+        IssuedInvitation issued = issueParent();
+        InvitationCompletionGrant verified = parentInvitationService.verifyInvitation(
+                issued.getInvitationCode()
+        );
+        InvitationCompletionGrant expired = new InvitationCompletionGrant(
+                "expired-completion-flow",
+                verified.invitationId(),
+                verified.parentId(),
+                LocalDateTime.now(ZoneOffset.UTC).minusSeconds(1)
+        );
+
+        assertInvalidInvitation(() -> complete(expired, "expired.grant"));
+
+        assertInvitationStillPending(issued.getParentId());
+    }
+
+    @Test
     void expiredInvitationFailsWithGenericErrorAndDoesNotActivateParent() {
         IssuedInvitation issued = issueParent();
+        InvitationCompletionGrant grant = parentInvitationService.verifyInvitation(
+                issued.getInvitationCode()
+        );
         jdbcTemplate.update("""
                 UPDATE account_invitation
                 SET expires_at = created_at + INTERVAL 1 MICROSECOND
                 WHERE user_id = ?
                 """, issued.getParentId());
 
-        assertInvalidInvitation(() -> complete(issued.getInvitationCode(), "expired.parent"));
+        assertInvalidInvitation(() -> complete(grant, "expired.parent"));
 
         assertInvitationStillPending(issued.getParentId());
     }
@@ -172,9 +281,12 @@ class ParentInvitationServiceIntegrationTest {
     @Test
     void revokedInvitationFailsWithGenericError() {
         IssuedInvitation issued = issueParent();
+        InvitationCompletionGrant grant = parentInvitationService.verifyInvitation(
+                issued.getInvitationCode()
+        );
         parentInvitationService.revokeInvitations(issued.getParentId());
 
-        assertInvalidInvitation(() -> complete(issued.getInvitationCode(), "revoked.parent"));
+        assertInvalidInvitation(() -> complete(grant, "revoked.parent"));
 
         AppUser parent = findParent(issued.getParentId());
         AccountInvitation invitation = findOnlyInvitation();
@@ -188,11 +300,14 @@ class ParentInvitationServiceIntegrationTest {
     @Test
     void reissueRevokesOldCodeAndOnlyReplacementCanBeCompleted() {
         IssuedInvitation original = issueParent();
+        InvitationCompletionGrant originalGrant = parentInvitationService.verifyInvitation(
+                original.getInvitationCode()
+        );
         IssuedInvitation replacement = parentInvitationService.reissueInvitation(
                 original.getParentId()
         );
 
-        assertInvalidInvitation(() -> complete(original.getInvitationCode(), "old.code.parent"));
+        assertInvalidInvitation(() -> complete(originalGrant, "old.code.parent"));
         complete(replacement.getInvitationCode(), "replacement.parent");
 
         List<AccountInvitation> invitations = invitationRepository.findAll();
@@ -210,9 +325,15 @@ class ParentInvitationServiceIntegrationTest {
     @Test
     void acceptedInvitationCannotBeReusedAndReturnsGenericError() {
         IssuedInvitation issued = issueParent();
-        complete(issued.getInvitationCode(), "first.parent");
+        InvitationCompletionGrant firstGrant = parentInvitationService.verifyInvitation(
+                issued.getInvitationCode()
+        );
+        InvitationCompletionGrant secondGrant = parentInvitationService.verifyInvitation(
+                issued.getInvitationCode()
+        );
+        complete(firstGrant, "first.parent");
 
-        assertInvalidInvitation(() -> complete(issued.getInvitationCode(), "second.parent"));
+        assertInvalidInvitation(() -> complete(secondGrant, "second.parent"));
 
         AppUser parent = findParent(issued.getParentId());
         AccountInvitation invitation = findOnlyInvitation();
@@ -225,9 +346,12 @@ class ParentInvitationServiceIntegrationTest {
     @Test
     void passwordEncoderFailureRollsBackAccountAndInvitationChanges() {
         IssuedInvitation issued = issueParent();
+        InvitationCompletionGrant grant = parentInvitationService.verifyInvitation(
+                issued.getInvitationCode()
+        );
         passwordEncoder.failNextEncoding();
 
-        assertThatThrownBy(() -> complete(issued.getInvitationCode(), "encoder.failure"))
+        assertThatThrownBy(() -> complete(grant, "encoder.failure"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("forced password encoding failure");
 
@@ -480,20 +604,27 @@ class ParentInvitationServiceIntegrationTest {
     }
 
     private IssuedInvitation issueParent() {
-        return parentInvitationService.createInvitedParentAndIssue(
-                "테스트 학부모",
-                null,
-                null
+        return issueParent("테스트 학부모", null, null);
+    }
+
+    private IssuedInvitation issueParent(String name, String phone, String email) {
+        return transactionTemplate.execute(status ->
+                parentInvitationService.createInvitedParentAndIssue(name, phone, email)
         );
     }
 
     private void complete(String invitationCode, String loginId) {
+        InvitationCompletionGrant grant = parentInvitationService.verifyInvitation(invitationCode);
+        complete(grant, loginId);
+    }
+
+    private void complete(InvitationCompletionGrant grant, String loginId) {
         parentInvitationService.completeInvitation(
-                invitationCode,
+                grant,
+                grant.getFlowId(),
                 loginId,
                 VALID_PASSWORD,
-                VALID_PASSWORD,
-                "ko"
+                VALID_PASSWORD
         );
     }
 
