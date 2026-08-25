@@ -1,0 +1,576 @@
+package com.ssams.member.service;
+
+import com.ssams.TestcontainersConfiguration;
+import com.ssams.member.domain.AccountInvitation;
+import com.ssams.member.domain.AppUser;
+import com.ssams.member.domain.UserRole;
+import com.ssams.member.domain.UserStatus;
+import com.ssams.member.repository.AccountInvitationRepository;
+import com.ssams.member.repository.AppUserRepository;
+import com.ssams.member.repository.ChildRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@Import({
+        TestcontainersConfiguration.class,
+        ParentInvitationServiceIntegrationTest.PasswordEncoderTestConfiguration.class
+})
+@SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
+class ParentInvitationServiceIntegrationTest {
+
+    private static final String VALID_PASSWORD = "safe-password-123";
+    private static final String INVALID_INVITATION_MESSAGE = "초대 정보를 확인해 주세요.";
+
+    @Autowired
+    ParentInvitationService parentInvitationService;
+
+    @Autowired
+    InvitationTokenService invitationTokenService;
+
+    @Autowired
+    AccountInvitationRepository invitationRepository;
+
+    @Autowired
+    AppUserRepository appUserRepository;
+
+    @Autowired
+    ChildRepository childRepository;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    TestPasswordEncoder passwordEncoder;
+
+    @AfterEach
+    void cleanDatabase() {
+        passwordEncoder.reset();
+        invitationRepository.deleteAllInBatch();
+        childRepository.deleteAllInBatch();
+        appUserRepository.deleteAllInBatch();
+    }
+
+    @Test
+    void createsCredentiallessInvitedParentAndStoresOnlyTokenHash() {
+        IssuedInvitation issued = parentInvitationService.createInvitedParentAndIssue(
+                "  테스트 학부모  ",
+                "  010-1234-5678  ",
+                "  parent@example.com  "
+        );
+
+        AppUser parent = findParent(issued.getParentId());
+        AccountInvitation invitation = findOnlyInvitation();
+
+        assertThat(parent.getRole()).isEqualTo(UserRole.PARENT);
+        assertThat(parent.getStatus()).isEqualTo(UserStatus.INVITED);
+        assertThat(parent.getLoginId()).isNull();
+        assertThat(parent.getPasswordHash()).isNull();
+        assertThat(parent.getName()).isEqualTo("테스트 학부모");
+        assertThat(parent.getPhone()).isEqualTo("010-1234-5678");
+        assertThat(parent.getEmail()).isEqualTo("parent@example.com");
+        assertThat(parent.getPreferredLang()).isEqualTo("ko");
+
+        assertThat(issued.getInvitationCode()).matches("[A-Za-z0-9_-]{43}");
+        assertThat(issued.toString())
+                .contains("invitationCode=[REDACTED]")
+                .doesNotContain(issued.getInvitationCode());
+        assertThat(invitation.getTokenHash())
+                .isEqualTo(invitationTokenService.hash(issued.getInvitationCode()))
+                .isNotEqualTo(issued.getInvitationCode());
+        assertThat(invitation.getAcceptedAt()).isNull();
+        assertThat(invitation.getRevokedAt()).isNull();
+        assertThat(invitation.getExpiresAt()).isEqualTo(issued.getExpiresAt());
+
+        Integer rawTokenRows = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM account_invitation WHERE token_hash = ?",
+                Integer.class,
+                issued.getInvitationCode()
+        );
+        assertThat(rawTokenRows).isZero();
+    }
+
+    @Test
+    void completesInvitationWithNormalizedLoginIdAndEncodedPassword() {
+        IssuedInvitation issued = issueParent();
+
+        parentInvitationService.completeInvitation(
+                "  " + issued.getInvitationCode() + "  ",
+                "  Parent.Account  ",
+                VALID_PASSWORD,
+                VALID_PASSWORD,
+                " EN "
+        );
+
+        AppUser parent = findParent(issued.getParentId());
+        AccountInvitation invitation = findOnlyInvitation();
+
+        assertThat(parent.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(parent.getLoginId()).isEqualTo("parent.account");
+        assertThat(parent.getPreferredLang()).isEqualTo("en");
+        assertThat(parent.getPasswordHash()).isNotEqualTo(VALID_PASSWORD);
+        assertThat(passwordEncoder.matches(VALID_PASSWORD, parent.getPasswordHash())).isTrue();
+        assertThat(invitation.getAcceptedAt()).isNotNull();
+        assertThat(invitation.getRevokedAt()).isNull();
+    }
+
+    @Test
+    void duplicateLoginIdLeavesParentAndInvitationUnchanged() {
+        appUserRepository.saveAndFlush(AppUser.createAdmin(
+                "already.used",
+                passwordEncoder.encode(VALID_PASSWORD),
+                "테스트 관리자"
+        ));
+        IssuedInvitation issued = issueParent();
+
+        assertThatThrownBy(() -> parentInvitationService.completeInvitation(
+                issued.getInvitationCode(),
+                "ALREADY.USED",
+                VALID_PASSWORD,
+                VALID_PASSWORD,
+                "ko"
+        ))
+                .isInstanceOf(LoginIdUnavailableException.class)
+                .hasMessage("사용할 수 없는 로그인 ID입니다.");
+
+        assertInvitationStillPending(issued.getParentId());
+    }
+
+    @Test
+    void expiredInvitationFailsWithGenericErrorAndDoesNotActivateParent() {
+        IssuedInvitation issued = issueParent();
+        jdbcTemplate.update("""
+                UPDATE account_invitation
+                SET expires_at = created_at + INTERVAL 1 MICROSECOND
+                WHERE user_id = ?
+                """, issued.getParentId());
+
+        assertInvalidInvitation(() -> complete(issued.getInvitationCode(), "expired.parent"));
+
+        assertInvitationStillPending(issued.getParentId());
+    }
+
+    @Test
+    void revokedInvitationFailsWithGenericError() {
+        IssuedInvitation issued = issueParent();
+        parentInvitationService.revokeInvitations(issued.getParentId());
+
+        assertInvalidInvitation(() -> complete(issued.getInvitationCode(), "revoked.parent"));
+
+        AppUser parent = findParent(issued.getParentId());
+        AccountInvitation invitation = findOnlyInvitation();
+        assertThat(parent.getStatus()).isEqualTo(UserStatus.INVITED);
+        assertThat(parent.getLoginId()).isNull();
+        assertThat(parent.getPasswordHash()).isNull();
+        assertThat(invitation.getAcceptedAt()).isNull();
+        assertThat(invitation.getRevokedAt()).isNotNull();
+    }
+
+    @Test
+    void reissueRevokesOldCodeAndOnlyReplacementCanBeCompleted() {
+        IssuedInvitation original = issueParent();
+        IssuedInvitation replacement = parentInvitationService.reissueInvitation(
+                original.getParentId()
+        );
+
+        assertInvalidInvitation(() -> complete(original.getInvitationCode(), "old.code.parent"));
+        complete(replacement.getInvitationCode(), "replacement.parent");
+
+        List<AccountInvitation> invitations = invitationRepository.findAll();
+        AccountInvitation oldInvitation = findByRawCode(invitations, original.getInvitationCode());
+        AccountInvitation newInvitation = findByRawCode(invitations, replacement.getInvitationCode());
+
+        assertThat(invitations).hasSize(2);
+        assertThat(oldInvitation.getRevokedAt()).isNotNull();
+        assertThat(oldInvitation.getAcceptedAt()).isNull();
+        assertThat(newInvitation.getRevokedAt()).isNull();
+        assertThat(newInvitation.getAcceptedAt()).isNotNull();
+        assertThat(findParent(original.getParentId()).getStatus()).isEqualTo(UserStatus.ACTIVE);
+    }
+
+    @Test
+    void acceptedInvitationCannotBeReusedAndReturnsGenericError() {
+        IssuedInvitation issued = issueParent();
+        complete(issued.getInvitationCode(), "first.parent");
+
+        assertInvalidInvitation(() -> complete(issued.getInvitationCode(), "second.parent"));
+
+        AppUser parent = findParent(issued.getParentId());
+        AccountInvitation invitation = findOnlyInvitation();
+        assertThat(parent.getLoginId()).isEqualTo("first.parent");
+        assertThat(parent.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(invitation.getAcceptedAt()).isNotNull();
+        assertThat(invitation.getRevokedAt()).isNull();
+    }
+
+    @Test
+    void passwordEncoderFailureRollsBackAccountAndInvitationChanges() {
+        IssuedInvitation issued = issueParent();
+        passwordEncoder.failNextEncoding();
+
+        assertThatThrownBy(() -> complete(issued.getInvitationCode(), "encoder.failure"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("forced password encoding failure");
+
+        assertInvitationStillPending(issued.getParentId());
+    }
+
+    @Test
+    void concurrentCompletionOfSameInvitationHasExactlyOneSuccess() throws Exception {
+        IssuedInvitation issued = issueParent();
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<Boolean> first = executor.submit(() -> completeConcurrently(
+                    ready,
+                    start,
+                    issued.getInvitationCode(),
+                    "race.parent.a"
+            ));
+            Future<Boolean> second = executor.submit(() -> completeConcurrently(
+                    ready,
+                    start,
+                    issued.getInvitationCode(),
+                    "race.parent.b"
+            ));
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            List<Boolean> results = List.of(
+                    first.get(10, TimeUnit.SECONDS),
+                    second.get(10, TimeUnit.SECONDS)
+            );
+
+            assertThat(results).containsExactlyInAnyOrder(true, false);
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+
+        AppUser parent = findParent(issued.getParentId());
+        AccountInvitation invitation = findOnlyInvitation();
+        assertThat(parent.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(parent.getLoginId()).isIn("race.parent.a", "race.parent.b");
+        assertThat(parent.getPasswordHash()).isNotNull();
+        assertThat(invitation.getAcceptedAt()).isNotNull();
+        assertThat(invitation.getRevokedAt()).isNull();
+        assertThat(appUserRepository.existsByLoginId("race.parent.a"))
+                .isNotEqualTo(appUserRepository.existsByLoginId("race.parent.b"));
+    }
+
+    @Test
+    void concurrentDifferentInvitationsCannotClaimSameLoginId() throws Exception {
+        IssuedInvitation firstInvitation = issueParent();
+        IssuedInvitation secondInvitation = issueParent();
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<Boolean> first = executor.submit(() -> completeSameLoginConcurrently(
+                    ready, start, firstInvitation.getInvitationCode()
+            ));
+            Future<Boolean> second = executor.submit(() -> completeSameLoginConcurrently(
+                    ready, start, secondInvitation.getInvitationCode()
+            ));
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            assertThat(List.of(
+                    first.get(10, TimeUnit.SECONDS),
+                    second.get(10, TimeUnit.SECONDS)
+            )).containsExactlyInAnyOrder(true, false);
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+
+        List<AppUser> parents = appUserRepository.findAll();
+        assertThat(parents).filteredOn(parent -> parent.getStatus() == UserStatus.ACTIVE)
+                .singleElement()
+                .extracting(AppUser::getLoginId)
+                .isEqualTo("shared.parent");
+        assertThat(parents).filteredOn(parent -> parent.getStatus() == UserStatus.INVITED)
+                .singleElement()
+                .satisfies(parent -> {
+                    assertThat(parent.getLoginId()).isNull();
+                    assertThat(parent.getPasswordHash()).isNull();
+                });
+        assertThat(invitationRepository.findAll())
+                .filteredOn(invitation -> invitation.getAcceptedAt() != null)
+                .hasSize(1);
+    }
+
+    @Test
+    void concurrentAcceptanceAndReissueLeaveOneConsistentOutcome() throws Exception {
+        IssuedInvitation issued = issueParent();
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<Boolean> acceptance = executor.submit(() -> {
+                awaitRaceStart(ready, start);
+                try {
+                    complete(issued.getInvitationCode(), "accept.reissue");
+                    return true;
+                } catch (InvalidInvitationException exception) {
+                    return false;
+                }
+            });
+            Future<Boolean> reissue = executor.submit(() -> {
+                awaitRaceStart(ready, start);
+                try {
+                    parentInvitationService.reissueInvitation(issued.getParentId());
+                    return true;
+                } catch (InvalidInvitationTargetException exception) {
+                    return false;
+                }
+            });
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            assertThat(List.of(
+                    acceptance.get(10, TimeUnit.SECONDS),
+                    reissue.get(10, TimeUnit.SECONDS)
+            )).containsExactlyInAnyOrder(true, false);
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+
+        AppUser parent = findParent(issued.getParentId());
+        List<AccountInvitation> invitations = invitationRepository.findAll();
+        if (parent.getStatus() == UserStatus.ACTIVE) {
+            assertThat(invitations).singleElement().satisfies(invitation -> {
+                assertThat(invitation.getAcceptedAt()).isNotNull();
+                assertThat(invitation.getRevokedAt()).isNull();
+            });
+        } else {
+            assertThat(parent.getStatus()).isEqualTo(UserStatus.INVITED);
+            assertThat(invitations).hasSize(2);
+            assertThat(findByRawCode(invitations, issued.getInvitationCode()).getRevokedAt())
+                    .isNotNull();
+            assertThat(invitations)
+                    .filteredOn(invitation -> invitation.getRevokedAt() == null)
+                    .singleElement()
+                    .satisfies(invitation -> assertThat(invitation.getAcceptedAt()).isNull());
+        }
+    }
+
+    @Test
+    void concurrentAcceptanceAndRevocationLeaveOneTerminalState() throws Exception {
+        IssuedInvitation issued = issueParent();
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<Boolean> acceptance = executor.submit(() -> {
+                awaitRaceStart(ready, start);
+                try {
+                    complete(issued.getInvitationCode(), "accept.revoke");
+                    return true;
+                } catch (InvalidInvitationException exception) {
+                    return false;
+                }
+            });
+            Future<Boolean> revocation = executor.submit(() -> {
+                awaitRaceStart(ready, start);
+                try {
+                    parentInvitationService.revokeInvitations(issued.getParentId());
+                    return true;
+                } catch (InvalidInvitationTargetException exception) {
+                    return false;
+                }
+            });
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            assertThat(List.of(
+                    acceptance.get(10, TimeUnit.SECONDS),
+                    revocation.get(10, TimeUnit.SECONDS)
+            )).containsExactlyInAnyOrder(true, false);
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+
+        AppUser parent = findParent(issued.getParentId());
+        AccountInvitation invitation = findOnlyInvitation();
+        assertThat(invitation.getAcceptedAt() != null)
+                .isNotEqualTo(invitation.getRevokedAt() != null);
+        if (parent.getStatus() == UserStatus.ACTIVE) {
+            assertThat(invitation.getAcceptedAt()).isNotNull();
+        } else {
+            assertThat(parent.getStatus()).isEqualTo(UserStatus.INVITED);
+            assertThat(invitation.getRevokedAt()).isNotNull();
+        }
+    }
+
+    private boolean completeConcurrently(
+            CountDownLatch ready,
+            CountDownLatch start,
+            String invitationCode,
+            String loginId
+    ) throws InterruptedException {
+        ready.countDown();
+        if (!start.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("concurrent test did not start in time");
+        }
+        try {
+            complete(invitationCode, loginId);
+            return true;
+        } catch (InvalidInvitationException exception) {
+            assertThat(exception).hasMessage(INVALID_INVITATION_MESSAGE);
+            return false;
+        }
+    }
+
+    private boolean completeSameLoginConcurrently(
+            CountDownLatch ready,
+            CountDownLatch start,
+            String invitationCode
+    ) throws InterruptedException {
+        ready.countDown();
+        if (!start.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("concurrent test did not start in time");
+        }
+        try {
+            complete(invitationCode, "shared.parent");
+            return true;
+        } catch (LoginIdUnavailableException exception) {
+            return false;
+        }
+    }
+
+    private void awaitRaceStart(CountDownLatch ready, CountDownLatch start)
+            throws InterruptedException {
+        ready.countDown();
+        if (!start.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("concurrent test did not start in time");
+        }
+    }
+
+    private IssuedInvitation issueParent() {
+        return parentInvitationService.createInvitedParentAndIssue(
+                "테스트 학부모",
+                null,
+                null
+        );
+    }
+
+    private void complete(String invitationCode, String loginId) {
+        parentInvitationService.completeInvitation(
+                invitationCode,
+                loginId,
+                VALID_PASSWORD,
+                VALID_PASSWORD,
+                "ko"
+        );
+    }
+
+    private void assertInvitationStillPending(Long parentId) {
+        AppUser parent = findParent(parentId);
+        AccountInvitation invitation = findOnlyInvitation();
+        assertThat(parent.getStatus()).isEqualTo(UserStatus.INVITED);
+        assertThat(parent.getLoginId()).isNull();
+        assertThat(parent.getPasswordHash()).isNull();
+        assertThat(invitation.getAcceptedAt()).isNull();
+    }
+
+    private void assertInvalidInvitation(Runnable action) {
+        assertThatThrownBy(action::run)
+                .isInstanceOf(InvalidInvitationException.class)
+                .hasMessage(INVALID_INVITATION_MESSAGE);
+    }
+
+    private AppUser findParent(Long parentId) {
+        return appUserRepository.findById(parentId).orElseThrow();
+    }
+
+    private AccountInvitation findOnlyInvitation() {
+        return invitationRepository.findAll().getFirst();
+    }
+
+    private AccountInvitation findByRawCode(
+            List<AccountInvitation> invitations,
+            String rawCode
+    ) {
+        String tokenHash = invitationTokenService.hash(rawCode);
+        return invitations.stream()
+                .filter(invitation -> invitation.getTokenHash().equals(tokenHash))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class PasswordEncoderTestConfiguration {
+
+        @Bean
+        @Primary
+        TestPasswordEncoder testPasswordEncoder() {
+            return new TestPasswordEncoder();
+        }
+    }
+
+    static final class TestPasswordEncoder implements PasswordEncoder {
+
+        private final PasswordEncoder delegate =
+                PasswordEncoderFactories.createDelegatingPasswordEncoder();
+        private final AtomicBoolean failNext = new AtomicBoolean();
+
+        void failNextEncoding() {
+            failNext.set(true);
+        }
+
+        void reset() {
+            failNext.set(false);
+        }
+
+        @Override
+        public String encode(CharSequence rawPassword) {
+            if (failNext.compareAndSet(true, false)) {
+                throw new IllegalStateException("forced password encoding failure");
+            }
+            return delegate.encode(rawPassword);
+        }
+
+        @Override
+        public boolean matches(CharSequence rawPassword, String encodedPassword) {
+            return delegate.matches(rawPassword, encodedPassword);
+        }
+
+        @Override
+        public boolean upgradeEncoding(String encodedPassword) {
+            return delegate.upgradeEncoding(encodedPassword);
+        }
+    }
+}

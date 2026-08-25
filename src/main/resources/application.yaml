@@ -38,3 +38,7 @@ management:
   endpoint:
     health:
       show-details: never
+
+ssams:
+  invitation:
+    ttl: PT72H
