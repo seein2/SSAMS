@@ -17,9 +17,10 @@
         <div th:if="${invitationError}" class="alert error" role="alert"
              th:text="${invitationError}"></div>
         <div class="actions">
+            <a class="button primary" th:href="@{/admin/children/new}">학생 등록</a>
             <a class="button secondary" th:href="@{/}">홈</a>
             <form th:action="@{/logout}" method="post">
-                <button class="button primary" type="submit">로그아웃</button>
+                <button class="button secondary" type="submit">로그아웃</button>
             </form>
         </div>
     </section>

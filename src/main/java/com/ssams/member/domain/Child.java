@@ -1,10 +1,21 @@
 package com.ssams.member.domain;
 
 import com.ssams.global.jpa.BaseTimeEntity;
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import jakarta.persistence.Id;
 
 import java.time.LocalDate;
 import java.util.Objects;
@@ -59,11 +70,20 @@ public class Child extends BaseTimeEntity {
     }
 
     public static Child create(AppUser parent, String name) {
+        return create(parent, name, ChildStatus.ACTIVE, SwimLevel.UNASSESSED);
+    }
+
+    public static Child create(
+            AppUser parent,
+            String name,
+            ChildStatus status,
+            SwimLevel swimLevel
+    ) {
         Child child = new Child();
-        child.parent = Objects.requireNonNull(parent);
-        child.name = Objects.requireNonNull(name);
-        child.swimLevel = SwimLevel.UNASSESSED;
-        child.status = ChildStatus.ACTIVE;
+        child.parent = requireEligibleParent(parent);
+        child.name = requireName(name);
+        child.swimLevel = Objects.requireNonNullElse(swimLevel, SwimLevel.UNASSESSED);
+        child.status = Objects.requireNonNullElse(status, ChildStatus.ACTIVE);
         return child;
     }
 
@@ -77,5 +97,30 @@ public class Child extends BaseTimeEntity {
 
     public AppUser getParent() {
         return parent;
+    }
+
+    public SwimLevel getSwimLevel() {
+        return swimLevel;
+    }
+
+    public ChildStatus getStatus() {
+        return status;
+    }
+
+    private static AppUser requireEligibleParent(AppUser parent) {
+        AppUser requiredParent = Objects.requireNonNull(parent, "parent must not be null");
+        if (!requiredParent.isEligibleRepresentativeParent()) {
+            throw new IllegalArgumentException("parent is not eligible");
+        }
+        return requiredParent;
+    }
+
+    private static String requireName(String name) {
+        Objects.requireNonNull(name, "name must not be null");
+        String normalized = name.strip();
+        if (normalized.isEmpty() || normalized.length() > 100) {
+            throw new IllegalArgumentException("name length is invalid");
+        }
+        return normalized;
     }
 }

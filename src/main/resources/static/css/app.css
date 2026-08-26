@@ -16,7 +16,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
     font: inherit;
 }
 
@@ -83,7 +84,8 @@ label {
     font-weight: 700;
 }
 
-input {
+input,
+select {
     width: 100%;
     padding: 13px 14px;
     border: 1px solid #b9ceda;
@@ -92,9 +94,68 @@ input {
     background: #fff;
 }
 
-input:focus {
+input:focus,
+select:focus {
     border-color: #0b89a8;
     outline: 3px solid rgba(11, 137, 168, 0.14);
+}
+
+.form-card {
+    width: min(100%, 760px);
+}
+
+.form-section {
+    display: grid;
+    gap: 10px;
+    margin: 18px 0 0;
+    padding: 20px;
+    border: 1px solid #d1e1e9;
+    border-radius: 14px;
+}
+
+.form-section legend {
+    padding: 0 8px;
+    color: #12334b;
+    font-weight: 800;
+}
+
+.form-section.is-disabled {
+    opacity: 0.55;
+    background: #f3f7f9;
+}
+
+.choice-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.choice-card {
+    display: flex;
+    min-height: 52px;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid #b9ceda;
+    border-radius: 10px;
+    background: #fff;
+    cursor: pointer;
+}
+
+.choice-card input {
+    width: auto;
+    margin: 0;
+}
+
+.optional {
+    color: #60798a;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.alert p {
+    margin: 0;
 }
 
 .field-help,
@@ -218,5 +279,13 @@ input:focus {
     .actions .button,
     .actions form {
         width: 100%;
+    }
+
+    .choice-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .form-section {
+        padding: 16px;
     }
 }
