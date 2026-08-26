@@ -30,6 +30,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -134,6 +135,31 @@ class ParentInvitationServiceIntegrationTest {
                 null,
                 null
         )).isInstanceOf(IllegalTransactionStateException.class);
+
+        assertThat(appUserRepository.findAll()).isEmpty();
+        assertThat(invitationRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void initialIssuanceRollsBackWithCallerTransaction() {
+        assertThatThrownBy(() ->
+                transactionTemplate.executeWithoutResult(status -> {
+                    parentInvitationService.createInvitedParentAndIssue(
+                            "롤백 학부모",
+                            null,
+                            null
+                    );
+
+                    // 최초 발급은 실행됐지만 아직 호출자 트랜잭션이 커밋되지는 않았다.
+                    assertThat(appUserRepository.count()).isEqualTo(1L);
+                    assertThat(invitationRepository.count()).isEqualTo(1L);
+
+                    // Issue #5의 학생 등록 후속 작업이 실패하는 상황을 재현한다.
+                    throw new IllegalStateException("forced student registration failure");
+                })
+        )
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("forced student registration failure");
 
         assertThat(appUserRepository.findAll()).isEmpty();
         assertThat(invitationRepository.findAll()).isEmpty();
@@ -361,48 +387,59 @@ class ParentInvitationServiceIntegrationTest {
     @Test
     void concurrentCompletionOfSameInvitationHasExactlyOneSuccess() throws Exception {
         IssuedInvitation issued = issueParent();
-        CountDownLatch ready = new CountDownLatch(2);
-        CountDownLatch start = new CountDownLatch(1);
+
+        // 두 요청 모두 초대가 사용되기 전에 1단계 검증을 통과시킨다.
+        InvitationCompletionGrant firstGrant =
+                parentInvitationService.verifyInvitation(issued.getInvitationCode());
+        InvitationCompletionGrant secondGrant =
+                parentInvitationService.verifyInvitation(issued.getInvitationCode());
+
+        CountDownLatch encodingStarted = new CountDownLatch(1);
+        CountDownLatch releaseEncoding = new CountDownLatch(1);
+        CountDownLatch secondStarted = new CountDownLatch(1);
+
+        passwordEncoder.blockNextEncoding(encodingStarted, releaseEncoding);
         ExecutorService executor = Executors.newFixedThreadPool(2);
 
         try {
-            Future<Boolean> first = executor.submit(() -> completeConcurrently(
-                    ready,
-                    start,
-                    issued.getInvitationCode(),
-                    "race.parent.a"
-            ));
-            Future<Boolean> second = executor.submit(() -> completeConcurrently(
-                    ready,
-                    start,
-                    issued.getInvitationCode(),
-                    "race.parent.b"
-            ));
-
-            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
-            start.countDown();
-
-            List<Boolean> results = List.of(
-                    first.get(10, TimeUnit.SECONDS),
-                    second.get(10, TimeUnit.SECONDS)
+            Future<Boolean> first = executor.submit(() ->
+                    tryComplete(firstGrant, "race.parent.a")
             );
 
-            assertThat(results).containsExactlyInAnyOrder(true, false);
+            // 첫 요청이 DB 행을 잠그고 인코딩 지점까지 도달할 때까지 기다린다.
+            assertThat(encodingStarted.await(5, TimeUnit.SECONDS)).isTrue();
+
+            Future<Boolean> second = executor.submit(() -> {
+                secondStarted.countDown();
+                return tryComplete(secondGrant, "race.parent.b");
+            });
+
+            assertThat(secondStarted.await(5, TimeUnit.SECONDS)).isTrue();
+
+            // 첫 요청이 잠금을 보유하므로 두 번째 요청은 완료되지 못해야 한다.
+            assertThatThrownBy(() -> second.get(300, TimeUnit.MILLISECONDS))
+                    .isInstanceOf(TimeoutException.class);
+
+            // 첫 요청을 진행시켜 커밋하고 잠금을 해제한다.
+            releaseEncoding.countDown();
+
+            assertThat(first.get(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(second.get(10, TimeUnit.SECONDS)).isFalse();
         } finally {
-            start.countDown();
+            releaseEncoding.countDown();
             executor.shutdownNow();
             assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
         }
 
         AppUser parent = findParent(issued.getParentId());
         AccountInvitation invitation = findOnlyInvitation();
+
         assertThat(parent.getStatus()).isEqualTo(UserStatus.ACTIVE);
-        assertThat(parent.getLoginId()).isIn("race.parent.a", "race.parent.b");
+        assertThat(parent.getLoginId()).isEqualTo("race.parent.a");
         assertThat(parent.getPasswordHash()).isNotNull();
         assertThat(invitation.getAcceptedAt()).isNotNull();
         assertThat(invitation.getRevokedAt()).isNull();
-        assertThat(appUserRepository.existsByLoginId("race.parent.a"))
-                .isNotEqualTo(appUserRepository.existsByLoginId("race.parent.b"));
+        assertThat(appUserRepository.existsByLoginId("race.parent.b")).isFalse();
     }
 
     @Test
@@ -677,17 +714,53 @@ class ParentInvitationServiceIntegrationTest {
         private final PasswordEncoder delegate =
                 PasswordEncoderFactories.createDelegatingPasswordEncoder();
         private final AtomicBoolean failNext = new AtomicBoolean();
+        private final AtomicBoolean blockNext = new AtomicBoolean();
+        private volatile CountDownLatch encodingStarted;
+        private volatile CountDownLatch releaseEncoding;
 
         void failNextEncoding() {
             failNext.set(true);
         }
 
         void reset() {
+            CountDownLatch release = releaseEncoding;
+            if (release != null) {
+                release.countDown();
+            }
             failNext.set(false);
+            blockNext.set(false);
+            encodingStarted = null;
+            releaseEncoding = null;
+        }
+
+        void blockNextEncoding(
+                CountDownLatch encodingStarted,
+                CountDownLatch releaseEncoding
+        ) {
+            this.encodingStarted = encodingStarted;
+            this.releaseEncoding = releaseEncoding;
+            blockNext.set(true);
         }
 
         @Override
         public String encode(CharSequence rawPassword) {
+            if (blockNext.compareAndSet(true, false)) {
+                CountDownLatch started = encodingStarted;
+                CountDownLatch release = releaseEncoding;
+                if (started == null || release == null) {
+                    throw new IllegalStateException("blocking password encoder is not configured");
+                }
+                started.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("password encoding was not released");
+                    }
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("password encoding was interrupted", exception);
+                }
+            }
+
             if (failNext.compareAndSet(true, false)) {
                 throw new IllegalStateException("forced password encoding failure");
             }
@@ -702,6 +775,19 @@ class ParentInvitationServiceIntegrationTest {
         @Override
         public boolean upgradeEncoding(String encodedPassword) {
             return delegate.upgradeEncoding(encodedPassword);
+        }
+    }
+
+    private boolean tryComplete(
+            InvitationCompletionGrant grant,
+            String loginId
+    ) {
+        try {
+            complete(grant, loginId);
+            return true;
+        } catch (InvalidInvitationException exception) {
+            assertThat(exception).hasMessage(INVALID_INVITATION_MESSAGE);
+            return false;
         }
     }
 }
