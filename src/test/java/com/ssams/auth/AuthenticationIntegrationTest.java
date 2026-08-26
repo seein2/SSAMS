@@ -2,11 +2,11 @@ package com.ssams.auth;
 
 import com.ssams.TestcontainersConfiguration;
 import com.ssams.auth.security.SsamsPrincipal;
-import com.ssams.member.domain.AppUser;
-import com.ssams.member.domain.UserStatus;
-import com.ssams.member.repository.AccountInvitationRepository;
-import com.ssams.member.repository.AppUserRepository;
-import com.ssams.member.repository.ChildRepository;
+import com.ssams.account.domain.AppUser;
+import com.ssams.account.domain.UserStatus;
+import com.ssams.account.repository.AccountInvitationRepository;
+import com.ssams.account.repository.AppUserRepository;
+import com.ssams.child.repository.ChildRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -1,0 +1,791 @@
+package com.ssams.account.web;
+
+import com.ssams.TestcontainersConfiguration;
+import com.ssams.account.web.InvitationCompletionController;
+import com.ssams.account.domain.AccountInvitation;
+import com.ssams.account.domain.AppUser;
+import com.ssams.account.domain.UserStatus;
+import com.ssams.account.repository.AccountInvitationRepository;
+import com.ssams.account.repository.AppUserRepository;
+import com.ssams.child.repository.ChildRepository;
+import com.ssams.account.application.InvitationCompletionGrant;
+import com.ssams.account.application.InvitationTokenService;
+import com.ssams.account.application.IssuedInvitation;
+import com.ssams.account.application.ParentInvitationService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
+
+import java.lang.reflect.Modifier;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+@ExtendWith(OutputCaptureExtension.class)
+@Import({
+        TestcontainersConfiguration.class,
+        InvitationWebIntegrationTest.PasswordEncoderTestConfiguration.class
+})
+@AutoConfigureMockMvc
+@SpringBootTest
+class InvitationWebIntegrationTest {
+
+    private static final String COMPLETION_PATH = "/invitations/complete";
+    private static final String VERIFY_PATH = COMPLETION_PATH + "/verify";
+    private static final String ACCOUNT_PATH = COMPLETION_PATH + "/account";
+    private static final String RAW_PASSWORD = "Parent-password-123!";
+    private static final Pattern ISSUED_CODE = Pattern.compile(
+            "<code class=\"secret-code\">([A-Za-z0-9_-]{43})</code>"
+    );
+    private static final Pattern FLOW_ID_INPUT = Pattern.compile(
+            "<input\\b[^>]*\\bname=\"flowId\"[^>]*>",
+            Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern VALUE_ATTRIBUTE = Pattern.compile(
+            "\\bvalue=\"([^\"]+)\"",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    ParentInvitationService parentInvitationService;
+
+    @Autowired
+    InvitationTokenService tokenService;
+
+    @Autowired
+    AppUserRepository appUserRepository;
+
+    @Autowired
+    AccountInvitationRepository invitationRepository;
+
+    @Autowired
+    ChildRepository childRepository;
+
+    @Autowired
+    BlockingPasswordEncoder passwordEncoder;
+
+    @Autowired
+    Clock clock;
+
+    @Autowired
+    TransactionTemplate transactionTemplate;
+
+    @BeforeEach
+    void cleanDatabase() {
+        passwordEncoder.reset();
+        invitationRepository.deleteAllInBatch();
+        childRepository.deleteAllInBatch();
+        appUserRepository.deleteAllInBatch();
+    }
+
+    @AfterEach
+    void releaseBlockedEncoding() {
+        passwordEncoder.reset();
+    }
+
+    @Test
+    void anonymousUserCanOpenCodeFormAndBothStepsKeepCsrfProtection() throws Exception {
+        IssuedInvitation issued = issueParent("CSRF 학부모");
+
+        mockMvc.perform(get(COMPLETION_PATH))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/invitation/complete"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().string(containsString("action=\"/invitations/complete/verify\"")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")));
+
+        mockMvc.perform(post(VERIFY_PATH)
+                        .param("invitationCode", issued.getInvitationCode()))
+                .andExpect(status().isForbidden());
+
+        assertParentIsStillInvited(issued.getParentId());
+
+        VerifiedFlow flow = verifyInvitation(issued);
+
+        mockMvc.perform(validAccountPost(flow)
+                        .param("password", RAW_PASSWORD)
+                        .param("passwordConfirmation", RAW_PASSWORD))
+                .andExpect(status().isForbidden());
+
+        assertParentIsStillInvited(issued.getParentId());
+        assertThat(currentGrant(flow.session())).isNotNull();
+    }
+
+    @Test
+    void authenticatedUserCannotStartOrCompleteAnotherParentsInvitation() throws Exception {
+        IssuedInvitation issued = issueParent("인증 경계 학부모");
+
+        mockMvc.perform(get(COMPLETION_PATH)
+                        .with(user("active.parent").roles("PARENT")))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post(VERIFY_PATH)
+                        .with(user("active.admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("invitationCode", issued.getInvitationCode()))
+                .andExpect(status().isForbidden());
+
+        assertParentIsStillInvited(issued.getParentId());
+    }
+
+    @Test
+    void invalidCodeUsesGenericErrorAndDoesNotEnterResponseModelOrSession() throws Exception {
+        String unknownCode = "A".repeat(43);
+        String tokenHash = tokenService.hash(unknownCode);
+        MockHttpSession session = new MockHttpSession();
+
+        MvcResult result = mockMvc.perform(post(VERIFY_PATH)
+                        .session(session)
+                        .with(csrf())
+                        .param("invitationCode", unknownCode))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/invitation/complete"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().string(containsString("초대를 완료할 수 없습니다.")))
+                .andExpect(content().string(not(containsString(unknownCode))))
+                .andExpect(content().string(not(containsString(tokenHash))))
+                .andReturn();
+
+        assertThat(currentGrant(session)).isNull();
+        assertModelDoesNotContainSecrets(result, unknownCode, tokenHash);
+        assertSessionDoesNotContainSecrets(session, unknownCode, tokenHash);
+    }
+
+    @Test
+    void invalidVerificationInAnotherTabDoesNotClearCurrentGrant() throws Exception {
+        IssuedInvitation issued = issueParent("다중 탭 학부모");
+        MockHttpSession session = new MockHttpSession();
+        VerifiedFlow currentFlow = verifyInvitation(session, issued);
+        String unknownCode = "Z".repeat(43);
+
+        mockMvc.perform(post(VERIFY_PATH)
+                        .session(session)
+                        .with(csrf())
+                        .param("invitationCode", unknownCode))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/invitation/complete"))
+                .andExpect(content().string(containsString("초대를 완료할 수 없습니다.")));
+
+        assertThat(currentGrant(session)).isNotNull();
+        assertThat(currentGrant(session).getFlowId()).isEqualTo(currentFlow.flowId());
+        assertParentIsStillInvited(issued.getParentId());
+    }
+
+    @Test
+    void invalidCodeBindingErrorRemovesRejectedValue() throws Exception {
+        String oversizedCode = "S".repeat(129);
+
+        MvcResult result = mockMvc.perform(post(VERIFY_PATH)
+                        .with(csrf())
+                        .param("invitationCode", oversizedCode))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/invitation/complete"))
+                .andExpect(content().string(not(containsString(oversizedCode))))
+                .andReturn();
+
+        BindingResult bindingResult = (BindingResult) result.getModelAndView()
+                .getModel()
+                .get(BindingResult.MODEL_KEY_PREFIX + "invitationCodeForm");
+        assertThat(bindingResult).isNotNull();
+        assertThat(bindingResult.getFieldErrors())
+                .allSatisfy(error -> assertThat(error.getRejectedValue()).isNull());
+    }
+
+    @Test
+    void validCodeUsesPrgAndStoresOnlyShortLivedServerSideGrant() throws Exception {
+        IssuedInvitation issued = issueParent("단계 검증 학부모");
+        String tokenHash = tokenService.hash(issued.getInvitationCode());
+        MockHttpSession session = new MockHttpSession();
+        String sessionIdBeforeVerification = session.getId();
+        LocalDateTime beforeVerification = utcNow();
+
+        MvcResult verification = mockMvc.perform(post(VERIFY_PATH)
+                        .session(session)
+                        .with(csrf())
+                        .param("invitationCode", issued.getInvitationCode()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(ACCOUNT_PATH))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andReturn();
+
+        assertThat(session.getId()).isNotEqualTo(sessionIdBeforeVerification);
+        assertThat(verification.getResponse().getRedirectedUrl())
+                .doesNotContain(issued.getInvitationCode(), tokenHash);
+
+        InvitationCompletionGrant grant = currentGrant(session);
+        assertThat(grant).isNotNull();
+        assertThat(grant.getValidUntil())
+                .isAfter(beforeVerification)
+                .isBeforeOrEqualTo(utcNow().plusMinutes(10));
+        assertGrantHasNoCredentialMaterial(grant, issued.getInvitationCode(), tokenHash);
+        assertSessionDoesNotContainSecrets(session, issued.getInvitationCode(), tokenHash);
+
+        MvcResult accountPage = mockMvc.perform(get(ACCOUNT_PATH).session(session))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/invitation/account"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().string(containsString("name=\"flowId\"")))
+                .andExpect(content().string(not(containsString("name=\"preferredLanguage\""))))
+                .andExpect(content().string(not(containsString("선호 언어"))))
+                .andExpect(content().string(containsString("name=\"_csrf\"")))
+                .andExpect(content().string(not(containsString(issued.getInvitationCode()))))
+                .andExpect(content().string(not(containsString(tokenHash))))
+                .andReturn();
+
+        assertThat(extractFlowId(accountPage)).isEqualTo(grant.getFlowId());
+        assertParentIsStillInvited(issued.getParentId());
+        assertThat(invitationRepository.findAll())
+                .singleElement()
+                .extracting(AccountInvitation::getAcceptedAt)
+                .isNull();
+    }
+
+    @Test
+    void accountStepRequiresGrantAndMatchingFlowIdWithoutBreakingNewerTab() throws Exception {
+        IssuedInvitation first = issueParent("첫 번째 탭 학부모");
+        IssuedInvitation second = issueParent("두 번째 탭 학부모");
+
+        mockMvc.perform(get(ACCOUNT_PATH))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string(HttpHeaders.LOCATION, containsString(COMPLETION_PATH)));
+
+        mockMvc.perform(post(ACCOUNT_PATH)
+                        .with(csrf())
+                        .param("flowId", "missing-grant-flow")
+                        .param("loginId", "missing.grant")
+                        .param("password", RAW_PASSWORD)
+                        .param("passwordConfirmation", RAW_PASSWORD))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string(HttpHeaders.LOCATION, containsString(COMPLETION_PATH)));
+
+        MockHttpSession sharedSession = new MockHttpSession();
+        VerifiedFlow staleFlow = verifyInvitation(sharedSession, first);
+        VerifiedFlow currentFlow = verifyInvitation(sharedSession, second);
+
+        mockMvc.perform(validAccountPost(staleFlow)
+                        .with(csrf())
+                        .param("password", RAW_PASSWORD)
+                        .param("passwordConfirmation", RAW_PASSWORD))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string(HttpHeaders.LOCATION, containsString(ACCOUNT_PATH)));
+
+        assertParentIsStillInvited(first.getParentId());
+        assertParentIsStillInvited(second.getParentId());
+        assertThat(currentGrant(sharedSession)).isNotNull();
+        assertThat(currentGrant(sharedSession).getFlowId()).isEqualTo(currentFlow.flowId());
+    }
+
+    @Test
+    void restartRequiresCsrfAndClearsOnlyAfterExplicitPost() throws Exception {
+        IssuedInvitation issued = issueParent("다시 시작 학부모");
+        VerifiedFlow flow = verifyInvitation(issued);
+
+        mockMvc.perform(get(COMPLETION_PATH).session(flow.session()))
+                .andExpect(status().isOk());
+        assertThat(currentGrant(flow.session())).isNotNull();
+
+        mockMvc.perform(post(COMPLETION_PATH + "/restart").session(flow.session()))
+                .andExpect(status().isForbidden());
+        assertThat(currentGrant(flow.session())).isNotNull();
+
+        mockMvc.perform(post(COMPLETION_PATH + "/restart")
+                        .session(flow.session())
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(COMPLETION_PATH));
+        assertThat(currentGrant(flow.session())).isNull();
+        assertParentIsStillInvited(issued.getParentId());
+    }
+
+    @Test
+    void olderCompletionCannotRemoveGrantVerifiedConcurrentlyInAnotherTab() throws Exception {
+        IssuedInvitation first = issueParent("동시 완료 학부모");
+        IssuedInvitation second = issueParent("동시 검증 학부모");
+        MockHttpSession sharedSession = new MockHttpSession();
+        VerifiedFlow firstFlow = verifyInvitation(sharedSession, first);
+        CountDownLatch encodingStarted = new CountDownLatch(1);
+        CountDownLatch releaseEncoding = new CountDownLatch(1);
+        passwordEncoder.blockNextEncoding(encodingStarted, releaseEncoding);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+
+        try {
+            Future<MvcResult> firstCompletion = executor.submit(() -> mockMvc.perform(
+                            validAccountPost(firstFlow)
+                                    .with(csrf())
+                                    .param("password", RAW_PASSWORD)
+                                    .param("passwordConfirmation", RAW_PASSWORD))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/login?invitationCompleted"))
+                    .andReturn());
+
+            assertThat(encodingStarted.await(5, TimeUnit.SECONDS)).isTrue();
+            VerifiedFlow secondFlow = verifyInvitation(sharedSession, second);
+            releaseEncoding.countDown();
+            firstCompletion.get(10, TimeUnit.SECONDS);
+
+            assertThat(appUserRepository.findById(first.getParentId()).orElseThrow().getStatus())
+                    .isEqualTo(UserStatus.ACTIVE);
+            assertParentIsStillInvited(second.getParentId());
+            assertThat(currentGrant(sharedSession)).isNotNull();
+            assertThat(currentGrant(sharedSession).getFlowId()).isEqualTo(secondFlow.flowId());
+        } finally {
+            releaseEncoding.countDown();
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    @Test
+    void accountInputErrorsKeepGrantButRemovePasswordsFromResponseAndModel() throws Exception {
+        IssuedInvitation issued = issueParent("입력 오류 학부모");
+        VerifiedFlow flow = verifyInvitation(issued);
+        String password = "RAW-MISMATCH-PASSWORD-A";
+        String confirmation = "RAW-MISMATCH-PASSWORD-B";
+        String tokenHash = tokenService.hash(issued.getInvitationCode());
+
+        MvcResult result = mockMvc.perform(validAccountPost(flow)
+                        .with(csrf())
+                        .param("password", password)
+                        .param("passwordConfirmation", confirmation))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/invitation/account"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().string(containsString("name=\"flowId\"")))
+                .andExpect(content().string(not(containsString(issued.getInvitationCode()))))
+                .andExpect(content().string(not(containsString(tokenHash))))
+                .andExpect(content().string(not(containsString(password))))
+                .andExpect(content().string(not(containsString(confirmation))))
+                .andReturn();
+
+        assertThat(currentGrant(flow.session())).isNotNull();
+        assertThat(currentGrant(flow.session()).getFlowId()).isEqualTo(flow.flowId());
+        assertModelDoesNotContainSecrets(
+                result,
+                issued.getInvitationCode(),
+                tokenHash,
+                password,
+                confirmation
+        );
+        assertParentIsStillInvited(issued.getParentId());
+    }
+
+    @Test
+    void matchingGrantCompletesAccountAndIsRemovedAfterSuccess(CapturedOutput output) throws Exception {
+        IssuedInvitation issued = issueParent("완료 학부모");
+        VerifiedFlow flow = verifyInvitation(issued);
+        String tokenHash = tokenService.hash(issued.getInvitationCode());
+
+        MvcResult result = mockMvc.perform(validAccountPost(flow)
+                        .with(csrf())
+                        .param("password", RAW_PASSWORD)
+                        .param("passwordConfirmation", RAW_PASSWORD))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?invitationCompleted"))
+                .andReturn();
+
+        assertThat(result.getResponse().getRedirectedUrl())
+                .doesNotContain(issued.getInvitationCode(), tokenHash, RAW_PASSWORD, flow.flowId());
+        assertThat(currentGrant(flow.session())).isNull();
+
+        AppUser parent = appUserRepository.findById(issued.getParentId()).orElseThrow();
+        assertThat(parent.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(parent.getLoginId()).isEqualTo("parent.web");
+        assertThat(parent.getPreferredLang()).isEqualTo("ko");
+        assertThat(passwordEncoder.matches(RAW_PASSWORD, parent.getPasswordHash())).isTrue();
+        assertThat(invitationRepository.findAll())
+                .singleElement()
+                .extracting(AccountInvitation::getAcceptedAt)
+                .isNotNull();
+
+        assertThat(output.getAll())
+                .doesNotContain(issued.getInvitationCode(), tokenHash, RAW_PASSWORD);
+
+        MvcResult login = mockMvc.perform(post("/login")
+                        .with(csrf())
+                        .param("loginId", "parent.web")
+                        .param("password", RAW_PASSWORD))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/parent"))
+                .andExpect(authenticated().withUsername("parent.web").withRoles("PARENT"))
+                .andReturn();
+
+        MockHttpSession authenticatedSession =
+                (MockHttpSession) login.getRequest().getSession(false);
+        assertThat(authenticatedSession).isNotNull();
+        mockMvc.perform(get("/parent").session(authenticatedSession))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("학부모 화면")));
+    }
+
+    @Test
+    void sixtyCharacterAsciiPasswordMatchesTheAdvertisedByteLimit() throws Exception {
+        IssuedInvitation issued = issueParent("긴 비밀번호 학부모");
+        VerifiedFlow flow = verifyInvitation(issued);
+        String longPassword = "A".repeat(60);
+
+        mockMvc.perform(validAccountPost(flow)
+                        .with(csrf())
+                        .param("password", longPassword)
+                        .param("passwordConfirmation", longPassword))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?invitationCompleted"));
+
+        AppUser parent = appUserRepository.findById(issued.getParentId()).orElseThrow();
+        assertThat(parent.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(passwordEncoder.matches(longPassword, parent.getPasswordHash())).isTrue();
+    }
+
+    @Test
+    void revokedInvitationCannotBeCompletedWithPreviouslyIssuedGrant() throws Exception {
+        IssuedInvitation issued = issueParent("검증 후 취소 학부모");
+        VerifiedFlow flow = verifyInvitation(issued);
+        parentInvitationService.revokeInvitations(issued.getParentId());
+
+        mockMvc.perform(validAccountPost(flow)
+                        .with(csrf())
+                        .param("password", RAW_PASSWORD)
+                        .param("passwordConfirmation", RAW_PASSWORD))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string(HttpHeaders.LOCATION, containsString(COMPLETION_PATH)));
+
+        assertThat(currentGrant(flow.session())).isNull();
+        assertParentIsStillInvited(issued.getParentId());
+    }
+
+    @Test
+    void reissuedInvitationInvalidatesPreviouslyIssuedGrant() throws Exception {
+        IssuedInvitation initial = issueParent("검증 후 재발급 학부모");
+        VerifiedFlow staleFlow = verifyInvitation(initial);
+        IssuedInvitation reissued = parentInvitationService.reissueInvitation(initial.getParentId());
+
+        MvcResult result = mockMvc.perform(validAccountPost(staleFlow)
+                        .with(csrf())
+                        .param("password", RAW_PASSWORD)
+                        .param("passwordConfirmation", RAW_PASSWORD))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string(HttpHeaders.LOCATION, containsString(COMPLETION_PATH)))
+                .andReturn();
+
+        assertThat(currentGrant(staleFlow.session())).isNull();
+        assertParentIsStillInvited(initial.getParentId());
+        assertThat(result.getResponse().getContentAsString())
+                .doesNotContain(initial.getInvitationCode(), reissued.getInvitationCode());
+    }
+
+    @Test
+    void onlyAdminCanReissueAndRawCodeIsShownInNoStorePostResponse(CapturedOutput output)
+            throws Exception {
+        IssuedInvitation initial = issueParent("관리자 재발급 학부모");
+
+        mockMvc.perform(post("/admin/parents/{parentId}/invitations/reissue", initial.getParentId())
+                        .with(user("coach").roles("COACH"))
+                        .with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(forwardedUrl("/access-denied"));
+
+        MvcResult result = mockMvc.perform(
+                        post("/admin/parents/{parentId}/invitations/reissue", initial.getParentId())
+                                .with(user("admin").roles("ADMIN"))
+                                .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/invitation/issued"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().string(not(containsString(initial.getInvitationCode()))))
+                .andReturn();
+
+        String responseBody = result.getResponse().getContentAsString();
+        Matcher matcher = ISSUED_CODE.matcher(responseBody);
+        assertThat(matcher.find()).isTrue();
+        String reissuedCode = matcher.group(1);
+
+        List<AccountInvitation> invitations = invitationRepository.findAll();
+        assertThat(invitations).hasSize(2);
+        assertThat(invitations)
+                .filteredOn(invitation -> invitation.getRevokedAt() == null)
+                .singleElement()
+                .extracting(AccountInvitation::getTokenHash)
+                .isEqualTo(tokenService.hash(reissuedCode));
+        assertThat(invitations)
+                .extracting(AccountInvitation::getTokenHash)
+                .doesNotContain(reissuedCode);
+        assertThat(output.getAll()).doesNotContain(initial.getInvitationCode(), reissuedCode);
+    }
+
+    @Test
+    void adminManagementRequiresAuthenticationAndCsrf() throws Exception {
+        IssuedInvitation issued = issueParent("관리 보안 학부모");
+
+        mockMvc.perform(post("/admin/parents/{parentId}/invitations/revoke", issued.getParentId())
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+
+        mockMvc.perform(post("/admin/parents/{parentId}/invitations/revoke", issued.getParentId())
+                        .with(user("admin").roles("ADMIN")))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/admin/parents/{parentId}/invitations/reissue", issued.getParentId())
+                        .with(user("admin").roles("ADMIN")))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/admin/parents/{parentId}/invitations/revoke", issued.getParentId())
+                        .with(user("coach").roles("COACH"))
+                        .with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(forwardedUrl("/access-denied"));
+
+        mockMvc.perform(post("/admin/parents/{parentId}/invitations/revoke", issued.getParentId())
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin"));
+
+        assertThat(invitationRepository.findAll())
+                .singleElement()
+                .extracting(AccountInvitation::getRevokedAt)
+                .isNotNull();
+    }
+
+    @Test
+    void standaloneParentCreationEndpointDoesNotExist() throws Exception {
+        mockMvc.perform(post("/admin/parents")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf()))
+                .andExpect(status().isNotFound());
+    }
+
+    private IssuedInvitation issueParent(String name) {
+        return transactionTemplate.execute(status ->
+                parentInvitationService.createInvitedParentAndIssue(name, null, null)
+        );
+    }
+
+    private VerifiedFlow verifyInvitation(IssuedInvitation issued) throws Exception {
+        return verifyInvitation(new MockHttpSession(), issued);
+    }
+
+    private VerifiedFlow verifyInvitation(MockHttpSession session, IssuedInvitation issued)
+            throws Exception {
+        String tokenHash = tokenService.hash(issued.getInvitationCode());
+        String sessionIdBeforeVerification = session.getId();
+
+        MvcResult verification = mockMvc.perform(post(VERIFY_PATH)
+                        .session(session)
+                        .with(csrf())
+                        .param("invitationCode", issued.getInvitationCode()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(ACCOUNT_PATH))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andReturn();
+
+        assertThat(session.getId()).isNotEqualTo(sessionIdBeforeVerification);
+        assertThat(verification.getResponse().getRedirectedUrl())
+                .doesNotContain(issued.getInvitationCode(), tokenHash);
+
+        InvitationCompletionGrant grant = currentGrant(session);
+        assertThat(grant).isNotNull();
+        assertGrantHasNoCredentialMaterial(grant, issued.getInvitationCode(), tokenHash);
+        assertSessionDoesNotContainSecrets(session, issued.getInvitationCode(), tokenHash);
+
+        MvcResult accountPage = mockMvc.perform(get(ACCOUNT_PATH).session(session))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/invitation/account"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().string(not(containsString(issued.getInvitationCode()))))
+                .andExpect(content().string(not(containsString(tokenHash))))
+                .andReturn();
+
+        String flowId = extractFlowId(accountPage);
+        assertThat(flowId).isEqualTo(grant.getFlowId());
+        return new VerifiedFlow(session, flowId);
+    }
+
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
+    validAccountPost(VerifiedFlow flow) {
+        return post(ACCOUNT_PATH)
+                .session(flow.session())
+                .param("flowId", flow.flowId())
+                .param("loginId", "parent.web");
+    }
+
+    private InvitationCompletionGrant currentGrant(MockHttpSession session) {
+        return (InvitationCompletionGrant) session.getAttribute(
+                InvitationCompletionController.INVITATION_COMPLETION_GRANT_SESSION_ATTRIBUTE
+        );
+    }
+
+    private String extractFlowId(MvcResult result) throws Exception {
+        String html = result.getResponse().getContentAsString();
+        Matcher inputMatcher = FLOW_ID_INPUT.matcher(html);
+        assertThat(inputMatcher.find()).isTrue();
+
+        Matcher valueMatcher = VALUE_ATTRIBUTE.matcher(inputMatcher.group());
+        assertThat(valueMatcher.find()).isTrue();
+        return valueMatcher.group(1);
+    }
+
+    private void assertGrantHasNoCredentialMaterial(
+            InvitationCompletionGrant grant,
+            String rawCode,
+            String tokenHash
+    ) {
+        assertThat(grant.toString()).doesNotContain(rawCode, tokenHash);
+        assertThat(Arrays.stream(grant.getClass().getDeclaredFields())
+                .filter(field -> !Modifier.isStatic(field.getModifiers()))
+                .map(field -> field.getName().toLowerCase())
+                .toList())
+                .noneMatch(name -> name.contains("code")
+                        || name.contains("token")
+                        || name.contains("hash")
+                        || name.contains("password"));
+    }
+
+    private void assertSessionDoesNotContainSecrets(MockHttpSession session, String... secrets) {
+        Collections.list(session.getAttributeNames()).forEach(name ->
+                assertThat(String.valueOf(session.getAttribute(name))).doesNotContain(secrets)
+        );
+    }
+
+    private void assertModelDoesNotContainSecrets(MvcResult result, String... secrets) {
+        assertThat(result.getModelAndView()).isNotNull();
+        result.getModelAndView().getModel().values().forEach(value -> {
+            assertThat(String.valueOf(value)).doesNotContain(secrets);
+            if (value instanceof BindingResult bindingResult) {
+                for (FieldError error : bindingResult.getFieldErrors()) {
+                    assertThat(String.valueOf(error.getRejectedValue())).doesNotContain(secrets);
+                }
+            }
+        });
+    }
+
+    private void assertParentIsStillInvited(Long parentId) {
+        AppUser parent = appUserRepository.findById(parentId).orElseThrow();
+        assertThat(parent.getStatus()).isEqualTo(UserStatus.INVITED);
+        assertThat(parent.getLoginId()).isNull();
+        assertThat(parent.getPasswordHash()).isNull();
+    }
+
+    private LocalDateTime utcNow() {
+        return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+    }
+
+    private record VerifiedFlow(MockHttpSession session, String flowId) {
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class PasswordEncoderTestConfiguration {
+
+        @Bean
+        @Primary
+        BlockingPasswordEncoder blockingPasswordEncoder() {
+            return new BlockingPasswordEncoder();
+        }
+    }
+
+    static final class BlockingPasswordEncoder implements PasswordEncoder {
+
+        private final PasswordEncoder delegate =
+                PasswordEncoderFactories.createDelegatingPasswordEncoder();
+        private final AtomicBoolean blockNext = new AtomicBoolean();
+        private volatile CountDownLatch encodingStarted;
+        private volatile CountDownLatch releaseEncoding;
+
+        void blockNextEncoding(
+                CountDownLatch encodingStarted,
+                CountDownLatch releaseEncoding
+        ) {
+            this.encodingStarted = encodingStarted;
+            this.releaseEncoding = releaseEncoding;
+            blockNext.set(true);
+        }
+
+        void reset() {
+            CountDownLatch release = releaseEncoding;
+            if (release != null) {
+                release.countDown();
+            }
+            blockNext.set(false);
+            encodingStarted = null;
+            releaseEncoding = null;
+        }
+
+        @Override
+        public String encode(CharSequence rawPassword) {
+            if (blockNext.compareAndSet(true, false)) {
+                CountDownLatch started = encodingStarted;
+                CountDownLatch release = releaseEncoding;
+                if (started == null || release == null) {
+                    throw new IllegalStateException("blocking password encoder is not configured");
+                }
+                started.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("password encoding was not released");
+                    }
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("password encoding was interrupted", exception);
+                }
+            }
+            return delegate.encode(rawPassword);
+        }
+
+        @Override
+        public boolean matches(CharSequence rawPassword, String encodedPassword) {
+            return delegate.matches(rawPassword, encodedPassword);
+        }
+
+        @Override
+        public boolean upgradeEncoding(String encodedPassword) {
+            return delegate.upgradeEncoding(encodedPassword);
+        }
+    }
+}

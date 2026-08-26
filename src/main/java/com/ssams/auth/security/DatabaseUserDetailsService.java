@@ -1,7 +1,7 @@
 package com.ssams.auth.security;
 
-import com.ssams.member.domain.AppUser;
-import com.ssams.member.repository.AppUserRepository;
+import com.ssams.account.domain.AppUser;
+import com.ssams.account.repository.AppUserRepository;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;

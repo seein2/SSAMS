@@ -1,8 +1,8 @@
 package com.ssams.auth.security;
 
-import com.ssams.member.domain.AppUser;
-import com.ssams.member.domain.UserRole;
-import com.ssams.member.domain.UserStatus;
+import com.ssams.account.domain.AppUser;
+import com.ssams.account.domain.UserRole;
+import com.ssams.account.domain.UserStatus;
 import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
