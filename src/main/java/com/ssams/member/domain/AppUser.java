@@ -117,6 +117,10 @@ public class AppUser extends BaseTimeEntity {
         return role == UserRole.PARENT && status == UserStatus.INVITED;
     }
 
+    public boolean isEligibleRepresentativeParent() {
+        return role == UserRole.PARENT && (status == UserStatus.INVITED || status == UserStatus.ACTIVE);
+    }
+
     // 계정 비활성화
     public void suspend() {
         if (status != UserStatus.ACTIVE) {

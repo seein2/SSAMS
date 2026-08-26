@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>학생 등록 완료 | SSAMS</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<main class="page-shell">
+    <section class="card">
+        <p class="eyebrow">REGISTRATION COMPLETE</p>
+        <h1>학생 등록이 완료되었습니다.</h1>
+        <p class="lead">
+            <strong th:text="${registrationResult.childName}"></strong> 학생을
+            <strong th:text="${registrationResult.parentName}"></strong> 학부모와 연결했습니다.
+        </p>
+
+        <div th:if="${registrationResult.invitationIssued}">
+            <div class="alert warning" role="alert">
+                아래 초대 코드는 이 화면에서만 확인할 수 있습니다. 안전한 별도 채널로 학부모에게 전달해 주세요.
+            </div>
+            <div class="secret-panel">
+                <span class="secret-label">초대 코드</span>
+                <code class="secret-code"
+                      th:text="${registrationResult.issuedInvitation.invitationCode}"></code>
+                <span class="field-help">
+                    만료 시각(UTC):
+                    <time th:text="${registrationResult.issuedInvitation.expiresAt}"></time>
+                </span>
+            </div>
+        </div>
+
+        <div class="alert success" role="status"
+             th:unless="${registrationResult.invitationIssued}">
+            기존 학부모 계정을 연결했으며 새 계정이나 초대는 생성하지 않았습니다.
+        </div>
+
+        <div class="actions">
+            <a class="button primary" th:href="@{/admin/children/new}">다른 학생 등록</a>
+            <a class="button secondary" th:href="@{/admin}">관리자 화면</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

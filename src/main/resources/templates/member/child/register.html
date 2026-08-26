@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>학생 등록 | SSAMS</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script defer th:src="@{/js/child-registration.js}"></script>
+</head>
+<body>
+<main class="page-shell">
+    <section class="card form-card">
+        <a class="brand" th:href="@{/admin}">SSAMS</a>
+        <p class="eyebrow">ADMIN · CHILD REGISTRATION</p>
+        <h1>학생 등록</h1>
+        <p class="muted">학생 정보와 대표 학부모를 한 번에 저장합니다.</p>
+
+        <form class="stack" th:action="@{/admin/children}" method="post"
+              th:object="${childRegistrationForm}" autocomplete="off">
+            <input type="hidden" th:field="*{submissionToken}">
+            <div class="alert error" role="alert" th:if="${#fields.hasGlobalErrors()}">
+                <p th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
+            </div>
+
+            <fieldset class="form-section">
+                <legend>학생 정보</legend>
+
+                <label for="childName">학생 이름</label>
+                <input id="childName" type="text" th:field="*{childName}"
+                       maxlength="100" autocomplete="off" required>
+                <p class="field-error" th:if="${#fields.hasErrors('childName')}"
+                   th:errors="*{childName}"></p>
+
+                <label for="childStatus">학생 상태</label>
+                <select id="childStatus" th:field="*{childStatus}" required>
+                    <option th:each="status : ${childStatuses}"
+                            th:value="${status}"
+                            th:text="${status == T(com.ssams.member.domain.ChildStatus).ACTIVE ? '활성' : '비활성'}"></option>
+                </select>
+                <p class="field-error" th:if="${#fields.hasErrors('childStatus')}"
+                   th:errors="*{childStatus}"></p>
+
+                <label for="swimLevel">현재 수영 단계</label>
+                <select id="swimLevel" th:field="*{swimLevel}" required>
+                    <option th:each="level : ${swimLevels}"
+                            th:value="${level}"
+                            th:text="${level == T(com.ssams.member.domain.SwimLevel).UNASSESSED ? '미정' : level}"></option>
+                </select>
+                <p class="field-help">평가 전 학생은 ‘미정’으로 저장됩니다.</p>
+                <p class="field-error" th:if="${#fields.hasErrors('swimLevel')}"
+                   th:errors="*{swimLevel}"></p>
+            </fieldset>
+
+            <fieldset class="form-section">
+                <legend>대표 학부모 지정 방식</legend>
+                <div class="choice-grid">
+                    <label class="choice-card" for="parentModeExisting">
+                        <input id="parentModeExisting" type="radio" th:field="*{parentMode}"
+                               value="EXISTING">
+                        <span>기존 학부모 선택</span>
+                    </label>
+                    <label class="choice-card" for="parentModeNew">
+                        <input id="parentModeNew" type="radio" th:field="*{parentMode}"
+                               value="NEW">
+                        <span>새 학부모 등록</span>
+                    </label>
+                </div>
+                <p class="field-error" th:if="${#fields.hasErrors('parentMode')}"
+                   th:errors="*{parentMode}"></p>
+                <p class="field-error" th:if="${#fields.hasErrors('parentSelectionValid')}"
+                   th:errors="*{parentSelectionValid}"></p>
+            </fieldset>
+
+            <fieldset id="existingParentFields" class="form-section"
+                      data-parent-mode-panel="EXISTING">
+                <legend>기존 학부모</legend>
+                <label for="existingParentId">대표 학부모 계정</label>
+                <select id="existingParentId" th:field="*{existingParentId}">
+                    <option value="">학부모를 선택해 주세요.</option>
+                    <option th:each="parent : ${eligibleParents}"
+                            th:value="${parent.id}"
+                            th:text="${parent.label}"></option>
+                </select>
+                <p class="field-help" th:if="${#lists.isEmpty(eligibleParents)}">
+                    선택 가능한 기존 학부모가 없습니다. 새 학부모 등록을 선택해 주세요.
+                </p>
+                <p class="field-help" th:unless="${#lists.isEmpty(eligibleParents)}">
+                    PARENT 역할의 초대 대기 또는 활성 계정만 표시됩니다.
+                </p>
+                <p class="field-error" th:if="${#fields.hasErrors('existingParentId')}"
+                   th:errors="*{existingParentId}"></p>
+            </fieldset>
+
+            <fieldset id="newParentFields" class="form-section" data-parent-mode-panel="NEW">
+                <legend>새 학부모</legend>
+                <label for="newParentName">학부모 이름</label>
+                <input id="newParentName" type="text" th:field="*{newParentName}"
+                       maxlength="100" autocomplete="off">
+                <p class="field-error" th:if="${#fields.hasErrors('newParentName')}"
+                   th:errors="*{newParentName}"></p>
+
+                <label for="newParentPhone">전화번호 <span class="optional">선택</span></label>
+                <input id="newParentPhone" type="tel" th:field="*{newParentPhone}"
+                       maxlength="30" autocomplete="off">
+                <p class="field-error" th:if="${#fields.hasErrors('newParentPhone')}"
+                   th:errors="*{newParentPhone}"></p>
+
+                <label for="newParentEmail">이메일 <span class="optional">선택</span></label>
+                <input id="newParentEmail" type="email" th:field="*{newParentEmail}"
+                       maxlength="254" autocomplete="off">
+                <p class="field-error" th:if="${#fields.hasErrors('newParentEmail')}"
+                   th:errors="*{newParentEmail}"></p>
+
+                <p class="field-help">
+                    로그인 ID와 비밀번호는 받지 않습니다. 학부모가 초대 완료 과정에서 직접 설정합니다.
+                </p>
+            </fieldset>
+
+            <div class="alert warning" role="note">
+                Demo·개발 환경에는 실제 아동 개인정보나 건강정보를 입력하지 마세요.
+            </div>
+            <button class="button primary full" type="submit">학생 등록</button>
+        </form>
+
+        <div class="actions">
+            <a class="button secondary" th:href="@{/admin}">관리자 화면으로 돌아가기</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>
