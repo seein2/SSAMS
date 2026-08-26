@@ -19,6 +19,9 @@
         <div th:if="${param.logout}" class="alert success" role="status">
             안전하게 로그아웃되었습니다.
         </div>
+        <div th:if="${param.invitationCompleted}" class="alert success" role="status">
+            계정 설정이 완료되었습니다. 새 로그인 ID와 비밀번호로 로그인해 주세요.
+        </div>
 
         <form class="stack" th:action="@{/login}" method="post">
             <label for="loginId">로그인 ID</label>

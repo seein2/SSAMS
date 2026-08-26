@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>초대 코드 확인 | SSAMS</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<main class="page-shell">
+    <section class="card auth-card">
+        <a class="brand" th:href="@{/}">SSAMS</a>
+        <p class="eyebrow">1 / 2</p>
+        <h1>초대 코드 확인</h1>
+        <p class="muted">관리자에게 받은 초대 코드가 유효한지 먼저 확인합니다.</p>
+
+        <div th:if="${invitationError}" class="alert error" role="alert"
+             th:text="${invitationError}"></div>
+
+        <form class="stack" th:action="@{/invitations/complete/verify}" method="post"
+              th:object="${invitationCodeForm}" autocomplete="off">
+            <label for="invitationCode">초대 코드</label>
+            <input id="invitationCode" name="invitationCode" type="text"
+                   autocomplete="one-time-code" autocapitalize="none" spellcheck="false"
+                   maxlength="128" required>
+            <p class="field-error" th:if="${#fields.hasErrors('invitationCode')}"
+               th:errors="*{invitationCode}"></p>
+
+            <button class="button primary full" type="submit">초대 코드 확인</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

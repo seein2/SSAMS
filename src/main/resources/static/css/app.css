@@ -97,6 +97,21 @@ input:focus {
     outline: 3px solid rgba(11, 137, 168, 0.14);
 }
 
+.field-help,
+.field-error {
+    margin: 2px 0 0;
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+
+.field-help {
+    color: #60798a;
+}
+
+.field-error {
+    color: #8a2630;
+}
+
 .actions {
     display: flex;
     flex-wrap: wrap;
@@ -153,6 +168,35 @@ input:focus {
 .alert.success {
     color: #17633d;
     background: #eefbf4;
+}
+
+.alert.warning {
+    color: #72510b;
+    background: #fff8df;
+}
+
+.secret-panel {
+    display: grid;
+    gap: 10px;
+    margin-top: 24px;
+    padding: 20px;
+    border: 1px solid #b9ceda;
+    border-radius: 12px;
+    background: #f7fbfd;
+}
+
+.secret-label {
+    font-weight: 800;
+}
+
+.secret-code {
+    overflow-wrap: anywhere;
+    padding: 14px;
+    border-radius: 8px;
+    color: #12334b;
+    background: #e6f3f8;
+    font-size: 1.05rem;
+    user-select: all;
 }
 
 .signed-in-panel {

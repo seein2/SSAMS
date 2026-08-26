@@ -5,6 +5,7 @@ import com.ssams.auth.handler.SafeAccessDeniedHandler;
 import com.ssams.auth.handler.SafeAuthenticationFailureHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -44,6 +45,17 @@ public class SecurityConfig {
 		return http
 			.authenticationManager(authenticationManager)
 			.authorizeHttpRequests(authorize -> authorize
+				.requestMatchers(
+					HttpMethod.GET,
+					"/invitations/complete",
+					"/invitations/complete/account"
+				).anonymous()
+				.requestMatchers(
+					HttpMethod.POST,
+					"/invitations/complete/verify",
+					"/invitations/complete/account",
+					"/invitations/complete/restart"
+				).anonymous()
 				.requestMatchers(
 					"/", "/login", "/access-denied", "/error",
 					"/css/**", "/js/**", "/images/**", "/favicon.ico",
