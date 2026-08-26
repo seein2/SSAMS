@@ -4,14 +4,14 @@ import com.ssams.account.domain.UserStatus;
 
 import java.util.Objects;
 
-public record EligibleParentOption(
+public record ParentSelectionOption(
         Long id,
         String name,
         UserStatus status,
         String phone,
         String email
 ) {
-    public EligibleParentOption {
+    public ParentSelectionOption {
         Objects.requireNonNull(id, "id must not be null");
         Objects.requireNonNull(name, "name must not be null");
         Objects.requireNonNull(status, "status must not be null");
@@ -31,7 +31,7 @@ public record EligibleParentOption(
 
     @Override
     public String toString() {
-        return "EligibleParentOption{id=" + id + ", personalData=[REDACTED], status="
+        return "ParentSelectionOption{id=" + id + ", personalData=[REDACTED], status="
                 + status + '}';
     }
 

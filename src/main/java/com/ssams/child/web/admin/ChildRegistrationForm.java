@@ -3,7 +3,7 @@ package com.ssams.child.web.admin;
 import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.application.ChildRegistrationCommand;
-import com.ssams.child.application.RepresentativeParentMode;
+import com.ssams.child.application.ParentSelectionMode;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -24,7 +24,7 @@ public final class ChildRegistrationForm {
     private SwimLevel swimLevel = SwimLevel.UNASSESSED;
 
     @NotNull(message = "대표 학부모 지정 방식을 선택해 주세요.")
-    private RepresentativeParentMode parentMode;
+    private ParentSelectionMode parentMode;
 
     private String submissionToken;
 
@@ -65,11 +65,11 @@ public final class ChildRegistrationForm {
         this.swimLevel = swimLevel;
     }
 
-    public RepresentativeParentMode getParentMode() {
+    public ParentSelectionMode getParentMode() {
         return parentMode;
     }
 
-    public void setParentMode(RepresentativeParentMode parentMode) {
+    public void setParentMode(ParentSelectionMode parentMode) {
         this.parentMode = parentMode;
     }
 
@@ -124,7 +124,7 @@ public final class ChildRegistrationForm {
                 || hasText(newParentPhone)
                 || hasText(newParentEmail);
 
-        if (parentMode == RepresentativeParentMode.EXISTING) {
+        if (parentMode == ParentSelectionMode.EXISTING) {
             return hasExistingParent && !hasNewParentInput;
         }
         return !hasExistingParent && hasText(newParentName);

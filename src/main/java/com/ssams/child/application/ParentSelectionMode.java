@@ -1,6 +1,6 @@
 package com.ssams.child.application;
 
-public enum RepresentativeParentMode {
+public enum ParentSelectionMode {
     EXISTING,
     NEW
 }

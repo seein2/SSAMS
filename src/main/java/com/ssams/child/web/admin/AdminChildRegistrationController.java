@@ -4,10 +4,10 @@ import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.application.ChildRegistrationResult;
 import com.ssams.child.application.ChildRegistrationService;
-import com.ssams.child.application.EligibleParentOption;
+import com.ssams.child.application.ParentSelectionOption;
 import com.ssams.child.application.InvalidChildRegistrationInputException;
 import com.ssams.child.application.InvalidRepresentativeParentException;
-import com.ssams.child.application.RepresentativeParentMode;
+import com.ssams.child.application.ParentSelectionMode;
 import com.ssams.global.web.SensitiveResponseHeaders;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -59,13 +59,13 @@ public class AdminChildRegistrationController {
             HttpServletResponse response
     ) {
         SensitiveResponseHeaders.preventCaching(response);
-        List<EligibleParentOption> eligibleParents = childRegistrationService.findEligibleParents();
+        List<ParentSelectionOption> eligibleParents = childRegistrationService.findEligibleParents();
         if (!model.containsAttribute(FORM_ATTRIBUTE)) {
             ChildRegistrationForm form = new ChildRegistrationForm();
             form.setParentMode(
                     eligibleParents.isEmpty()
-                            ? RepresentativeParentMode.NEW
-                            : RepresentativeParentMode.EXISTING
+                            ? ParentSelectionMode.NEW
+                            : ParentSelectionMode.EXISTING
             );
             form.setSubmissionToken(issueSubmissionToken(request.getSession(true)));
             model.addAttribute(FORM_ATTRIBUTE, form);
@@ -115,7 +115,7 @@ public class AdminChildRegistrationController {
 
     private static void addFormOptions(
             Model model,
-            List<EligibleParentOption> eligibleParents
+            List<ParentSelectionOption> eligibleParents
     ) {
         model.addAttribute("eligibleParents", eligibleParents);
         model.addAttribute("childStatuses", ChildStatus.values());

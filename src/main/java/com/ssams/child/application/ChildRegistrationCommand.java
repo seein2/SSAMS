@@ -7,7 +7,7 @@ public record ChildRegistrationCommand(
         String childName,
         ChildStatus childStatus,
         SwimLevel swimLevel,
-        RepresentativeParentMode parentMode,
+        ParentSelectionMode parentMode,
         Long existingParentId,
         String newParentName,
         String newParentPhone,

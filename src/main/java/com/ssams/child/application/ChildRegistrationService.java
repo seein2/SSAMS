@@ -38,12 +38,12 @@ public class ChildRegistrationService {
     }
 
     @Transactional(readOnly = true)
-    public List<EligibleParentOption> findEligibleParents() {
+    public List<ParentSelectionOption> findEligibleParents() {
         return appUserRepository.findAllByRoleAndStatusInOrderByNameAscIdAsc(
                         UserRole.PARENT,
                         ELIGIBLE_PARENT_STATUSES
                 ).stream()
-                .map(parent -> new EligibleParentOption(
+                .map(parent -> new ParentSelectionOption(
                         parent.getId(),
                         parent.getName(),
                         parent.getStatus(),
@@ -70,7 +70,7 @@ public class ChildRegistrationService {
                 SwimLevel.UNASSESSED
         );
 
-        if (requiredCommand.parentMode() == RepresentativeParentMode.EXISTING) {
+        if (requiredCommand.parentMode() == ParentSelectionMode.EXISTING) {
             return registerWithExistingParent(requiredCommand, childStatus, swimLevel);
         }
         return registerWithNewParent(requiredCommand, childStatus, swimLevel);
@@ -134,7 +134,7 @@ public class ChildRegistrationService {
                 || hasText(command.newParentPhone())
                 || hasText(command.newParentEmail());
 
-        if (command.parentMode() == RepresentativeParentMode.EXISTING) {
+        if (command.parentMode() == ParentSelectionMode.EXISTING) {
             if (!hasExistingParent || hasNewParentInput) {
                 throw new InvalidChildRegistrationInputException();
             }

@@ -79,16 +79,16 @@ class ChildRegistrationServiceIntegrationTest {
                 AppUser.createCoach("excluded-coach", "{noop}password", "Aardvark")
         );
 
-        List<EligibleParentOption> options = childRegistrationService.findEligibleParents();
+        List<ParentSelectionOption> options = childRegistrationService.findEligibleParents();
 
         assertThat(options)
-                .extracting(EligibleParentOption::id)
+                .extracting(ParentSelectionOption::id)
                 .containsExactly(alpha.getId(), firstBeta.getId(), secondBeta.getId());
         assertThat(options)
-                .extracting(EligibleParentOption::name)
+                .extracting(ParentSelectionOption::name)
                 .containsExactly("Alpha", "Beta", "Beta");
         assertThat(options)
-                .extracting(EligibleParentOption::status)
+                .extracting(ParentSelectionOption::status)
                 .containsExactly(UserStatus.ACTIVE, UserStatus.INVITED, UserStatus.INVITED);
         assertThat(options.getFirst().email()).isEqualTo("alpha@example.com");
         assertThat(options.get(1).phone()).isEqualTo("010-1111-1111");
@@ -195,7 +195,7 @@ class ChildRegistrationServiceIntegrationTest {
                 "학생",
                 null,
                 null,
-                RepresentativeParentMode.EXISTING,
+                ParentSelectionMode.EXISTING,
                 existingParent.getId(),
                 "새 학부모",
                 null,
@@ -205,7 +205,7 @@ class ChildRegistrationServiceIntegrationTest {
                 "학생",
                 null,
                 null,
-                RepresentativeParentMode.EXISTING,
+                ParentSelectionMode.EXISTING,
                 null,
                 null,
                 null,
@@ -215,7 +215,7 @@ class ChildRegistrationServiceIntegrationTest {
                 "학생",
                 null,
                 null,
-                RepresentativeParentMode.NEW,
+                ParentSelectionMode.NEW,
                 existingParent.getId(),
                 "새 학부모",
                 null,
@@ -225,7 +225,7 @@ class ChildRegistrationServiceIntegrationTest {
                 "학생",
                 null,
                 null,
-                RepresentativeParentMode.NEW,
+                ParentSelectionMode.NEW,
                 null,
                 null,
                 null,
@@ -375,7 +375,7 @@ class ChildRegistrationServiceIntegrationTest {
                 childName,
                 childStatus,
                 swimLevel,
-                RepresentativeParentMode.EXISTING,
+                ParentSelectionMode.EXISTING,
                 parentId,
                 null,
                 null,
@@ -393,7 +393,7 @@ class ChildRegistrationServiceIntegrationTest {
                 childName,
                 null,
                 null,
-                RepresentativeParentMode.NEW,
+                ParentSelectionMode.NEW,
                 null,
                 parentName,
                 parentPhone,

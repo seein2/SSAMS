@@ -11,11 +11,11 @@ import com.ssams.account.repository.AccountInvitationRepository;
 import com.ssams.account.repository.AppUserRepository;
 import com.ssams.child.repository.ChildRepository;
 import com.ssams.child.application.ChildRegistrationResult;
-import com.ssams.child.application.EligibleParentOption;
+import com.ssams.child.application.ParentSelectionOption;
 import com.ssams.account.application.InvitationTokenService;
 import com.ssams.account.application.IssuedInvitation;
 import com.ssams.account.application.ParentInvitationService;
-import com.ssams.child.application.RepresentativeParentMode;
+import com.ssams.child.application.ParentSelectionMode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -181,16 +181,16 @@ class ChildRegistrationWebIntegrationTest {
                 .get("childRegistrationForm");
         assertThat(form.getChildStatus()).isEqualTo(ChildStatus.ACTIVE);
         assertThat(form.getSwimLevel()).isEqualTo(SwimLevel.UNASSESSED);
-        assertThat(form.getParentMode()).isEqualTo(RepresentativeParentMode.EXISTING);
+        assertThat(form.getParentMode()).isEqualTo(ParentSelectionMode.EXISTING);
         assertThat(form.getSubmissionToken()).isNotBlank();
 
         @SuppressWarnings("unchecked")
-        List<EligibleParentOption> options = (List<EligibleParentOption>) result
+        List<ParentSelectionOption> options = (List<ParentSelectionOption>) result
                 .getModelAndView()
                 .getModel()
                 .get("eligibleParents");
         assertThat(options)
-                .extracting(EligibleParentOption::id)
+                .extracting(ParentSelectionOption::id)
                 .containsExactlyInAnyOrder(activeParent.getId(), invitedParent.getId());
 
         String html = result.getResponse().getContentAsString();
