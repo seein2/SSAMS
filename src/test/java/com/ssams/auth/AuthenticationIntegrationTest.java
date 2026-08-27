@@ -6,6 +6,7 @@ import com.ssams.account.domain.AppUser;
 import com.ssams.account.domain.UserStatus;
 import com.ssams.account.repository.AccountInvitationRepository;
 import com.ssams.account.repository.AppUserRepository;
+import com.ssams.child.domain.Child;
 import com.ssams.child.repository.ChildRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -146,18 +147,22 @@ class AuthenticationIntegrationTest {
 	@Test
 	@DisplayName("ACTIVE PARENT는 PARENT 영역만 이용할 수 있다")
 	void activeParentCanUseParentAreaButCannotUseOtherArea() throws Exception {
-		// given: 비밀번호 설정을 완료한 ACTIVE 학부모 계정
+		// given: 비밀번호 설정을 완료하고 대표 자녀가 연결된 ACTIVE 학부모 계정
 		String loginId = "active-parent";
 		String rawPassword = "Parent-password-123!";
-		saveActiveParent(loginId, rawPassword);
+		AppUser parent = saveActiveParent(loginId, rawPassword);
+		Child child = childRepository.saveAndFlush(Child.create(parent, "인증 테스트 학생"));
 
 		// when: 학부모 계정으로 로그인
 		MockHttpSession session = login(loginId, rawPassword, "/parent", "PARENT");
 
-		// then: 학부모 화면에는 접근할 수 있음
+		// then: 학부모 진입 경로는 대표 자녀 홈으로 이동함
 		mockMvc.perform(get("/parent").session(session))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/parent/children/" + child.getId()));
+		mockMvc.perform(get("/parent/children/{childId}", child.getId()).session(session))
 			.andExpect(status().isOk())
-			.andExpect(content().string(containsString("학부모 화면")));
+			.andExpect(content().string(containsString("인증 테스트 학생")));
 
 		// when: 관리자 화면에 GET 요청
 		// then: 권한이 없어 403 화면으로 전달됨
@@ -172,6 +177,7 @@ class AuthenticationIntegrationTest {
 			.andExpect(forwardedUrl("/access-denied"));
 
 		// when: 강사 화면에 GET 요청
+		// then: COACH 권한이 없어 403 화면으로 전달됨
 		mockMvc.perform(get("/coach").session(session))
 			.andExpect(status().isForbidden())
 			.andExpect(forwardedUrl("/access-denied"));

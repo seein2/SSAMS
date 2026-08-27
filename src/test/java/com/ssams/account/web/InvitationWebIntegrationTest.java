@@ -12,6 +12,7 @@ import com.ssams.account.application.InvitationCompletionGrant;
 import com.ssams.account.application.InvitationTokenService;
 import com.ssams.account.application.IssuedInvitation;
 import com.ssams.account.application.ParentInvitationService;
+import com.ssams.child.domain.Child;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -419,10 +420,12 @@ class InvitationWebIntegrationTest {
 
     @Test
     void matchingGrantCompletesAccountAndIsRemovedAfterSuccess(CapturedOutput output) throws Exception {
+        // given: 검증을 통과해 계정 완료 권한을 얻은 학부모 초대
         IssuedInvitation issued = issueParent("완료 학부모");
         VerifiedFlow flow = verifyInvitation(issued);
         String tokenHash = tokenService.hash(issued.getInvitationCode());
 
+        // when: 일치하는 완료 권한과 유효한 비밀번호로 학부모 계정을 활성화
         MvcResult result = mockMvc.perform(validAccountPost(flow)
                         .with(csrf())
                         .param("password", RAW_PASSWORD)
@@ -431,6 +434,7 @@ class InvitationWebIntegrationTest {
                 .andExpect(redirectedUrl("/login?invitationCompleted"))
                 .andReturn();
 
+        // then: 계정은 활성화되고 초대가 수락되며 완료 권한과 민감정보가 남지 않음
         assertThat(result.getResponse().getRedirectedUrl())
                 .doesNotContain(issued.getInvitationCode(), tokenHash, RAW_PASSWORD, flow.flowId());
         assertThat(currentGrant(flow.session())).isNull();
@@ -447,7 +451,9 @@ class InvitationWebIntegrationTest {
 
         assertThat(output.getAll())
                 .doesNotContain(issued.getInvitationCode(), tokenHash, RAW_PASSWORD);
+        Child child = childRepository.saveAndFlush(Child.create(parent, "초대 완료 테스트 학생"));
 
+        // when: 활성화된 학부모로 로그인해 학부모 진입 경로를 요청
         MvcResult login = mockMvc.perform(post("/login")
                         .with(csrf())
                         .param("loginId", "parent.web")
@@ -460,9 +466,15 @@ class InvitationWebIntegrationTest {
         MockHttpSession authenticatedSession =
                 (MockHttpSession) login.getRequest().getSession(false);
         assertThat(authenticatedSession).isNotNull();
+
+        // then: 첫 자녀의 홈으로 이동하고 해당 대시보드에 접근할 수 있음
         mockMvc.perform(get("/parent").session(authenticatedSession))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/parent/children/" + child.getId()));
+        mockMvc.perform(get("/parent/children/{childId}", child.getId())
+                        .session(authenticatedSession))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("학부모 화면")));
+                .andExpect(content().string(containsString("초대 완료 테스트 학생")));
     }
 
     @Test
