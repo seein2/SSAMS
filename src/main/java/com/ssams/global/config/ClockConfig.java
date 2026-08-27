@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Clock;
 
 @Configuration(proxyBeanMethods = false)
-public class MemberConfig {
+public class ClockConfig {
 
     @Bean
     Clock utcClock() {
