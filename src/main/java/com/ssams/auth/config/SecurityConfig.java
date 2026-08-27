@@ -1,8 +1,8 @@
 package com.ssams.auth.config;
 
-import com.ssams.auth.handler.RoleBasedAuthenticationSuccessHandler;
-import com.ssams.auth.handler.SafeAccessDeniedHandler;
-import com.ssams.auth.handler.SafeAuthenticationFailureHandler;
+import com.ssams.auth.web.RoleBasedAuthenticationSuccessHandler;
+import com.ssams.auth.web.SafeAccessDeniedHandler;
+import com.ssams.auth.web.SafeAuthenticationFailureHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;

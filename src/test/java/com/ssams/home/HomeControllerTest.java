@@ -1,9 +1,9 @@
 package com.ssams.home;
 
 import com.ssams.auth.config.SecurityConfig;
-import com.ssams.auth.handler.RoleBasedAuthenticationSuccessHandler;
-import com.ssams.auth.handler.SafeAccessDeniedHandler;
-import com.ssams.auth.handler.SafeAuthenticationFailureHandler;
+import com.ssams.auth.web.RoleBasedAuthenticationSuccessHandler;
+import com.ssams.auth.web.SafeAccessDeniedHandler;
+import com.ssams.auth.web.SafeAuthenticationFailureHandler;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
