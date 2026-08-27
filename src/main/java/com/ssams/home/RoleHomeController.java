@@ -15,9 +15,4 @@ public class RoleHomeController {
 	String coachHome() {
 		return "home/coach";
 	}
-
-	@GetMapping("/parent")
-	String parentHome() {
-		return "home/parent";
-	}
 }
