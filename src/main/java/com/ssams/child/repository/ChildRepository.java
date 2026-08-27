@@ -8,4 +8,6 @@ import java.util.List;
 public interface ChildRepository extends JpaRepository<Child, Long> {
 
     List<Child> findAllByParent_Id(Long parentId);
+
+    List<Child> findAllByParent_IdOrderByNameAscIdAsc(Long parentId);
 }

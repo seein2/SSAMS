@@ -13,9 +13,10 @@
         <h1>학부모 화면</h1>
         <p class="lead">학부모 권한으로 안전하게 로그인했습니다.</p>
         <div class="actions">
+            <a class="button primary" th:href="@{/parent/children}">내 자녀 보기</a>
             <a class="button secondary" th:href="@{/}">홈</a>
             <form th:action="@{/logout}" method="post">
-                <button class="button primary" type="submit">로그아웃</button>
+                <button class="button secondary" type="submit">로그아웃</button>
             </form>
         </div>
     </section>
