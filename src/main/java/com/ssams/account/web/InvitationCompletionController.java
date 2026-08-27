@@ -1,7 +1,5 @@
 package com.ssams.account.web;
 
-import com.ssams.account.web.InvitationAccountForm;
-import com.ssams.account.web.InvitationCodeForm;
 import com.ssams.account.application.InvalidInvitationInputException;
 import com.ssams.account.application.InvalidInvitationException;
 import com.ssams.account.application.InvitationCompletionGrant;
