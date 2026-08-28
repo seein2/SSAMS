@@ -4,8 +4,10 @@ import com.ssams.account.application.AccountLanguagePreferenceService;
 import com.ssams.auth.config.SecurityConfig;
 import com.ssams.auth.web.RoleBasedAuthenticationSuccessHandler;
 import com.ssams.auth.web.SafeAccessDeniedHandler;
+import com.ssams.auth.web.SafeAuthenticationEntryPoint;
 import com.ssams.auth.web.SafeAuthenticationFailureHandler;
 import com.ssams.global.i18n.LanguageSession;
+import com.ssams.global.web.SafeHtmlNotFoundForwarder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -25,6 +27,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 	SecurityConfig.class,
 	RoleBasedAuthenticationSuccessHandler.class,
 	SafeAccessDeniedHandler.class,
+	SafeAuthenticationEntryPoint.class,
+	SafeHtmlNotFoundForwarder.class,
 	SafeAuthenticationFailureHandler.class
 })
 @WebMvcTest(HomeController.class)
@@ -71,11 +75,11 @@ class HomeControllerTest {
 	}
 
 	@Test
-	void otherPagesRequireAuthentication() throws Exception {
+	void protectedPagesRequireAuthentication() throws Exception {
 		// given: 인증하지 않은 사용자
 
-		// when: 공개하지 않은 경로에 접근
-		mockMvc.perform(get("/private"))
+		// when: 보호된 관리자 경로에 접근
+		mockMvc.perform(get("/admin/private"))
 			// then: 로그인 화면으로 이동
 			.andExpect(status().is3xxRedirection())
 			.andExpect(redirectedUrl("/login"));
