@@ -3,7 +3,7 @@ package com.ssams.child.application;
 import com.ssams.account.domain.UserRole;
 import com.ssams.account.domain.UserStatus;
 import com.ssams.account.repository.AppUserRepository;
-import com.ssams.child.application.ParentChildDashboard.ChildDetail;
+import com.ssams.child.domain.Child;
 import com.ssams.child.repository.ChildRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,17 +38,17 @@ public class ParentChildDashboardService {
         Long requiredParentId = requireActiveParent(parentId);
         Long requiredChildId = Objects.requireNonNull(childId, "childId must not be null");
 
-        ChildDetail child = childRepository.findByIdAndParent_Id(
+        Child selectedChild = childRepository.findByIdAndParent_Id(
                         requiredChildId,
                         requiredParentId
                 )
-                .map(ownedChild -> new ChildDetail(
-                        ownedChild.getName(),
-                        ownedChild.getSwimLevel()
-                ))
                 .orElseThrow(ChildDashboardNotFoundException::new);
 
-        return new ParentChildDashboard(child, findChildSummaries(requiredParentId));
+        return new ParentChildDashboard(
+                selectedChild.getName(),
+                selectedChild.getSwimLevel(),
+                findChildSummaries(requiredParentId)
+        );
     }
 
     private Long requireActiveParent(Long parentId) {

@@ -16,16 +16,16 @@
         <p class="lead">선택한 자녀의 현재 정보를 확인합니다.</p>
 
         <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
-                ${dashboard.children}, ${selectedChildId}, '')}"></div>
+                ${dashboard.selectableChildren}, ${selectedChildId}, '')}"></div>
 
         <section class="dashboard-overview" aria-labelledby="selected-child-heading">
             <p class="summary-label">선택한 자녀</p>
             <h2 class="dashboard-child-name"
                 id="selected-child-heading"
-                th:text="${dashboard.child.name}">학생 이름</h2>
+                th:text="${dashboard.selectedChildName}">학생 이름</h2>
             <div class="dashboard-level">
                 <span>현재 수영 단계</span>
-                <strong th:text="${swimLevelLabels[dashboard.child.swimLevel]}">미정</strong>
+                <strong th:text="${swimLevelLabels[dashboard.selectedChildSwimLevel]}">미정</strong>
             </div>
         </section>
 

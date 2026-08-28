@@ -6,25 +6,27 @@ import java.util.List;
 import java.util.Objects;
 
 public record ParentChildDashboard(
-        ChildDetail child,
-        List<MyChildSummary> children
+        String selectedChildName,
+        SwimLevel selectedChildSwimLevel,
+        List<MyChildSummary> selectableChildren
 ) {
 
     public ParentChildDashboard {
-        child = Objects.requireNonNull(child, "child must not be null");
-        children = List.copyOf(children);
+        selectedChildName = Objects.requireNonNull(
+                selectedChildName,
+                "selectedChildName must not be null"
+        );
+        selectedChildSwimLevel = Objects.requireNonNull(
+                selectedChildSwimLevel,
+                "selectedChildSwimLevel must not be null"
+        );
+        selectableChildren = List.copyOf(selectableChildren);
     }
 
     @Override
     public String toString() {
-        return "ParentChildDashboard{child=[REDACTED], children=[REDACTED]}";
-    }
-
-    public record ChildDetail(String name, SwimLevel swimLevel) {
-
-        @Override
-        public String toString() {
-            return "ChildDetail{name=[REDACTED], swimLevel=" + swimLevel + '}';
-        }
+        return "ParentChildDashboard{selectedChildName=[REDACTED], "
+                + "selectedChildSwimLevel=" + selectedChildSwimLevel
+                + ", selectableChildren=[REDACTED]}";
     }
 }

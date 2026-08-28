@@ -159,9 +159,9 @@ class ParentChildDashboardWebIntegrationTest {
                 .getModelAndView()
                 .getModel()
                 .get("dashboard");
-        assertThat(dashboard.child())
-                .isEqualTo(new ParentChildDashboard.ChildDetail("나은", SwimLevel.RED));
-        assertThat(dashboard.children()).containsExactly(
+        assertThat(dashboard.selectedChildName()).isEqualTo("나은");
+        assertThat(dashboard.selectedChildSwimLevel()).isEqualTo(SwimLevel.RED);
+        assertThat(dashboard.selectableChildren()).containsExactly(
                 new MyChildSummary(activeChild.getId(), "가은", SwimLevel.BLUE),
                 new MyChildSummary(inactiveChild.getId(), "나은", SwimLevel.RED)
         );
@@ -183,8 +183,12 @@ class ParentChildDashboardWebIntegrationTest {
                         "/notices"
                 );
         assertThat(dashboard.toString())
+                .contains(
+                        "selectedChildName=[REDACTED]",
+                        "selectableChildren=[REDACTED]"
+                )
                 .doesNotContain("가은", "나은", activeChild.getId().toString());
-        assertThat(dashboard.children().getFirst().toString())
+        assertThat(dashboard.selectableChildren().getFirst().toString())
                 .contains("childId=[REDACTED]", "name=[REDACTED]")
                 .doesNotContain("가은", activeChild.getId().toString());
 
@@ -202,8 +206,8 @@ class ParentChildDashboardWebIntegrationTest {
                 .getModelAndView()
                 .getModel()
                 .get("dashboard");
-        assertThat(switchedDashboard.child())
-                .isEqualTo(new ParentChildDashboard.ChildDetail("가은", SwimLevel.BLUE));
+        assertThat(switchedDashboard.selectedChildName()).isEqualTo("가은");
+        assertThat(switchedDashboard.selectedChildSwimLevel()).isEqualTo(SwimLevel.BLUE);
         assertThat(activeDashboard.getModelAndView().getModel().get("selectedChildId"))
                 .isEqualTo(activeChild.getId());
     }
