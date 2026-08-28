@@ -1,0 +1,42 @@
+(() => {
+    const forms = document.querySelectorAll('form[data-submit-once]');
+
+    const submitStatus = (form) => {
+        const targetId = form.dataset.submitStatusTarget;
+        return targetId ? document.getElementById(targetId) : null;
+    };
+
+    const reset = (form) => {
+        form.removeAttribute('aria-busy');
+        form.dataset.submitting = 'false';
+        form.querySelectorAll('button[type="submit"], input[type="submit"]')
+            .forEach((submitter) => submitter.removeAttribute('aria-disabled'));
+
+        const status = submitStatus(form);
+        if (status) {
+            status.textContent = '';
+        }
+    };
+
+    forms.forEach((form) => {
+        reset(form);
+        form.addEventListener('submit', (event) => {
+            if (form.dataset.submitting === 'true') {
+                event.preventDefault();
+                return;
+            }
+
+            form.dataset.submitting = 'true';
+            form.setAttribute('aria-busy', 'true');
+            form.querySelectorAll('button[type="submit"], input[type="submit"]')
+                .forEach((submitter) => submitter.setAttribute('aria-disabled', 'true'));
+
+            const status = submitStatus(form);
+            if (status) {
+                status.textContent = status.dataset.message || '';
+            }
+        });
+    });
+
+    window.addEventListener('pageshow', () => forms.forEach(reset));
+})();

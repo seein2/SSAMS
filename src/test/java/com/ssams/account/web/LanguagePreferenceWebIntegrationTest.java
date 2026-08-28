@@ -74,7 +74,7 @@ class LanguagePreferenceWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("익명 사용자의 영어 선택은 홈·로그인·초대 화면에서 같은 세션으로 유지된다")
+    @DisplayName("익명 사용자의 영어 선택은 로그인·초대 화면에서 같은 세션으로 유지된다")
     void anonymousEnglishChoiceIsSharedAcrossPublicPages() throws Exception {
         // given: 언어를 선택하지 않은 익명 사용자 세션
         MockHttpSession session = new MockHttpSession();
@@ -88,13 +88,7 @@ class LanguagePreferenceWebIntegrationTest {
                 .andExpect(status().isSeeOther())
                 .andExpect(redirectedUrl("/login"));
 
-        // then: 같은 세션의 홈·로그인·초대 코드 화면이 영어 lang과 영어 문구를 사용함
-        assertLocalizedPage(
-                session,
-                "/",
-                "en",
-                "Manage swim lessons and communicate with parents in one place."
-        );
+        // then: 같은 세션의 로그인·초대 코드 화면이 영어 lang과 영어 문구를 사용함
         assertLocalizedPage(
                 session,
                 "/login",
@@ -114,8 +108,8 @@ class LanguagePreferenceWebIntegrationTest {
     void koreanIsDefaultWithoutAnExplicitChoice() throws Exception {
         // given: 언어를 선택하지 않은 새 익명 사용자
 
-        // when: 영어 Accept-Language 헤더로 공개 홈에 접근
-        MvcResult result = mockMvc.perform(get("/")
+        // when: 영어 Accept-Language 헤더로 공개 로그인 화면에 접근
+        MvcResult result = mockMvc.perform(get("/login")
                         .header("Accept-Language", "en-US,en;q=0.9"))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -123,7 +117,7 @@ class LanguagePreferenceWebIntegrationTest {
         // then: 명시적인 전환 전에는 한국어 lang과 한국어 기본 문구가 표시됨
         assertThat(result.getResponse().getContentAsString())
                 .contains("<html lang=\"ko\"")
-                .contains("수영 강습 운영과 학부모 소통을 위한 서비스입니다.");
+                .contains("로그인 ID와 비밀번호를 입력해 주세요.");
     }
 
     @Test
@@ -145,9 +139,9 @@ class LanguagePreferenceWebIntegrationTest {
         // then: 현재 언어와 표시 문구가 모두 한국어로 복구됨
         assertLocalizedPage(
                 session,
-                "/",
+                "/login",
                 "ko",
-                "수영 강습 운영과 학부모 소통을 위한 서비스입니다."
+                "로그인 ID와 비밀번호를 입력해 주세요."
         );
     }
 

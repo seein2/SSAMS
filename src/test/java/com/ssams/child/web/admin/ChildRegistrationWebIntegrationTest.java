@@ -208,6 +208,145 @@ class ChildRegistrationWebIntegrationTest {
     }
 
     @Test
+    void emptyEligibleParentStateDefaultsToNewParentAndExplainsTheAvailableFlow()
+            throws Exception {
+        // given: 기존 INVITED 또는 ACTIVE 학부모 계정이 없는 상태
+
+        // when: 관리자가 학생 등록 화면을 연다
+        MvcResult result = mockMvc.perform(get(FORM_PATH).with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("child/admin/register"))
+                .andExpect(content().string(containsString(
+                        "선택 가능한 기존 학부모가 없습니다. 새 학부모 등록을 선택해 주세요."
+                )))
+                .andReturn();
+
+        // then: 새 학부모 동시 생성이 기본값이고 빈 상태 안내가 기존 학부모 선택과 연결된다
+        ChildRegistrationForm form = (ChildRegistrationForm) result.getModelAndView()
+                .getModel()
+                .get("childRegistrationForm");
+        assertThat(form.getParentMode()).isEqualTo(ParentSelectionMode.NEW);
+        assertElementHasAttributes(
+                result.getResponse().getContentAsString(),
+                "select",
+                "existingParentId",
+                "aria-describedby=\"existingParent-help\""
+        );
+    }
+
+    @Test
+    void parentModeRadiosReferencePanelsThatAreConditionallyDisplayed() throws Exception {
+        // given: 대표 학부모 지정 방식을 선택할 수 있는 관리자
+
+        // when: 관리자가 학생 등록 화면을 조회
+        MvcResult result = mockMvc.perform(get(FORM_PATH).with(admin()))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = result.getResponse().getContentAsString();
+
+        // then: 각 라디오는 대응 패널을 제어하고 스크립트가 두 패널의 표시 여부를 동기화함
+        assertElementHasAttributes(
+                html,
+                "input",
+                "parentModeExisting",
+                "aria-controls=\"existingParentFields\""
+        );
+        assertElementHasAttributes(
+                html,
+                "input",
+                "parentModeNew",
+                "aria-controls=\"newParentFields\""
+        );
+        assertElementHasAttributes(
+                html,
+                "fieldset",
+                "existingParentFields",
+                "data-parent-mode-panel=\"EXISTING\""
+        );
+        assertElementHasAttributes(
+                html,
+                "fieldset",
+                "newParentFields",
+                "data-parent-mode-panel=\"NEW\""
+        );
+        assertThat(html)
+                .contains("src=\"/js/child/registration.js\"")
+                .doesNotContain("is-disabled");
+    }
+
+    @Test
+    void validationErrorsAreProgrammaticallyAssociatedWithRegistrationFields()
+            throws Exception {
+        // given: 새 학부모 방식에서 필수 학생 정보와 학부모 이름이 없고 이메일 형식도 잘못된 입력
+        RegistrationFlow flow = openAdminForm();
+
+        // when: 관리자가 잘못된 학생 등록 폼을 제출한다
+        MvcResult result = mockMvc.perform(basePost(flow)
+                        .param("childName", "")
+                        .param("childStatus", "")
+                        .param("swimLevel", "")
+                        .param("parentMode", "NEW")
+                        .param("newParentEmail", "invalid-email"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("child/admin/register"))
+                .andReturn();
+
+        // then: 상단 오류 안내와 각 오류 필드·대표 학부모 선택 그룹이 연결된다
+        String html = result.getResponse().getContentAsString();
+        assertElementHasAttributes(
+                html,
+                "form",
+                "childRegistrationForm",
+                "aria-describedby=\"registration-error-summary\""
+        );
+        assertElementHasAttributes(
+                html,
+                "input",
+                "childName",
+                "aria-invalid=\"true\"",
+                "aria-describedby=\"childName-error\""
+        );
+        assertElementHasAttributes(
+                html,
+                "select",
+                "childStatus",
+                "aria-invalid=\"true\"",
+                "aria-describedby=\"childStatus-error\""
+        );
+        assertElementHasAttributes(
+                html,
+                "select",
+                "swimLevel",
+                "aria-invalid=\"true\"",
+                "aria-describedby=\"swimLevel-help swimLevel-error\""
+        );
+        assertElementHasAttributes(
+                html,
+                "input",
+                "parentModeNew",
+                "aria-invalid=\"true\"",
+                "aria-describedby=\"parentMode-error\""
+        );
+        assertElementHasAttributes(
+                html,
+                "input",
+                "newParentEmail",
+                "aria-invalid=\"true\"",
+                "aria-describedby=\"newParentEmail-error\""
+        );
+        assertThat(html).contains(
+                "id=\"registration-error-summary\" class=\"alert error\" role=\"alert\"",
+                "입력 내용을 확인해 주세요. 오류가 표시된 항목을 수정한 뒤 다시 제출해 주세요.",
+                "id=\"childName-error\"",
+                "id=\"childStatus-error\"",
+                "id=\"swimLevel-help\"",
+                "id=\"swimLevel-error\"",
+                "id=\"parentMode-error\"",
+                "id=\"newParentEmail-error\""
+        );
+    }
+
+    @Test
     void existingParentRegistrationCreatesChildWithoutIssuingAnotherInvitation()
             throws Exception {
         IssuedInvitation existingInvitation = transactionTemplate.execute(status ->
@@ -609,6 +748,31 @@ class ChildRegistrationWebIntegrationTest {
         );
         assertThat(selectedOption.matcher(html).find())
                 .as("selected option %s", value)
+                .isTrue();
+    }
+
+    private void assertElementHasAttributes(
+            String html,
+            String tag,
+            String id,
+            String... attributes
+    ) {
+        StringBuilder expression = new StringBuilder("<")
+                .append(Pattern.quote(tag))
+                .append("\\b(?=[^>]*\\bid=\"")
+                .append(Pattern.quote(id))
+                .append("\")");
+        for (String attribute : attributes) {
+            expression.append("(?=[^>]*")
+                    .append(Pattern.quote(attribute))
+                    .append(")");
+        }
+        expression.append("[^>]*>");
+
+        assertThat(Pattern.compile(expression.toString(), Pattern.CASE_INSENSITIVE)
+                .matcher(html)
+                .find())
+                .as("%s#%s has attributes %s", tag, id, List.of(attributes))
                 .isTrue();
     }
 

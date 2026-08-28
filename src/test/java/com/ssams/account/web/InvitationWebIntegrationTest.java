@@ -166,6 +166,29 @@ class InvitationWebIntegrationTest {
     }
 
     @Test
+    void codeValidationErrorIsProgrammaticallyConnectedToItsInput() throws Exception {
+        // given: 초대 코드 최대 길이를 넘겨 필드 검증 오류가 발생하는 요청
+        String oversizedCode = "S".repeat(129);
+
+        // when: 익명 학부모가 잘못된 초대 코드를 제출
+        MvcResult result = mockMvc.perform(post(VERIFY_PATH)
+                        .with(csrf())
+                        .param("invitationCode", oversizedCode))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/invitation/complete"))
+                .andReturn();
+
+        // then: 입력은 label, 도움말, 필드 오류를 참조하고 오류 상태를 보조 기술에 알림
+        String html = result.getResponse().getContentAsString();
+        assertThat(html)
+                .contains("<label for=\"invitationCode\"", "id=\"invitationCodeHelp\"")
+                .contains("id=\"invitationCodeError\"");
+        assertThat(extractInputTag(html, "invitationCode"))
+                .contains("aria-describedby=\"invitationCodeHelp invitationCodeError\"")
+                .contains("aria-invalid=\"true\"");
+    }
+
+    @Test
     void authenticatedUserCannotStartOrCompleteAnotherParentsInvitation() throws Exception {
         IssuedInvitation issued = issueParent("인증 경계 학부모");
 
@@ -292,6 +315,88 @@ class InvitationWebIntegrationTest {
                 .singleElement()
                 .extracting(AccountInvitation::getAcceptedAt)
                 .isNull();
+    }
+
+    @Test
+    void accountValidationErrorsAreProgrammaticallyConnectedToTheirInputs() throws Exception {
+        // given: 초대 검증을 마친 학부모와 로그인 ID·비밀번호·확인값 오류를 포함한 입력
+        IssuedInvitation issued = issueParent("접근성 검증 학부모");
+        VerifiedFlow flow = verifyInvitation(issued);
+
+        // when: 계정 설정 폼에 유효하지 않은 값을 제출
+        MvcResult result = mockMvc.perform(post(ACCOUNT_PATH)
+                        .session(flow.session())
+                        .with(csrf())
+                        .param("flowId", flow.flowId())
+                        .param("loginId", "x")
+                        .param("password", "short")
+                        .param("passwordConfirmation", "different"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/invitation/account"))
+                .andReturn();
+
+        // then: 각 입력은 고유 도움말·오류 ID를 참조하고 오류 상태를 보조 기술에 알림
+        String html = result.getResponse().getContentAsString();
+        assertThat(html).contains(
+                "<label for=\"loginId\"",
+                "id=\"loginIdHelp\"",
+                "id=\"loginIdError\"",
+                "<label for=\"password\"",
+                "id=\"passwordHelp\"",
+                "id=\"passwordError\"",
+                "id=\"passwordCodePointLengthValidError\"",
+                "<label for=\"passwordConfirmation\"",
+                "id=\"passwordConfirmationMatchingError\"",
+                "src=\"/js/password-confirmation.js\"",
+                "id=\"passwordMatchStatus\" class=\"password-match-status\" role=\"status\"",
+                "aria-live=\"polite\" aria-atomic=\"true\"",
+                "data-match-message=\"비밀번호 확인이 일치합니다.\"",
+                "data-mismatch-message=\"비밀번호 확인이 일치하지 않습니다.\""
+        );
+        assertThat(extractInputTag(html, "loginId"))
+                .contains("aria-describedby=\"loginIdHelp loginIdError\"")
+                .contains("aria-invalid=\"true\"");
+        assertThat(extractInputTag(html, "password"))
+                .contains("aria-describedby=\"passwordHelp passwordError passwordCodePointLengthValidError\"")
+                .contains("aria-invalid=\"true\"");
+        assertThat(extractInputTag(html, "passwordConfirmation"))
+                .contains("aria-describedby=\"passwordHelp passwordMatchStatus passwordConfirmationMatchingError\"")
+                .contains("aria-invalid=\"true\"");
+    }
+
+    @Test
+    void unavailableLoginIdErrorIsProgrammaticallyConnectedToTheLoginIdInput()
+            throws Exception {
+        // given: 이미 사용 중인 로그인 ID와 계정 설정 단계까지 검증한 별도 학부모 초대
+        appUserRepository.saveAndFlush(AppUser.createAdmin(
+                "parent.web",
+                "encoded-existing-password",
+                "기존 관리자"
+        ));
+        IssuedInvitation issued = issueParent("중복 ID 접근성 검증 학부모");
+        VerifiedFlow flow = verifyInvitation(issued);
+
+        // when: 초대 학부모가 이미 사용 중인 로그인 ID로 계정 설정을 제출
+        MvcResult result = mockMvc.perform(validAccountPost(flow)
+                        .with(csrf())
+                        .param("password", RAW_PASSWORD)
+                        .param("passwordConfirmation", RAW_PASSWORD))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/invitation/account"))
+                .andReturn();
+
+        // then: 중복 오류는 로그인 ID 필드에 연결되고 초대 계정은 활성화되지 않음
+        String html = result.getResponse().getContentAsString();
+        assertThat(html)
+                .contains(
+                        "id=\"loginIdError\"",
+                        "사용할 수 없는 로그인 ID입니다. 다른 로그인 ID를 입력해 주세요."
+                )
+                .doesNotContain("id=\"invitationAccountError\"");
+        assertThat(extractInputTag(html, "loginId"))
+                .contains("aria-describedby=\"loginIdHelp loginIdError\"")
+                .contains("aria-invalid=\"true\"");
+        assertParentIsStillInvited(issued.getParentId());
     }
 
     @Test
@@ -824,6 +929,16 @@ class InvitationWebIntegrationTest {
         Matcher valueMatcher = VALUE_ATTRIBUTE.matcher(inputMatcher.group());
         assertThat(valueMatcher.find()).isTrue();
         return valueMatcher.group(1);
+    }
+
+    private String extractInputTag(String html, String id) {
+        Pattern inputPattern = Pattern.compile(
+                "<input\\b[^>]*\\bid=\\\"" + Pattern.quote(id) + "\\\"[^>]*>",
+                Pattern.CASE_INSENSITIVE
+        );
+        Matcher matcher = inputPattern.matcher(html);
+        assertThat(matcher.find()).isTrue();
+        return matcher.group();
     }
 
     private void assertGrantHasNoCredentialMaterial(

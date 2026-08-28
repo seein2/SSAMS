@@ -6,19 +6,12 @@
     <title th:text="#{coach.home.title}">강사 홈 | SSAMS</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
-<body>
+<body class="app-layout">
+<div th:replace="~{fragments/app-header :: appHeader('/coach', false, 'coach-home', null)}"></div>
 <main class="page-shell">
     <section class="card">
-        <div th:replace="~{fragments/language-switcher :: languageSwitcher('/coach', false)}"></div>
-        <p class="eyebrow" th:text="#{coach.home.eyebrow}">COACH</p>
         <h1 th:text="#{coach.home.heading}">강사 화면</h1>
         <p class="lead" th:text="#{coach.home.description}">강사 업무 화면입니다.</p>
-        <div class="actions">
-            <a class="button secondary" th:href="@{/}" th:text="#{common.home}">홈</a>
-            <form th:action="@{/logout}" method="post">
-                <button class="button primary" type="submit" th:text="#{common.logout}">로그아웃</button>
-            </form>
-        </div>
     </section>
 </main>
 </body>

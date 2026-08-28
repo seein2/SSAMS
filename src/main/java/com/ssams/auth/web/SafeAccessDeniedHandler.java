@@ -1,5 +1,6 @@
 package com.ssams.auth.web;
 
+import com.ssams.global.web.SafeHtmlNotFoundForwarder;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -18,11 +19,13 @@ public final class SafeAccessDeniedHandler implements AccessDeniedHandler {
 	private static final Logger log = LoggerFactory.getLogger(SafeAccessDeniedHandler.class);
 
 	private final AccessDeniedHandler delegate;
+	private final SafeHtmlNotFoundForwarder notFoundForwarder;
 
-	public SafeAccessDeniedHandler() {
+	public SafeAccessDeniedHandler(SafeHtmlNotFoundForwarder notFoundForwarder) {
 		AccessDeniedHandlerImpl delegate = new AccessDeniedHandlerImpl();
 		delegate.setErrorPage("/access-denied");
 		this.delegate = delegate;
+		this.notFoundForwarder = notFoundForwarder;
 	}
 
 	@Override
@@ -31,6 +34,9 @@ public final class SafeAccessDeniedHandler implements AccessDeniedHandler {
 		HttpServletResponse response,
 		AccessDeniedException accessDeniedException
 	) throws IOException, ServletException {
+		if (notFoundForwarder.forwardIfUnmappedNavigation(request, response)) {
+			return;
+		}
 		log.warn("security_event=access_denied area={}", resolveArea(request.getRequestURI()));
 		delegate.handle(request, response, accessDeniedException);
 	}

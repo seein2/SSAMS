@@ -2,6 +2,7 @@ package com.ssams.auth.config;
 
 import com.ssams.auth.web.RoleBasedAuthenticationSuccessHandler;
 import com.ssams.auth.web.SafeAccessDeniedHandler;
+import com.ssams.auth.web.SafeAuthenticationEntryPoint;
 import com.ssams.auth.web.SafeAuthenticationFailureHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -40,12 +41,15 @@ public class SecurityConfig {
 		AuthenticationManager authenticationManager,
 		RoleBasedAuthenticationSuccessHandler successHandler,
 		SafeAuthenticationFailureHandler failureHandler,
+		SafeAuthenticationEntryPoint authenticationEntryPoint,
 		SafeAccessDeniedHandler accessDeniedHandler
 	) throws Exception {
 		return http
 			.authenticationManager(authenticationManager)
 			.authorizeHttpRequests(authorize -> authorize
 				.requestMatchers(HttpMethod.POST, "/language").permitAll()
+				.requestMatchers(HttpMethod.GET, "/not-found").permitAll()
+				.requestMatchers(HttpMethod.HEAD, "/not-found").permitAll()
 				.requestMatchers(
 					HttpMethod.GET,
 					"/invitations/complete",
@@ -86,6 +90,7 @@ public class SecurityConfig {
 				.permitAll()
 			)
 			.exceptionHandling(exceptions -> exceptions
+				.authenticationEntryPoint(authenticationEntryPoint)
 				.accessDeniedHandler(accessDeniedHandler)
 			)
 			.requestCache(cache -> cache

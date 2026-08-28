@@ -4,9 +4,13 @@ import com.ssams.account.application.AccountLanguagePreferenceService;
 import com.ssams.auth.config.SecurityConfig;
 import com.ssams.auth.web.RoleBasedAuthenticationSuccessHandler;
 import com.ssams.auth.web.SafeAccessDeniedHandler;
+import com.ssams.auth.web.SafeAuthenticationEntryPoint;
 import com.ssams.auth.web.SafeAuthenticationFailureHandler;
 import com.ssams.global.i18n.LanguageSession;
+import com.ssams.global.web.SafeHtmlNotFoundForwarder;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -14,17 +18,17 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import static org.hamcrest.Matchers.containsString;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @Import({
 	SecurityConfig.class,
 	RoleBasedAuthenticationSuccessHandler.class,
 	SafeAccessDeniedHandler.class,
+	SafeAuthenticationEntryPoint.class,
+	SafeHtmlNotFoundForwarder.class,
 	SafeAuthenticationFailureHandler.class
 })
 @WebMvcTest(HomeController.class)
@@ -43,23 +47,39 @@ class HomeControllerTest {
 	MockMvc mockMvc;
 
 	@Test
-	void homeIsAccessibleWithoutAuthentication() throws Exception {
-		// given: 인증이 필요 없는 공개 홈 요청
+	void anonymousRootRequestRedirectsToLogin() throws Exception {
+		// given: 로그인하지 않은 사용자의 루트 경로 요청
 
 		// when: 루트 경로에 접근
 		mockMvc.perform(get("/"))
-			// then: 홈 화면을 정상 렌더링
-			.andExpect(status().isOk())
-			.andExpect(view().name("home"))
-			.andExpect(content().string(containsString("SSAMS")));
+			// then: 사용하지 않는 중간 화면 없이 로그인 화면으로 이동
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/login"));
+	}
+
+	@ParameterizedTest(name = "{0} 사용자의 루트 경로는 {1}(으)로 이동")
+	@CsvSource({
+		"ADMIN, /admin",
+		"COACH, /coach",
+		"PARENT, /parent"
+	})
+	void authenticatedRootRequestRedirectsToRoleHome(String role, String expectedPath)
+		throws Exception {
+		// given: 현재 실행 차수의 역할로 로그인한 사용자
+
+		// when: 공통 루트 경로에 접근
+		mockMvc.perform(get("/").with(user("signed-in-user").roles(role)))
+			// then: 해당 역할의 업무 홈으로 바로 이동
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl(expectedPath));
 	}
 
 	@Test
-	void otherPagesRequireAuthentication() throws Exception {
+	void protectedPagesRequireAuthentication() throws Exception {
 		// given: 인증하지 않은 사용자
 
-		// when: 공개하지 않은 경로에 접근
-		mockMvc.perform(get("/private"))
+		// when: 보호된 관리자 경로에 접근
+		mockMvc.perform(get("/admin/private"))
 			// then: 로그인 화면으로 이동
 			.andExpect(status().is3xxRedirection())
 			.andExpect(redirectedUrl("/login"));
