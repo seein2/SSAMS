@@ -1,32 +1,51 @@
 <!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
-    <title>초대 코드 재발급 | SSAMS</title>
+    <title th:text="#{invitation.issued.title}"
+           th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.title']},
+                    data-i18n-en=${inPlaceMessagesEn['invitation.issued.title']}">초대 코드 재발급 | SSAMS</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script defer th:src="@{/js/language-switch.js}"></script>
 </head>
 <body>
 <main class="page-shell">
     <section class="card">
-        <p class="eyebrow">INVITATION REISSUED</p>
-        <h1>초대 코드가 재발급되었습니다.</h1>
-        <div class="alert warning" role="alert">
+        <div th:replace="~{fragments/language-switcher :: languageSwitcher('/admin', true)}"></div>
+        <p class="eyebrow" th:text="#{invitation.issued.eyebrow}"
+           th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.eyebrow']},
+                    data-i18n-en=${inPlaceMessagesEn['invitation.issued.eyebrow']}">INVITATION REISSUED</p>
+        <h1 th:text="#{invitation.issued.heading}"
+            th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.heading']},
+                     data-i18n-en=${inPlaceMessagesEn['invitation.issued.heading']}">초대 코드가 재발급되었습니다.</h1>
+        <div class="alert warning" role="alert" th:text="#{invitation.issued.warning}"
+             th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.warning']},
+                      data-i18n-en=${inPlaceMessagesEn['invitation.issued.warning']}">
             이 코드는 이 화면에서만 확인할 수 있습니다. 안전한 별도 채널로 학부모에게 전달해 주세요.
         </div>
 
         <div class="secret-panel">
-            <span class="secret-label">초대 코드</span>
+            <span class="secret-label" th:text="#{invitation.code}"
+                  th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.code']},
+                           data-i18n-en=${inPlaceMessagesEn['invitation.code']}">초대 코드</span>
             <code class="secret-code" th:text="${issuedInvitation.invitationCode}"></code>
             <span class="field-help">
-                만료 시각(UTC): <time th:text="${issuedInvitation.expiresAt}"></time>
+                <span th:text="#{invitation.issued.expiresAt}"
+                      th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.expiresAt']},
+                               data-i18n-en=${inPlaceMessagesEn['invitation.issued.expiresAt']}">만료 시각(UTC):</span>
+                <time th:text="${issuedInvitation.expiresAt}"></time>
             </span>
         </div>
 
-        <p class="muted">다시 재발급하면 이 코드를 포함한 기존 미사용 초대는 취소됩니다.</p>
+        <p class="muted" th:text="#{invitation.issued.notice}"
+           th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.notice']},
+                    data-i18n-en=${inPlaceMessagesEn['invitation.issued.notice']}">다시 재발급하면 이 코드를 포함한 기존 미사용 초대는 취소됩니다.</p>
         <div class="actions">
-            <a class="button primary" th:href="@{/admin}">관리자 화면으로 돌아가기</a>
+            <a class="button primary" th:href="@{/admin}" th:text="#{common.backToAdmin}"
+               th:attr="data-i18n-ko=${inPlaceMessagesKo['common.backToAdmin']},
+                        data-i18n-en=${inPlaceMessagesEn['common.backToAdmin']}">관리자 화면으로 돌아가기</a>
         </div>
     </section>
 </main>

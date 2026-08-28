@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <body>
 <nav class="child-selector"
-     aria-label="자녀 선택"
+     th:attr="aria-label=#{parent.childSelector.label}"
      th:fragment="childSelector(children, selectedChildId, sectionSuffix)">
-    <p class="selector-label">자녀 선택</p>
+    <p class="selector-label" th:text="#{parent.childSelector.label}">자녀 선택</p>
     <ul class="child-selector-list">
         <li th:each="child : ${children}">
             <a class="child-selector-link"

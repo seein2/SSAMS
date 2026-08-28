@@ -128,7 +128,8 @@ class ParentInvitationTransactionService {
             Long invitationId,
             LocalDateTime grantValidUntil,
             String loginId,
-            String rawPassword
+            String rawPassword,
+            String preferredLanguage
     ) {
         // 모든 기존 계정의 초대 변경은 app_user -> account_invitation 순서로 잠근다.
         if (parentId == null || invitationId == null || grantValidUntil == null) {
@@ -154,6 +155,9 @@ class ParentInvitationTransactionService {
         // 평문 비밀번호 인코딩은 이 트랜잭션 서비스 한 곳에서만 수행한다.
         String encodedPassword = passwordEncoder.encode(rawPassword);
         parent.completeInvitation(loginId, encodedPassword);
+        if (preferredLanguage != null) {
+            parent.changePreferredLanguage(preferredLanguage);
+        }
         invitation.accept(completedAt);
 
         // DB UNIQUE를 같은 트랜잭션 안에서 확인한다. 예외는 외부 facade에서 번역한다.

@@ -5,8 +5,8 @@ import jakarta.validation.constraints.Size;
 
 public final class InvitationCodeForm {
 
-    @NotBlank(message = "초대 코드를 입력해 주세요.")
-    @Size(max = 128, message = "초대 정보를 확인해 주세요.")
+    @NotBlank(message = "{validation.invitationCode.required}")
+    @Size(max = 128, message = "{validation.invitationCode.max}")
     private String invitationCode;
 
     public String getInvitationCode() {

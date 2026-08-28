@@ -25,6 +25,9 @@ import java.util.Objects;
 )
 public class AppUser extends BaseTimeEntity {
 
+    private static final String KOREAN_LANGUAGE = "ko";
+    private static final String ENGLISH_LANGUAGE = "en";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -50,7 +53,7 @@ public class AppUser extends BaseTimeEntity {
     private String email;
 
     @Column(name = "preferred_lang", nullable = false, length = 10)
-    private String preferredLang = "ko";
+    private String preferredLang = KOREAN_LANGUAGE;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
@@ -67,7 +70,7 @@ public class AppUser extends BaseTimeEntity {
         user.name = requireText(name, "name");
         user.phone = nullableText(phone);
         user.email = nullableText(email);
-        user.preferredLang = "ko";
+        user.preferredLang = KOREAN_LANGUAGE;
         user.status = UserStatus.INVITED;
         return user;
     }
@@ -79,7 +82,7 @@ public class AppUser extends BaseTimeEntity {
         user.loginId = requireText(loginId, "loginId");
         user.passwordHash = requireText(encodedPassword, "encodedPassword");
         user.name = requireText(name, "name");
-        user.preferredLang = "ko";
+        user.preferredLang = KOREAN_LANGUAGE;
         user.status = UserStatus.ACTIVE;
         return user;
     }
@@ -91,7 +94,7 @@ public class AppUser extends BaseTimeEntity {
         user.loginId = requireText(loginId, "loginId");
         user.passwordHash = requireText(encodedPassword, "encodedPassword");
         user.name = requireText(name, "name");
-        user.preferredLang = "ko";
+        user.preferredLang = KOREAN_LANGUAGE;
         user.status = UserStatus.ACTIVE;
         return user;
     }
@@ -119,6 +122,14 @@ public class AppUser extends BaseTimeEntity {
 
     public boolean isEligibleRepresentativeParent() {
         return role == UserRole.PARENT && (status == UserStatus.INVITED || status == UserStatus.ACTIVE);
+    }
+
+    public void changePreferredLanguage(String preferredLanguage) {
+        if (!KOREAN_LANGUAGE.equals(preferredLanguage)
+                && !ENGLISH_LANGUAGE.equals(preferredLanguage)) {
+            throw new IllegalArgumentException("Unsupported preferred language");
+        }
+        preferredLang = preferredLanguage;
     }
 
     // 계정 비활성화

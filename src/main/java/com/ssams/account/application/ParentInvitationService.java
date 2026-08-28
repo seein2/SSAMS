@@ -1,5 +1,6 @@
 package com.ssams.account.application;
 
+import com.ssams.global.i18n.SupportedLanguage;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -134,6 +135,24 @@ public class ParentInvitationService {
             String password,
             String passwordConfirmation
     ) {
+        completeInvitation(
+                grant,
+                flowId,
+                loginId,
+                password,
+                passwordConfirmation,
+                null
+        );
+    }
+
+    public void completeInvitation(
+            InvitationCompletionGrant grant,
+            String flowId,
+            String loginId,
+            String password,
+            String passwordConfirmation,
+            SupportedLanguage preferredLanguage
+    ) {
         requireUsableGrant(grant, flowId);
         String normalizedLoginId = normalizeLoginId(loginId);
         String validatedPassword = validatePassword(password, passwordConfirmation);
@@ -144,7 +163,8 @@ public class ParentInvitationService {
                     grant.invitationId(),
                     grant.getValidUntil(),
                     normalizedLoginId,
-                    validatedPassword
+                    validatedPassword,
+                    preferredLanguage == null ? null : preferredLanguage.code()
             );
         } catch (DataIntegrityViolationException exception) {
             if (isLoginIdUniqueViolation(exception)) {

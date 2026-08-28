@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="languageSwitcher(returnTo, inPlace)">
+<div class="language-switcher" role="group"
+     th:attr="aria-label=#{language.label},
+              data-i18n-ko='언어',
+              data-i18n-en='Language',
+              data-i18n-attribute='aria-label'">
+    <span class="language-switcher-label"
+          th:text="#{language.label}"
+          data-i18n-ko="언어" data-i18n-en="Language">언어</span>
+    <div class="language-switcher-options">
+        <form th:action="@{/language}" method="post"
+              th:attr="data-language-in-place=${inPlace}">
+            <input type="hidden" name="language" value="ko">
+            <input type="hidden" name="returnTo" th:value="${returnTo}">
+            <input th:if="${inPlace}" type="hidden" name="inPlace" value="true">
+            <button class="language-option" type="submit"
+                    th:classappend="${#locale.language == 'ko'} ? 'is-active' : ''"
+                    th:attr="aria-label=#{language.changeToKorean},
+                             aria-pressed=${#locale.language == 'ko'},
+                             data-language-option='ko',
+                             data-i18n-ko='한국어',
+                             data-i18n-en='한국어',
+                             data-i18n-aria-ko='한국어로 전환',
+                             data-i18n-aria-en='Switch to Korean'"
+                    th:text="#{language.korean}">한국어</button>
+        </form>
+        <form th:action="@{/language}" method="post"
+              th:attr="data-language-in-place=${inPlace}">
+            <input type="hidden" name="language" value="en">
+            <input type="hidden" name="returnTo" th:value="${returnTo}">
+            <input th:if="${inPlace}" type="hidden" name="inPlace" value="true">
+            <button class="language-option" type="submit"
+                    th:classappend="${#locale.language == 'en'} ? 'is-active' : ''"
+                    th:attr="aria-label=#{language.changeToEnglish},
+                             aria-pressed=${#locale.language == 'en'},
+                             data-language-option='en',
+                             data-i18n-ko='English',
+                             data-i18n-en='English',
+                             data-i18n-aria-ko='영어로 전환',
+                             data-i18n-aria-en='Switch to English'"
+                    th:text="#{language.english}">English</button>
+        </form>
+    </div>
+    <p class="language-switcher-status" role="status" aria-live="polite" hidden
+       data-language-success-ko="언어를 변경했습니다."
+       data-language-success-en="Language changed."
+       data-language-failure-ko="언어를 변경하지 못했습니다. 다시 시도해 주세요."
+       data-language-failure-en="Could not change the language. Please try again."></p>
+</div>
+</div>
+</body>
+</html>

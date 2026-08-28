@@ -1,9 +1,11 @@
 package com.ssams.home;
 
+import com.ssams.account.application.AccountLanguagePreferenceService;
 import com.ssams.auth.config.SecurityConfig;
 import com.ssams.auth.web.RoleBasedAuthenticationSuccessHandler;
 import com.ssams.auth.web.SafeAccessDeniedHandler;
 import com.ssams.auth.web.SafeAuthenticationFailureHandler;
+import com.ssams.global.i18n.LanguageSession;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -31,12 +33,22 @@ class HomeControllerTest {
 	@MockitoBean
 	UserDetailsService userDetailsService;
 
+	@MockitoBean
+	LanguageSession languageSession;
+
+	@MockitoBean
+	AccountLanguagePreferenceService accountLanguagePreferenceService;
+
 	@Autowired
 	MockMvc mockMvc;
 
 	@Test
 	void homeIsAccessibleWithoutAuthentication() throws Exception {
+		// given: 인증이 필요 없는 공개 홈 요청
+
+		// when: 루트 경로에 접근
 		mockMvc.perform(get("/"))
+			// then: 홈 화면을 정상 렌더링
 			.andExpect(status().isOk())
 			.andExpect(view().name("home"))
 			.andExpect(content().string(containsString("SSAMS")));
@@ -44,7 +56,11 @@ class HomeControllerTest {
 
 	@Test
 	void otherPagesRequireAuthentication() throws Exception {
+		// given: 인증하지 않은 사용자
+
+		// when: 공개하지 않은 경로에 접근
 		mockMvc.perform(get("/private"))
+			// then: 로그인 화면으로 이동
 			.andExpect(status().is3xxRedirection())
 			.andExpect(redirectedUrl("/login"));
 	}

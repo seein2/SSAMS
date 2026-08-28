@@ -2,6 +2,9 @@ spring:
   application:
     name: ssams
 
+  messages:
+    fallback-to-system-locale: false
+
   docker:
     compose:
       enabled: false

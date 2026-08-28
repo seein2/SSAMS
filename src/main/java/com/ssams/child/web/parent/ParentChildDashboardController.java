@@ -5,7 +5,6 @@ import com.ssams.child.application.ChildDashboardNotFoundException;
 import com.ssams.child.application.ParentChildDashboard;
 import com.ssams.child.application.ParentChildDashboardService;
 import com.ssams.child.application.UnavailableParentAccountException;
-import com.ssams.child.domain.SwimLevel;
 import com.ssams.global.web.SensitiveResponseHeaders;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -19,23 +18,12 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
-import java.util.Map;
-
 @Controller
 public class ParentChildDashboardController {
 
     private static final Logger log = LoggerFactory.getLogger(
             ParentChildDashboardController.class
     );
-    private static final Map<SwimLevel, String> SWIM_LEVEL_LABELS = Map.of(
-            SwimLevel.UNASSESSED, "미정",
-            SwimLevel.WHITE, "WHITE",
-            SwimLevel.YELLOW, "YELLOW",
-            SwimLevel.BLUE, "BLUE",
-            SwimLevel.RED, "RED",
-            SwimLevel.BLACK, "BLACK"
-    );
-
     private final ParentChildDashboardService dashboardService;
 
     public ParentChildDashboardController(ParentChildDashboardService dashboardService) {
@@ -74,7 +62,6 @@ public class ParentChildDashboardController {
             throw new AccessDeniedException("Active parent account is required", exception);
         }
         model.addAttribute("selectedChildId", childId);
-        model.addAttribute("swimLevelLabels", SWIM_LEVEL_LABELS);
         return "child/parent/dashboard";
     }
 

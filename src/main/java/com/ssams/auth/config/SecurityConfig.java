@@ -45,6 +45,7 @@ public class SecurityConfig {
 		return http
 			.authenticationManager(authenticationManager)
 			.authorizeHttpRequests(authorize -> authorize
+				.requestMatchers(HttpMethod.POST, "/language").permitAll()
 				.requestMatchers(
 					HttpMethod.GET,
 					"/invitations/complete",

@@ -1,32 +1,36 @@
 <!DOCTYPE html>
-<html lang="ko"
+<html lang="ko" th:lang="${#locale.language}"
       xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SSAMS</title>
+    <title th:text="#{home.title}">SSAMS</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 <main class="page-shell">
     <section class="card hero-card">
-        <p class="eyebrow">SWIM SCHOOL ADMINISTRATION</p>
+        <div th:replace="~{fragments/language-switcher :: languageSwitcher('/', false)}"></div>
+        <p class="eyebrow" th:text="#{home.eyebrow}">SWIM SCHOOL ADMINISTRATION</p>
         <h1>SSAMS</h1>
-        <p class="lead">수영 강습 운영과 학부모 소통을 위한 서비스입니다.</p>
+        <p class="lead" th:text="#{home.lead}">수영 강습 운영과 학부모 소통을 위한 서비스입니다.</p>
 
         <div sec:authorize="isAnonymous()" class="actions">
-            <a class="button primary" th:href="@{/login}">로그인</a>
+            <a class="button primary" th:href="@{/login}" th:text="#{common.login}">로그인</a>
         </div>
 
         <div sec:authorize="isAuthenticated()" class="signed-in-panel">
-            <p><strong sec:authentication="name"></strong> 계정으로 로그인했습니다.</p>
+            <p><strong sec:authentication="name"></strong><span th:text="#{home.signedInSuffix}"> 계정으로 로그인했습니다.</span></p>
             <div class="actions">
-                <a sec:authorize="hasRole('ADMIN')" class="button primary" th:href="@{/admin}">관리자 화면</a>
-                <a sec:authorize="hasAnyRole('ADMIN', 'COACH')" class="button primary" th:href="@{/coach}">강사 화면</a>
-                <a sec:authorize="hasRole('PARENT')" class="button primary" th:href="@{/parent}">학부모 화면</a>
+                <a sec:authorize="hasRole('ADMIN')" class="button primary" th:href="@{/admin}"
+                   th:text="#{home.openAdmin}">관리자 화면</a>
+                <a sec:authorize="hasAnyRole('ADMIN', 'COACH')" class="button primary" th:href="@{/coach}"
+                   th:text="#{home.openCoach}">강사 화면</a>
+                <a sec:authorize="hasRole('PARENT')" class="button primary" th:href="@{/parent}"
+                   th:text="#{home.openParent}">학부모 화면</a>
                 <form th:action="@{/logout}" method="post">
-                    <button class="button secondary" type="submit">로그아웃</button>
+                    <button class="button secondary" type="submit" th:text="#{common.logout}">로그아웃</button>
                 </form>
             </div>
         </div>
