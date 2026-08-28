@@ -13,7 +13,6 @@
 <div th:replace="~{fragments/app-header :: appHeader('/admin/children/new', false, 'child-register', null)}"></div>
 <main class="page-shell">
     <section class="card form-card">
-        <p class="eyebrow" th:text="#{child.register.eyebrow}">ADMIN · CHILD REGISTRATION</p>
         <h1 th:text="#{child.register.heading}">학생 등록</h1>
         <p class="muted" th:text="#{child.register.description}">학생 정보와 대표 학부모를 한 번에 저장합니다.</p>
 
@@ -72,14 +71,14 @@
                 <div class="choice-grid">
                     <label class="choice-card" for="parentModeExisting">
                         <input id="parentModeExisting" type="radio" th:field="*{parentMode}"
-                               value="EXISTING"
+                               value="EXISTING" aria-controls="existingParentFields"
                                th:attr="aria-invalid=${parentModeInvalid} ? 'true' : null,
                                         aria-describedby=${parentModeInvalid} ? 'parentMode-error' : null">
                         <span th:text="#{child.register.parentMode.existing}">기존 학부모 선택</span>
                     </label>
                     <label class="choice-card" for="parentModeNew">
                         <input id="parentModeNew" type="radio" th:field="*{parentMode}"
-                               value="NEW"
+                               value="NEW" aria-controls="newParentFields"
                                th:attr="aria-invalid=${parentModeInvalid} ? 'true' : null,
                                         aria-describedby=${parentModeInvalid} ? 'parentMode-error' : null">
                         <span th:text="#{child.register.parentMode.new}">새 학부모 등록</span>

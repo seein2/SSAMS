@@ -44,7 +44,6 @@ public class AdminChildRegistrationController {
             "child.registration.error.staleSubmission";
     private static final String[] RESULT_VIEW_MESSAGE_KEYS = {
             "child.registered.title",
-            "child.registered.eyebrow",
             "child.registered.heading",
             "child.registered.childSuffix",
             "child.registered.parentSuffix",
@@ -57,7 +56,6 @@ public class AdminChildRegistrationController {
     };
     private static final String[] STALE_VIEW_MESSAGE_KEYS = {
             "child.stale.title",
-            "child.stale.eyebrow",
             "child.stale.heading",
             "child.registration.error.staleSubmission",
             "child.stale.description",

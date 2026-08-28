@@ -7,12 +7,12 @@
     <title th:text="#{invitation.account.title}">학부모 계정 설정 | SSAMS</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <script defer th:src="@{/js/form-submission.js}"></script>
+    <script defer th:src="@{/js/password-confirmation.js}"></script>
 </head>
 <body class="public-layout">
 <div th:replace="~{fragments/app-header :: appHeader('/invitations/complete/account', false, '', null)}"></div>
 <main class="page-shell">
     <section class="card auth-card">
-        <p class="eyebrow" th:text="#{invitation.account.step}">2 / 2</p>
         <h1 th:text="#{invitation.account.heading}">로그인 정보 설정</h1>
         <p class="muted" th:text="#{invitation.account.description}">초대 코드를 확인했습니다. 앞으로 사용할 로그인 정보를 입력해 주세요.</p>
 
@@ -59,7 +59,7 @@
             <label for="passwordConfirmation" th:text="#{invitation.account.passwordConfirmation}">비밀번호 확인</label>
             <input id="passwordConfirmation" name="passwordConfirmation" type="password"
                    autocomplete="new-password" maxlength="72" required
-                   th:attr="aria-describedby=${'passwordHelp'
+                   th:attr="aria-describedby=${'passwordHelp passwordMatchStatus'
                        + (#fields.hasErrors('passwordConfirmation') ? ' passwordConfirmationError' : '')
                        + (#fields.hasErrors('passwordConfirmationMatching') ? ' passwordConfirmationMatchingError' : '')},
                        aria-invalid=${#fields.hasErrors('passwordConfirmation')
@@ -70,6 +70,12 @@
             <p id="passwordConfirmationMatchingError" class="field-error"
                th:if="${#fields.hasErrors('passwordConfirmationMatching')}"
                th:errors="*{passwordConfirmationMatching}"></p>
+            <p id="passwordMatchStatus" class="password-match-status" role="status"
+               aria-live="polite" aria-atomic="true"
+               data-match-message="비밀번호 확인이 일치합니다."
+               data-mismatch-message="비밀번호 확인이 일치하지 않습니다."
+               th:attr="data-match-message=#{invitation.account.passwordConfirmationMatch},
+                        data-mismatch-message=#{validation.invitationAccount.password.matching}"></p>
 
             <button class="button primary full" type="submit"
                     th:text="#{invitation.account.submit}">계정 설정 완료</button>

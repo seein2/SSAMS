@@ -235,6 +235,46 @@ class ChildRegistrationWebIntegrationTest {
     }
 
     @Test
+    void parentModeRadiosReferencePanelsThatAreConditionallyDisplayed() throws Exception {
+        // given: 대표 학부모 지정 방식을 선택할 수 있는 관리자
+
+        // when: 관리자가 학생 등록 화면을 조회
+        MvcResult result = mockMvc.perform(get(FORM_PATH).with(admin()))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = result.getResponse().getContentAsString();
+
+        // then: 각 라디오는 대응 패널을 제어하고 스크립트가 두 패널의 표시 여부를 동기화함
+        assertElementHasAttributes(
+                html,
+                "input",
+                "parentModeExisting",
+                "aria-controls=\"existingParentFields\""
+        );
+        assertElementHasAttributes(
+                html,
+                "input",
+                "parentModeNew",
+                "aria-controls=\"newParentFields\""
+        );
+        assertElementHasAttributes(
+                html,
+                "fieldset",
+                "existingParentFields",
+                "data-parent-mode-panel=\"EXISTING\""
+        );
+        assertElementHasAttributes(
+                html,
+                "fieldset",
+                "newParentFields",
+                "data-parent-mode-panel=\"NEW\""
+        );
+        assertThat(html)
+                .contains("src=\"/js/child/registration.js\"")
+                .doesNotContain("is-disabled");
+    }
+
+    @Test
     void validationErrorsAreProgrammaticallyAssociatedWithRegistrationFields()
             throws Exception {
         // given: 새 학부모 방식에서 필수 학생 정보와 학부모 이름이 없고 이메일 형식도 잘못된 입력

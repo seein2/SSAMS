@@ -9,7 +9,7 @@
         panels.forEach((panel) => {
             const active = panel.dataset.parentModePanel === selectedMode;
             panel.disabled = !active;
-            panel.classList.toggle('is-disabled', !active);
+            panel.hidden = !active;
         });
     };
 

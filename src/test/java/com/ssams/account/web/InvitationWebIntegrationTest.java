@@ -346,7 +346,12 @@ class InvitationWebIntegrationTest {
                 "id=\"passwordError\"",
                 "id=\"passwordCodePointLengthValidError\"",
                 "<label for=\"passwordConfirmation\"",
-                "id=\"passwordConfirmationMatchingError\""
+                "id=\"passwordConfirmationMatchingError\"",
+                "src=\"/js/password-confirmation.js\"",
+                "id=\"passwordMatchStatus\" class=\"password-match-status\" role=\"status\"",
+                "aria-live=\"polite\" aria-atomic=\"true\"",
+                "data-match-message=\"비밀번호 확인이 일치합니다.\"",
+                "data-mismatch-message=\"비밀번호 확인이 일치하지 않습니다.\""
         );
         assertThat(extractInputTag(html, "loginId"))
                 .contains("aria-describedby=\"loginIdHelp loginIdError\"")
@@ -355,7 +360,7 @@ class InvitationWebIntegrationTest {
                 .contains("aria-describedby=\"passwordHelp passwordError passwordCodePointLengthValidError\"")
                 .contains("aria-invalid=\"true\"");
         assertThat(extractInputTag(html, "passwordConfirmation"))
-                .contains("aria-describedby=\"passwordHelp passwordConfirmationMatchingError\"")
+                .contains("aria-describedby=\"passwordHelp passwordMatchStatus passwordConfirmationMatchingError\"")
                 .contains("aria-invalid=\"true\"");
     }
 

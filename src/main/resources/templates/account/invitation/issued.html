@@ -14,9 +14,6 @@
 <div th:replace="~{fragments/app-header :: appHeader('/admin', true, 'admin-home', null)}"></div>
 <main class="page-shell">
     <section class="card">
-        <p class="eyebrow" th:text="#{invitation.issued.eyebrow}"
-           th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.eyebrow']},
-                    data-i18n-en=${inPlaceMessagesEn['invitation.issued.eyebrow']}">INVITATION REISSUED</p>
         <h1 th:text="#{invitation.issued.heading}"
             th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.heading']},
                      data-i18n-en=${inPlaceMessagesEn['invitation.issued.heading']}">초대 코드가 재발급되었습니다.</h1>

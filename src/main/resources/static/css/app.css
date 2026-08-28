@@ -246,7 +246,6 @@ h1 {
     line-height: 1.12;
 }
 
-.eyebrow,
 .status-code {
     margin: 0;
     color: #087c9d;
@@ -325,9 +324,8 @@ select:focus-visible {
     font-weight: 800;
 }
 
-.form-section.is-disabled {
-    opacity: 0.55;
-    background: #f3f7f9;
+[data-parent-mode-panel][hidden] {
+    display: none;
 }
 
 .choice-grid {
@@ -374,7 +372,9 @@ select:focus-visible {
 }
 
 .field-help,
-.field-error {
+.field-error,
+.field-success,
+.password-match-status {
     margin: 2px 0 0;
     font-size: 0.9rem;
     line-height: 1.45;
@@ -386,6 +386,10 @@ select:focus-visible {
 
 .field-error {
     color: #8a2630;
+}
+
+.field-success {
+    color: #17633d;
 }
 
 .actions {
@@ -641,18 +645,19 @@ select:focus-visible {
     .app-navigation {
         position: fixed;
         z-index: 60;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        min-height: calc(var(--mobile-navigation-height) + env(safe-area-inset-bottom));
+        right: 10px;
+        bottom: calc(8px + env(safe-area-inset-bottom));
+        left: 10px;
+        min-height: var(--mobile-navigation-height);
         display: grid;
         grid-auto-columns: minmax(0, 1fr);
         grid-auto-flow: column;
         align-items: stretch;
         gap: 0;
         margin: 0;
-        padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
-        border-top: 1px solid #d6e3e9;
+        padding: 4px 8px;
+        border: 1px solid #d6e3e9;
+        border-radius: 16px;
         background: rgba(255, 255, 255, 0.98);
         box-shadow: 0 -6px 20px rgba(33, 91, 122, 0.08);
         backdrop-filter: blur(14px);
@@ -707,7 +712,7 @@ select:focus-visible {
     }
 
     body:has(.app-navigation) .page-shell {
-        padding-bottom: calc(24px + var(--mobile-navigation-height) + env(safe-area-inset-bottom));
+        padding-bottom: calc(32px + var(--mobile-navigation-height) + env(safe-area-inset-bottom));
     }
 
     .page-shell {

@@ -24,7 +24,6 @@ public class AdminInvitationController {
     private static final String REVOCATION_SUCCESS = "invitation.revoke.success";
     private static final String[] ISSUED_VIEW_MESSAGE_KEYS = {
             "invitation.issued.title",
-            "invitation.issued.eyebrow",
             "invitation.issued.heading",
             "invitation.issued.warning",
             "invitation.code",
