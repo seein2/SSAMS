@@ -7,22 +7,33 @@
         return;
     }
 
-    const dismissStaleServerMismatch = () => {
-        const serverMismatch = document.getElementById('passwordConfirmationMatchingError');
+    const serverMismatch = document.getElementById('passwordConfirmationMatchingError');
+    const serverConfirmationError = document.getElementById('passwordConfirmationError');
 
-        if (!serverMismatch) {
+    const dismissServerError = (error) => {
+        if (!error || error.hidden) {
             return;
         }
 
-        serverMismatch.hidden = true;
+        error.hidden = true;
         const describedBy = (confirmation.getAttribute('aria-describedby') || '')
             .split(/\s+/)
-            .filter((id) => id && id !== serverMismatch.id);
+            .filter((id) => id && id !== error.id);
         confirmation.setAttribute('aria-describedby', describedBy.join(' '));
+    };
 
-        if (!document.getElementById('passwordConfirmationError')) {
-            confirmation.removeAttribute('aria-invalid');
+    const synchronizeInvalidState = () => {
+        const hasVisibleServerError = [serverMismatch, serverConfirmationError]
+            .some((error) => error && !error.hidden);
+        const hasClientMismatch = confirmation.value.length > 0
+            && password.value !== confirmation.value;
+
+        if (hasVisibleServerError || hasClientMismatch) {
+            confirmation.setAttribute('aria-invalid', 'true');
+            return;
         }
+
+        confirmation.removeAttribute('aria-invalid');
     };
 
     const synchronizeStatus = () => {
@@ -30,6 +41,7 @@
 
         if (confirmation.value.length === 0) {
             status.textContent = '';
+            synchronizeInvalidState();
             return;
         }
 
@@ -38,14 +50,21 @@
             ? status.dataset.matchMessage
             : status.dataset.mismatchMessage;
         status.classList.add(matches ? 'field-success' : 'field-error');
+        synchronizeInvalidState();
     };
 
-    const handleInput = () => {
-        dismissStaleServerMismatch();
+    const handlePasswordInput = () => {
+        dismissServerError(serverMismatch);
         synchronizeStatus();
     };
 
-    password.addEventListener('input', handleInput);
-    confirmation.addEventListener('input', handleInput);
+    const handleConfirmationInput = () => {
+        dismissServerError(serverMismatch);
+        dismissServerError(serverConfirmationError);
+        synchronizeStatus();
+    };
+
+    password.addEventListener('input', handlePasswordInput);
+    confirmation.addEventListener('input', handleConfirmationInput);
     synchronizeStatus();
 })();
