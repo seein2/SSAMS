@@ -55,6 +55,10 @@ class ParentChildDashboardWebIntegrationTest {
     private static final Pattern CSRF_VALUE = Pattern.compile(
             "(?<=name=\"_csrf\" value=\")[^\"]+"
     );
+    private static final Pattern APP_NAVIGATION = Pattern.compile(
+            "<nav\\b[^>]*class=\"app-navigation\"[^>]*>.*?</nav>",
+            Pattern.DOTALL
+    );
 
     @Autowired
     MockMvc mockMvc;
@@ -173,11 +177,6 @@ class ParentChildDashboardWebIntegrationTest {
                 .isEqualTo(inactiveChild.getId());
         assertThat(inactiveDashboard.getResponse().getContentAsString())
                 .contains(
-                        "class=\"site-header\"",
-                        "class=\"site-logo\"",
-                        "class=\"app-navigation\"",
-                        ">로고</span>",
-                        "action=\"/logout\"",
                         "href=\"/parent/children/" + activeChild.getId() + "\"",
                         "href=\"/parent/children/" + inactiveChild.getId() + "\"",
                         "aria-current=\"page\""
@@ -187,11 +186,7 @@ class ParentChildDashboardWebIntegrationTest {
                         otherParent.getName(),
                         "ACTIVE",
                         "INACTIVE",
-                        "class=\"parent-navigation\"",
-                        "language-switcher-label",
-                        "/schedule",
-                        "/records",
-                        "/notices"
+                        "class=\"parent-navigation\""
                 );
         assertThat(dashboard.toString())
                 .contains(
@@ -221,6 +216,52 @@ class ParentChildDashboardWebIntegrationTest {
         assertThat(switchedDashboard.selectedChildSwimLevel()).isEqualTo(SwimLevel.BLUE);
         assertThat(activeDashboard.getModelAndView().getModel().get("selectedChildId"))
                 .isEqualTo(activeChild.getId());
+    }
+
+    @Test
+    @DisplayName("학부모 대시보드는 아이콘과 작은 라벨이 있는 안전한 메뉴를 제공한다")
+    void parentDashboardRendersAccessibleIconNavigation() throws Exception {
+        // given: 홈 대시보드를 조회할 수 있는 ACTIVE 학부모와 연결 자녀
+        AppUser parent = saveActiveParent("navigation.parent", "내비게이션 학부모");
+        Child child = childRepository.saveAndFlush(Child.create(parent, "메뉴 확인 학생"));
+
+        // when: 학부모가 선택한 자녀의 홈 대시보드를 요청
+        MvcResult result = mockMvc.perform(get(
+                        CHILDREN_PATH + "/{childId}", child.getId())
+                        .with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String navigation = extractAppNavigation(result.getResponse().getContentAsString());
+
+        // then: 홈·일정·기록·공지에 장식용 아이콘과 번역 가능한 라벨을 표시하고 예정 메뉴는 링크로 노출하지 않음
+        assertThat(navigation)
+                .contains(
+                        "aria-label=\"주요 메뉴\"",
+                        "href=\"/parent/children/" + child.getId() + "\"",
+                        "aria-current=\"page\"",
+                        "app-navigation-icon--home",
+                        "app-navigation-icon--schedule",
+                        "app-navigation-icon--record",
+                        "app-navigation-icon--notice",
+                        "data-i18n-ko=\"홈\" data-i18n-en=\"Home\"",
+                        "data-i18n-ko=\"일정\" data-i18n-en=\"Schedule\"",
+                        "data-i18n-ko=\"기록\" data-i18n-en=\"Records\"",
+                        "data-i18n-ko=\"공지\" data-i18n-en=\"Notices\"",
+                        "aria-disabled=\"true\""
+                )
+                .doesNotContain("/schedule", "/records", "/notices");
+        assertThat(Pattern.compile("class=\"app-navigation-icon app-navigation-icon--")
+                .matcher(navigation)
+                .results())
+                .hasSize(4);
+        assertThat(Pattern.compile("<svg[^>]*aria-hidden=\"true\"[^>]*focusable=\"false\"")
+                .matcher(navigation)
+                .results())
+                .hasSize(4);
+        assertThat(Pattern.compile("class=\"app-navigation-label\"")
+                .matcher(navigation)
+                .results())
+                .hasSize(4);
     }
 
     @Test
@@ -356,6 +397,12 @@ class ParentChildDashboardWebIntegrationTest {
 
     private String normalizeCsrfValues(String body) {
         return CSRF_VALUE.matcher(body).replaceAll("[CSRF]");
+    }
+
+    private String extractAppNavigation(String html) {
+        var matcher = APP_NAVIGATION.matcher(html);
+        assertThat(matcher.find()).isTrue();
+        return matcher.group();
     }
 
     private void assertHeadersEqual(MvcResult first, MvcResult second) {

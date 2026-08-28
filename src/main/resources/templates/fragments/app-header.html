@@ -17,35 +17,79 @@
              data-i18n-attribute="aria-label">
             <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin}"
                th:classappend="${activeNav == 'admin-home'} ? 'is-active' : ''"
-               th:attr="aria-current=${activeNav == 'admin-home'} ? 'page' : null"
-               data-i18n-ko="관리자 화면" data-i18n-en="Admin"
-               th:text="#{common.adminHome}">관리자 홈</a>
+               th:attr="aria-current=${activeNav == 'admin-home'} ? 'page' : null">
+                <svg class="app-navigation-icon app-navigation-icon--admin" aria-hidden="true"
+                     focusable="false" viewBox="0 0 24 24">
+                    <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                    <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                    <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                    <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                </svg>
+                <span class="app-navigation-label" data-i18n-ko="관리자 화면" data-i18n-en="Admin"
+                      th:text="#{common.adminHome}">관리자 홈</span>
+            </a>
             <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/children/new}"
                th:classappend="${activeNav == 'child-register'} ? 'is-active' : ''"
-               th:attr="aria-current=${activeNav == 'child-register'} ? 'page' : null"
-               data-i18n-ko="학생 등록" data-i18n-en="Register student"
-               th:text="#{admin.home.registerChild}">학생 등록</a>
+               th:attr="aria-current=${activeNav == 'child-register'} ? 'page' : null">
+                <svg class="app-navigation-icon app-navigation-icon--register" aria-hidden="true"
+                     focusable="false" viewBox="0 0 24 24">
+                    <circle cx="9" cy="8" r="4"></circle>
+                    <path d="M3 21v-2a6 6 0 0 1 6-6h1"></path>
+                    <path d="M18 11v8M14 15h8"></path>
+                </svg>
+                <span class="app-navigation-label" data-i18n-ko="학생 등록" data-i18n-en="Register student"
+                      th:text="#{admin.home.registerChild}">학생 등록</span>
+            </a>
             <a sec:authorize="hasAnyRole('ADMIN', 'COACH')" th:href="@{/coach}"
                th:classappend="${activeNav == 'coach-home'} ? 'is-active' : ''"
-               th:attr="aria-current=${activeNav == 'coach-home'} ? 'page' : null"
-               data-i18n-ko="강사 화면" data-i18n-en="Coach"
-               th:text="#{home.openCoach}">강사 화면</a>
+               th:attr="aria-current=${activeNav == 'coach-home'} ? 'page' : null">
+                <svg class="app-navigation-icon app-navigation-icon--coach" aria-hidden="true"
+                     focusable="false" viewBox="0 0 24 24">
+                    <circle cx="12" cy="7" r="4"></circle>
+                    <path d="M4 21v-2a8 8 0 0 1 16 0v2"></path>
+                </svg>
+                <span class="app-navigation-label" data-i18n-ko="강사 화면" data-i18n-en="Coach"
+                      th:text="#{home.openCoach}">강사 화면</span>
+            </a>
 
             <a sec:authorize="hasRole('PARENT')"
                th:href="${parentHomePath != null ? parentHomePath : '/parent'}"
                th:classappend="${activeNav == 'parent-home'} ? 'is-active' : ''"
-               th:attr="aria-current=${activeNav == 'parent-home'} ? 'page' : null"
-               data-i18n-ko="홈" data-i18n-en="Home"
-               th:text="#{parent.dashboard.nav.home}">홈</a>
-            <span sec:authorize="hasRole('PARENT')" aria-disabled="true"
-                  data-i18n-ko="일정" data-i18n-en="Schedule"
-                  th:text="#{parent.dashboard.nav.schedule}">일정</span>
-            <span sec:authorize="hasRole('PARENT')" aria-disabled="true"
-                  data-i18n-ko="기록" data-i18n-en="Records"
-                  th:text="#{parent.dashboard.nav.record}">기록</span>
-            <span sec:authorize="hasRole('PARENT')" aria-disabled="true"
-                  data-i18n-ko="공지" data-i18n-en="Notices"
-                  th:text="#{parent.dashboard.nav.notice}">공지</span>
+               th:attr="aria-current=${activeNav == 'parent-home'} ? 'page' : null">
+                <svg class="app-navigation-icon app-navigation-icon--home" aria-hidden="true"
+                     focusable="false" viewBox="0 0 24 24">
+                    <path d="M3 11.5 12 4l9 7.5"></path>
+                    <path d="M5.5 10.5V21h13V10.5M9.5 21v-6h5v6"></path>
+                </svg>
+                <span class="app-navigation-label" data-i18n-ko="홈" data-i18n-en="Home"
+                      th:text="#{parent.dashboard.nav.home}">홈</span>
+            </a>
+            <span sec:authorize="hasRole('PARENT')" aria-disabled="true">
+                <svg class="app-navigation-icon app-navigation-icon--schedule" aria-hidden="true"
+                     focusable="false" viewBox="0 0 24 24">
+                    <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+                    <path d="M8 3v4M16 3v4M3 10h18"></path>
+                </svg>
+                <span class="app-navigation-label" data-i18n-ko="일정" data-i18n-en="Schedule"
+                      th:text="#{parent.dashboard.nav.schedule}">일정</span>
+            </span>
+            <span sec:authorize="hasRole('PARENT')" aria-disabled="true">
+                <svg class="app-navigation-icon app-navigation-icon--record" aria-hidden="true"
+                     focusable="false" viewBox="0 0 24 24">
+                    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>
+                </svg>
+                <span class="app-navigation-label" data-i18n-ko="기록" data-i18n-en="Records"
+                      th:text="#{parent.dashboard.nav.record}">기록</span>
+            </span>
+            <span sec:authorize="hasRole('PARENT')" aria-disabled="true">
+                <svg class="app-navigation-icon app-navigation-icon--notice" aria-hidden="true"
+                     focusable="false" viewBox="0 0 24 24">
+                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
+                    <path d="M10 21h4"></path>
+                </svg>
+                <span class="app-navigation-label" data-i18n-ko="공지" data-i18n-en="Notices"
+                      th:text="#{parent.dashboard.nav.notice}">공지</span>
+            </span>
         </nav>
 
         <div class="site-header-actions">
