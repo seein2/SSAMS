@@ -6,31 +6,41 @@
     <meta name="referrer" content="no-referrer">
     <title th:text="#{invitation.verify.title}">초대 코드 확인 | SSAMS</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script defer th:src="@{/js/form-submission.js}"></script>
 </head>
-<body>
+<body class="public-layout">
+<div th:replace="~{fragments/app-header :: appHeader('/invitations/complete', false, '', null)}"></div>
 <main class="page-shell">
     <section class="card auth-card">
-        <div th:replace="~{fragments/language-switcher :: languageSwitcher('/invitations/complete', false)}"></div>
-        <a class="brand" th:href="@{/}">SSAMS</a>
         <p class="eyebrow" th:text="#{invitation.verify.step}">1 / 2</p>
         <h1 th:text="#{invitation.verify.heading}">초대 코드 확인</h1>
-        <p class="muted" th:text="#{invitation.verify.description}">관리자에게 받은 초대 코드가 유효한지 먼저 확인합니다.</p>
+        <p id="invitationCodeHelp" class="muted" th:text="#{invitation.verify.description}">관리자에게 받은 초대 코드가 유효한지 먼저 확인합니다.</p>
 
-        <div th:if="${invitationError}" class="alert error" role="alert"
+        <div id="invitationFormError" th:if="${invitationError}" class="alert error" role="alert"
              th:text="${invitationError}"></div>
 
         <form class="stack" th:action="@{/invitations/complete/verify}" method="post"
-              th:object="${invitationCodeForm}" autocomplete="off" novalidate>
+              th:object="${invitationCodeForm}" autocomplete="off" novalidate data-submit-once
+              data-submit-status-target="invitation-verify-submit-status">
             <label for="invitationCode" th:text="#{invitation.code}">초대 코드</label>
             <input id="invitationCode" name="invitationCode" type="text"
                    autocomplete="one-time-code" autocapitalize="none" spellcheck="false"
-                   maxlength="128" required>
-            <p class="field-error" th:if="${#fields.hasErrors('invitationCode')}"
+                   maxlength="128" required
+                   th:attr="aria-describedby=${'invitationCodeHelp'
+                       + (invitationError != null ? ' invitationFormError' : '')
+                       + (#fields.hasErrors('invitationCode') ? ' invitationCodeError' : '')},
+                       aria-invalid=${invitationError != null or #fields.hasErrors('invitationCode')} ? 'true' : null">
+            <p id="invitationCodeError" class="field-error"
+               th:if="${#fields.hasErrors('invitationCode')}"
                th:errors="*{invitationCode}"></p>
 
             <button class="button primary full" type="submit"
                     th:text="#{invitation.verify.submit}">초대 코드 확인</button>
         </form>
+        <p id="invitation-verify-submit-status" class="field-help submit-status" role="status"
+           aria-live="polite" aria-atomic="true" data-submit-status
+           data-message="처리 중입니다. 잠시만 기다려 주세요."
+           th:attr="data-message=#{common.submitting}"></p>
     </section>
 </main>
 </body>

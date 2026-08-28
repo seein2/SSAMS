@@ -173,6 +173,11 @@ class ParentChildDashboardWebIntegrationTest {
                 .isEqualTo(inactiveChild.getId());
         assertThat(inactiveDashboard.getResponse().getContentAsString())
                 .contains(
+                        "class=\"site-header\"",
+                        "class=\"site-logo\"",
+                        "class=\"app-navigation\"",
+                        ">로고</span>",
+                        "action=\"/logout\"",
                         "href=\"/parent/children/" + activeChild.getId() + "\"",
                         "href=\"/parent/children/" + inactiveChild.getId() + "\"",
                         "aria-current=\"page\""
@@ -182,6 +187,8 @@ class ParentChildDashboardWebIntegrationTest {
                         otherParent.getName(),
                         "ACTIVE",
                         "INACTIVE",
+                        "class=\"parent-navigation\"",
+                        "language-switcher-label",
                         "/schedule",
                         "/records",
                         "/notices"

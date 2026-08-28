@@ -5,16 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="#{login.title}">로그인 | SSAMS</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script defer th:src="@{/js/form-submission.js}"></script>
 </head>
-<body>
+<body class="public-layout">
+<div th:replace="~{fragments/app-header :: appHeader('/login', false, '', null)}"></div>
 <main class="page-shell">
     <section class="card auth-card">
-        <div th:replace="~{fragments/language-switcher :: languageSwitcher('/login', false)}"></div>
-        <a class="brand" th:href="@{/}">SSAMS</a>
         <h1 th:text="#{login.heading}">로그인</h1>
         <p class="muted" th:text="#{login.description}">로그인 ID와 비밀번호를 입력해 주세요.</p>
 
-        <div th:if="${param.error}" class="alert error" role="alert">
+        <div th:if="${param.error}" id="login-error" class="alert error" role="alert">
             <span th:text="#{login.error}">아이디 또는 비밀번호를 확인해 주세요.</span>
         </div>
         <div th:if="${param.logout}" class="alert success" role="status">
@@ -24,17 +24,33 @@
             <span th:text="#{login.invitationCompleted}">계정 설정이 완료되었습니다. 새 로그인 ID와 비밀번호로 로그인해 주세요.</span>
         </div>
 
-        <form class="stack" th:action="@{/login}" method="post" novalidate>
+        <form class="stack" th:action="@{/login}" method="post" data-submit-once
+              data-submit-status-target="login-submit-status"
+              th:with="loginFailed=${param.error}" novalidate>
             <label for="loginId" th:text="#{login.id}">로그인 ID</label>
             <input id="loginId" name="loginId" type="text"
+                   th:attr="aria-invalid=${loginFailed} ? 'true' : null,
+                            aria-describedby=${loginFailed} ? 'login-error' : null"
                    autocomplete="username" required autofocus>
 
             <label for="password" th:text="#{login.password}">비밀번호</label>
             <input id="password" name="password" type="password"
+                   th:attr="aria-invalid=${loginFailed} ? 'true' : null,
+                            aria-describedby=${loginFailed} ? 'login-error' : null"
                    autocomplete="current-password" required>
 
             <button class="button primary full" type="submit" th:text="#{login.submit}">로그인</button>
         </form>
+        <p id="login-submit-status" class="field-help submit-status" role="status"
+           aria-live="polite" aria-atomic="true" data-submit-status
+           data-message="처리 중입니다. 잠시만 기다려 주세요."
+           th:attr="data-message=#{common.submitting}"></p>
+
+        <div class="auth-alternative">
+            <p class="muted" th:text="#{login.invitationPrompt}">초대 코드를 받으셨나요?</p>
+            <a class="button secondary full" th:href="@{/invitations/complete}"
+               th:text="#{login.completeInvitation}">초대 코드로 계정 만들기</a>
+        </div>
     </section>
 </main>
 </body>

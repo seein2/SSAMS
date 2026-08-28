@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+<header class="site-header" th:fragment="appHeader(languageReturnTo, inPlace, activeNav, parentHomePath)">
+    <div class="site-header-inner">
+        <a class="site-logo" th:href="@{/}"
+           th:attr="aria-label=#{common.logoHome}"
+           data-i18n-ko="홈으로 이동" data-i18n-en="Go to the home"
+           data-i18n-attribute="aria-label">
+            <span th:text="#{common.logo}" data-i18n-ko="로고" data-i18n-en="Logo">로고</span>
+        </a>
+
+        <nav class="app-navigation" sec:authorize="isAuthenticated()"
+             th:attr="aria-label=#{common.primaryNavigation}"
+             data-i18n-ko="주요 메뉴" data-i18n-en="Primary navigation"
+             data-i18n-attribute="aria-label">
+            <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin}"
+               th:classappend="${activeNav == 'admin-home'} ? 'is-active' : ''"
+               th:attr="aria-current=${activeNav == 'admin-home'} ? 'page' : null"
+               data-i18n-ko="관리자 화면" data-i18n-en="Admin"
+               th:text="#{common.adminHome}">관리자 홈</a>
+            <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/children/new}"
+               th:classappend="${activeNav == 'child-register'} ? 'is-active' : ''"
+               th:attr="aria-current=${activeNav == 'child-register'} ? 'page' : null"
+               data-i18n-ko="학생 등록" data-i18n-en="Register student"
+               th:text="#{admin.home.registerChild}">학생 등록</a>
+            <a sec:authorize="hasAnyRole('ADMIN', 'COACH')" th:href="@{/coach}"
+               th:classappend="${activeNav == 'coach-home'} ? 'is-active' : ''"
+               th:attr="aria-current=${activeNav == 'coach-home'} ? 'page' : null"
+               data-i18n-ko="강사 화면" data-i18n-en="Coach"
+               th:text="#{home.openCoach}">강사 화면</a>
+
+            <a sec:authorize="hasRole('PARENT')"
+               th:href="${parentHomePath != null ? parentHomePath : '/parent'}"
+               th:classappend="${activeNav == 'parent-home'} ? 'is-active' : ''"
+               th:attr="aria-current=${activeNav == 'parent-home'} ? 'page' : null"
+               data-i18n-ko="홈" data-i18n-en="Home"
+               th:text="#{parent.dashboard.nav.home}">홈</a>
+            <span sec:authorize="hasRole('PARENT')" aria-disabled="true"
+                  data-i18n-ko="일정" data-i18n-en="Schedule"
+                  th:text="#{parent.dashboard.nav.schedule}">일정</span>
+            <span sec:authorize="hasRole('PARENT')" aria-disabled="true"
+                  data-i18n-ko="기록" data-i18n-en="Records"
+                  th:text="#{parent.dashboard.nav.record}">기록</span>
+            <span sec:authorize="hasRole('PARENT')" aria-disabled="true"
+                  data-i18n-ko="공지" data-i18n-en="Notices"
+                  th:text="#{parent.dashboard.nav.notice}">공지</span>
+        </nav>
+
+        <div class="site-header-actions">
+            <div th:replace="~{fragments/language-switcher :: languageSwitcher(${languageReturnTo}, ${inPlace})}"></div>
+            <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post">
+                <button class="header-logout" type="submit" th:text="#{common.logout}"
+                        data-i18n-ko="로그아웃" data-i18n-en="Log out">로그아웃</button>
+            </form>
+        </div>
+    </div>
+</header>
+</body>
+</html>

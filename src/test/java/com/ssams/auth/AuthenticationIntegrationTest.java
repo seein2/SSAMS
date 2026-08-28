@@ -358,6 +358,72 @@ class AuthenticationIntegrationTest {
 	}
 
 	@Test
+	@DisplayName("로그인 실패 화면은 일반 오류를 두 자격증명 필드와 연결한다")
+	void failedLoginConnectsGenericErrorToBothCredentialFields() throws Exception {
+		// given: 자격증명 확인에 실패했다는 일반 오류 쿼리가 있는 로그인 화면 요청
+		var failedLoginPage = get("/login").queryParam("error", "");
+
+		// when: 로그인 실패 화면을 렌더링
+		MvcResult result = mockMvc.perform(failedLoginPage)
+			.andExpect(status().isOk())
+			.andReturn();
+
+		// then: 텍스트 오류가 두 입력 필드의 접근 가능한 오류 설명으로 연결됨
+		assertThat(result.getResponse().getContentAsString())
+			.contains(
+				"<label for=\"loginId\"",
+				"<label for=\"password\"",
+				"id=\"login-error\" class=\"alert error\" role=\"alert\"",
+				"data-submit-status-target=\"login-submit-status\"",
+				"id=\"login-submit-status\" class=\"field-help submit-status\" role=\"status\"",
+				"aria-atomic=\"true\" data-submit-status"
+			)
+			.containsPattern("<input[^>]+id=\"loginId\"[^>]+aria-invalid=\"true\"[^>]+aria-describedby=\"login-error\"[^>]*>")
+			.containsPattern("<input[^>]+id=\"password\"[^>]+aria-invalid=\"true\"[^>]+aria-describedby=\"login-error\"[^>]*>");
+	}
+
+	@Test
+	@DisplayName("로그인 화면에서 초대 코드를 받은 학부모가 계정 설정 화면으로 이동한다")
+	void loginPageLinksToInvitationCompletion() throws Exception {
+		// given: 관리자에게 초대 코드를 받은 익명 학부모
+
+		// when: 사이트의 로그인 화면에 접근
+		MvcResult result = mockMvc.perform(get("/login"))
+			.andExpect(status().isOk())
+			.andReturn();
+
+		// then: 경로를 별도로 전달받지 않아도 초대 코드 계정 설정 화면을 찾을 수 있음
+		assertThat(result.getResponse().getContentAsString())
+			.contains(
+				"class=\"site-header\"",
+				"class=\"site-logo\"",
+				">로고</span>",
+				">KO</button>",
+				">EN</button>",
+				"초대 코드를 받으셨나요?",
+				"href=\"/invitations/complete\"",
+				"초대 코드로 계정 만들기"
+			)
+			.doesNotContain("language-switcher-label", ">SSAMS</a>");
+	}
+
+	@Test
+	@DisplayName("로그인한 사용자가 로그인 화면을 요청하면 역할별 홈 진입점으로 이동한다")
+	void authenticatedUserCannotOpenLoginPageAgain() throws Exception {
+		// given: 정상 로그인한 ACTIVE 관리자 세션
+		String loginId = "login-page-admin";
+		String rawPassword = "Login-page-password-123!";
+		saveActiveAdmin(loginId, rawPassword);
+		MockHttpSession session = login(loginId, rawPassword, "/admin", "ADMIN");
+
+		// when: 인증 세션으로 로그인 화면을 다시 요청
+		mockMvc.perform(get("/login").session(session))
+			// then: 로그인 폼 대신 역할별 홈을 결정하는 루트 진입점으로 이동
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/"));
+	}
+
+	@Test
 	@DisplayName("로그인과 로그아웃 폼에는 CSRF 토큰이 포함된다")
 	void renderedLoginAndLogoutFormsContainCsrfTokens() throws Exception {
 		// when: 로그인 폼을 조회

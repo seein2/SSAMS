@@ -10,10 +10,10 @@
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <script defer th:src="@{/js/language-switch.js}"></script>
 </head>
-<body>
+<body class="app-layout">
+<div th:replace="~{fragments/app-header :: appHeader('/admin', true, 'admin-home', null)}"></div>
 <main class="page-shell">
     <section class="card">
-        <div th:replace="~{fragments/language-switcher :: languageSwitcher('/admin', true)}"></div>
         <p class="eyebrow" th:text="#{invitation.issued.eyebrow}"
            th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.eyebrow']},
                     data-i18n-en=${inPlaceMessagesEn['invitation.issued.eyebrow']}">INVITATION REISSUED</p>

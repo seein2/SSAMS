@@ -192,7 +192,11 @@ public class InvitationCompletionController {
             languageSession.clearExplicitSelection(session);
             return "redirect:/login?invitationCompleted";
         } catch (LoginIdUnavailableException exception) {
-            model.addAttribute("invitationError", message(LOGIN_ID_ERROR, locale));
+            bindingResult.rejectValue(
+                    "loginId",
+                    LOGIN_ID_ERROR,
+                    message(LOGIN_ID_ERROR, locale)
+            );
             return ACCOUNT_VIEW_NAME;
         } catch (InvalidInvitationException exception) {
             removeCompletionGrantIfCurrent(session, grant);

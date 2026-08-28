@@ -6,21 +6,27 @@
     <meta name="referrer" content="no-referrer">
     <title th:text="#{child.register.title}">학생 등록 | SSAMS</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script defer th:src="@{/js/form-submission.js}"></script>
     <script defer th:src="@{/js/child/registration.js}"></script>
 </head>
-<body>
+<body class="app-layout">
+<div th:replace="~{fragments/app-header :: appHeader('/admin/children/new', false, 'child-register', null)}"></div>
 <main class="page-shell">
     <section class="card form-card">
-        <div th:replace="~{fragments/language-switcher :: languageSwitcher('/admin/children/new', false)}"></div>
-        <a class="brand" th:href="@{/admin}">SSAMS</a>
         <p class="eyebrow" th:text="#{child.register.eyebrow}">ADMIN · CHILD REGISTRATION</p>
         <h1 th:text="#{child.register.heading}">학생 등록</h1>
         <p class="muted" th:text="#{child.register.description}">학생 정보와 대표 학부모를 한 번에 저장합니다.</p>
 
-        <form class="stack" th:action="@{/admin/children}" method="post"
-              th:object="${childRegistrationForm}" autocomplete="off" novalidate>
+        <form id="childRegistrationForm" class="stack" th:action="@{/admin/children}" method="post"
+              th:object="${childRegistrationForm}" autocomplete="off" novalidate data-submit-once
+              data-submit-status-target="child-registration-submit-status"
+              th:attr="aria-describedby=${#fields.hasAnyErrors()} ? 'registration-error-summary' : null">
             <input type="hidden" th:field="*{submissionToken}">
-            <div class="alert error" role="alert" th:if="${#fields.hasGlobalErrors()}">
+            <div id="registration-error-summary" class="alert error" role="alert"
+                 th:if="${#fields.hasAnyErrors()}">
+                <p th:text="#{child.registration.error.summary}">
+                    입력 내용을 확인해 주세요. 오류가 표시된 항목을 수정한 뒤 다시 제출해 주세요.
+                </p>
                 <p th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
             </div>
 
@@ -29,55 +35,71 @@
 
                 <label for="childName" th:text="#{child.register.childName}">학생 이름</label>
                 <input id="childName" type="text" th:field="*{childName}"
-                       maxlength="100" autocomplete="off" required>
-                <p class="field-error" th:if="${#fields.hasErrors('childName')}"
+                       maxlength="100" autocomplete="off" required
+                       th:attr="aria-invalid=${#fields.hasErrors('childName')} ? 'true' : null,
+                                aria-describedby=${#fields.hasErrors('childName')} ? 'childName-error' : null">
+                <p id="childName-error" class="field-error" th:if="${#fields.hasErrors('childName')}"
                    th:errors="*{childName}"></p>
 
                 <label for="childStatus" th:text="#{child.register.childStatus}">학생 상태</label>
-                <select id="childStatus" th:field="*{childStatus}" required>
+                <select id="childStatus" th:field="*{childStatus}" required
+                        th:attr="aria-invalid=${#fields.hasErrors('childStatus')} ? 'true' : null,
+                                 aria-describedby=${#fields.hasErrors('childStatus')} ? 'childStatus-error' : null">
                     <option th:each="status : ${childStatuses}"
                             th:value="${status}"
                             th:text="#{child.status.__${status}__}"></option>
                 </select>
-                <p class="field-error" th:if="${#fields.hasErrors('childStatus')}"
+                <p id="childStatus-error" class="field-error" th:if="${#fields.hasErrors('childStatus')}"
                    th:errors="*{childStatus}"></p>
 
                 <label for="swimLevel" th:text="#{child.register.swimLevel}">현재 수영 단계</label>
-                <select id="swimLevel" th:field="*{swimLevel}" required>
+                <select id="swimLevel" th:field="*{swimLevel}" required
+                        th:attr="aria-invalid=${#fields.hasErrors('swimLevel')} ? 'true' : null,
+                                 aria-describedby=${#fields.hasErrors('swimLevel')} ? 'swimLevel-help swimLevel-error' : 'swimLevel-help'">
                     <option th:each="level : ${swimLevels}"
                             th:value="${level}"
                             th:text="#{swim.level.__${level}__}"></option>
                 </select>
-                <p class="field-help" th:text="#{child.register.swimLevelHelp}">평가 전 학생은 ‘미정’으로 저장됩니다.</p>
-                <p class="field-error" th:if="${#fields.hasErrors('swimLevel')}"
+                <p id="swimLevel-help" class="field-help" th:text="#{child.register.swimLevelHelp}">평가 전 학생은 ‘미정’으로 저장됩니다.</p>
+                <p id="swimLevel-error" class="field-error" th:if="${#fields.hasErrors('swimLevel')}"
                    th:errors="*{swimLevel}"></p>
             </fieldset>
 
-            <fieldset class="form-section">
+            <fieldset class="form-section"
+                      th:with="parentModeInvalid=${#fields.hasErrors('parentMode') or #fields.hasErrors('parentSelectionValid')}"
+                      th:attr="aria-describedby=${parentModeInvalid} ? 'parentMode-error' : null">
                 <legend th:text="#{child.register.parentModeSection}">대표 학부모 지정 방식</legend>
                 <div class="choice-grid">
                     <label class="choice-card" for="parentModeExisting">
                         <input id="parentModeExisting" type="radio" th:field="*{parentMode}"
-                               value="EXISTING">
+                               value="EXISTING"
+                               th:attr="aria-invalid=${parentModeInvalid} ? 'true' : null,
+                                        aria-describedby=${parentModeInvalid} ? 'parentMode-error' : null">
                         <span th:text="#{child.register.parentMode.existing}">기존 학부모 선택</span>
                     </label>
                     <label class="choice-card" for="parentModeNew">
                         <input id="parentModeNew" type="radio" th:field="*{parentMode}"
-                               value="NEW">
+                               value="NEW"
+                               th:attr="aria-invalid=${parentModeInvalid} ? 'true' : null,
+                                        aria-describedby=${parentModeInvalid} ? 'parentMode-error' : null">
                         <span th:text="#{child.register.parentMode.new}">새 학부모 등록</span>
                     </label>
                 </div>
-                <p class="field-error" th:if="${#fields.hasErrors('parentMode')}"
-                   th:errors="*{parentMode}"></p>
-                <p class="field-error" th:if="${#fields.hasErrors('parentSelectionValid')}"
-                   th:errors="*{parentSelectionValid}"></p>
+                <div id="parentMode-error" class="field-error"
+                     th:if="${parentModeInvalid}">
+                    <p th:if="${#fields.hasErrors('parentMode')}" th:errors="*{parentMode}"></p>
+                    <p th:if="${#fields.hasErrors('parentSelectionValid')}"
+                       th:errors="*{parentSelectionValid}"></p>
+                </div>
             </fieldset>
 
             <fieldset id="existingParentFields" class="form-section"
                       data-parent-mode-panel="EXISTING">
                 <legend th:text="#{child.register.existingParentSection}">기존 학부모</legend>
                 <label for="existingParentId" th:text="#{child.register.existingParent}">대표 학부모 계정</label>
-                <select id="existingParentId" th:field="*{existingParentId}">
+                <select id="existingParentId" th:field="*{existingParentId}"
+                        th:attr="aria-invalid=${#fields.hasErrors('existingParentId')} ? 'true' : null,
+                                 aria-describedby=${#fields.hasErrors('existingParentId')} ? 'existingParent-help existingParentId-error' : 'existingParent-help'">
                     <option value="" th:text="#{child.register.chooseParent}">학부모를 선택해 주세요.</option>
                     <option th:each="parent : ${eligibleParents}"
                             th:value="${parent.id}"
@@ -86,41 +108,48 @@
                                 ? #{child.register.parentOption.noContact(${parent.name}, ${statusLabel}, ${parent.id})}
                                 : #{child.register.parentOption.withContact(${parent.name}, ${statusLabel}, ${parent.contact}, ${parent.id})}"></option>
                 </select>
-                <p class="field-help" th:if="${#lists.isEmpty(eligibleParents)}"
+                <p id="existingParent-help" class="field-help" th:if="${#lists.isEmpty(eligibleParents)}"
                    th:text="#{child.register.noEligibleParent}">
                     선택 가능한 기존 학부모가 없습니다. 새 학부모 등록을 선택해 주세요.
                 </p>
-                <p class="field-help" th:unless="${#lists.isEmpty(eligibleParents)}"
+                <p id="existingParent-help" class="field-help" th:unless="${#lists.isEmpty(eligibleParents)}"
                    th:text="#{child.register.eligibleParentHelp}">
                     PARENT 역할의 초대 대기 또는 활성 계정만 표시됩니다.
                 </p>
-                <p class="field-error" th:if="${#fields.hasErrors('existingParentId')}"
+                <p id="existingParentId-error" class="field-error" th:if="${#fields.hasErrors('existingParentId')}"
                    th:errors="*{existingParentId}"></p>
             </fieldset>
 
-            <fieldset id="newParentFields" class="form-section" data-parent-mode-panel="NEW">
+            <fieldset id="newParentFields" class="form-section" data-parent-mode-panel="NEW"
+                      aria-describedby="newParent-help">
                 <legend th:text="#{child.register.newParentSection}">새 학부모</legend>
                 <label for="newParentName" th:text="#{child.register.parentName}">학부모 이름</label>
                 <input id="newParentName" type="text" th:field="*{newParentName}"
-                       maxlength="100" autocomplete="off">
-                <p class="field-error" th:if="${#fields.hasErrors('newParentName')}"
+                       maxlength="100" autocomplete="off"
+                       th:attr="aria-invalid=${#fields.hasErrors('newParentName')} ? 'true' : null,
+                                aria-describedby=${#fields.hasErrors('newParentName')} ? 'newParentName-error' : null">
+                <p id="newParentName-error" class="field-error" th:if="${#fields.hasErrors('newParentName')}"
                    th:errors="*{newParentName}"></p>
 
                 <label for="newParentPhone"><span th:text="#{child.register.phone}">전화번호</span>
                     <span class="optional" th:text="#{common.optional}">선택</span></label>
                 <input id="newParentPhone" type="tel" th:field="*{newParentPhone}"
-                       maxlength="30" autocomplete="off">
-                <p class="field-error" th:if="${#fields.hasErrors('newParentPhone')}"
+                       maxlength="30" autocomplete="off"
+                       th:attr="aria-invalid=${#fields.hasErrors('newParentPhone')} ? 'true' : null,
+                                aria-describedby=${#fields.hasErrors('newParentPhone')} ? 'newParentPhone-error' : null">
+                <p id="newParentPhone-error" class="field-error" th:if="${#fields.hasErrors('newParentPhone')}"
                    th:errors="*{newParentPhone}"></p>
 
                 <label for="newParentEmail"><span th:text="#{child.register.email}">이메일</span>
                     <span class="optional" th:text="#{common.optional}">선택</span></label>
                 <input id="newParentEmail" type="email" th:field="*{newParentEmail}"
-                       maxlength="254" autocomplete="off">
-                <p class="field-error" th:if="${#fields.hasErrors('newParentEmail')}"
+                       maxlength="254" autocomplete="off"
+                       th:attr="aria-invalid=${#fields.hasErrors('newParentEmail')} ? 'true' : null,
+                                aria-describedby=${#fields.hasErrors('newParentEmail')} ? 'newParentEmail-error' : null">
+                <p id="newParentEmail-error" class="field-error" th:if="${#fields.hasErrors('newParentEmail')}"
                    th:errors="*{newParentEmail}"></p>
 
-                <p class="field-help" th:text="#{child.register.credentialsHelp}">
+                <p id="newParent-help" class="field-help" th:text="#{child.register.credentialsHelp}">
                     로그인 ID와 비밀번호는 받지 않습니다. 학부모가 초대 완료 과정에서 직접 설정합니다.
                 </p>
             </fieldset>
@@ -130,6 +159,10 @@
             </div>
             <button class="button primary full" type="submit" th:text="#{child.register.submit}">학생 등록</button>
         </form>
+        <p id="child-registration-submit-status" class="field-help submit-status" role="status"
+           aria-live="polite" aria-atomic="true" data-submit-status
+           data-message="처리 중입니다. 잠시만 기다려 주세요."
+           th:attr="data-message=#{common.submitting}"></p>
 
         <div class="actions">
             <a class="button secondary" th:href="@{/admin}" th:text="#{common.backToAdmin}">관리자 화면으로 돌아가기</a>
