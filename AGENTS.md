@@ -12,7 +12,7 @@
 
 ## 2. 패키지 구조
 
-- 최상위 패키지는 `account`, `auth`, `child`, `home`, `schedule`, `swim`, `feedback`, `content`처럼 기능을 기준으로 나눈다.
+- 최상위 패키지는 `account`, `auth`, `child`, `home`, `schedule`, `swim`, `content`처럼 기능을 기준으로 나눈다.
 - 각 기능 안에서는 실제로 필요한 경우에만 아래 계층을 사용한다.
   - `web`: Controller, 요청 Form, 웹 전용 처리
   - `application`: 유스케이스 Service, Command, Result
