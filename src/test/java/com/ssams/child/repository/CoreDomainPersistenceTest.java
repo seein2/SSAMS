@@ -104,6 +104,36 @@ class CoreDomainPersistenceTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    @Test
+    void childCannotBeStoredWithoutParentId() {
+        // given: 필수 자녀 컬럼은 채웠지만 대표 학부모 ID가 없는 INSERT 문
+
+        // when: parent_id를 NULL로 지정해 자녀를 직접 저장
+        // then: MySQL NOT NULL 제약이 저장을 거부하고 행이 남지 않음
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO child (
+                    parent_id,
+                    name,
+                    swim_level,
+                    status,
+                    created_at,
+                    updated_at
+                ) VALUES (
+                    NULL,
+                    '대표 학부모 없는 학생',
+                    'UNASSESSED',
+                    'ACTIVE',
+                    UTC_TIMESTAMP(6),
+                    UTC_TIMESTAMP(6)
+                )
+                """))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM child WHERE name = '대표 학부모 없는 학생'",
+                Long.class
+        )).isZero();
+    }
+
     private AppUser saveParent() {
         return appUserRepository.save(
                 AppUser.createInvitedParent("테스트 학부모", null, null)
