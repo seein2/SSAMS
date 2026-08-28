@@ -13,6 +13,8 @@ import com.ssams.account.application.InvitationTokenService;
 import com.ssams.account.application.IssuedInvitation;
 import com.ssams.account.application.ParentInvitationService;
 import com.ssams.child.domain.Child;
+import com.ssams.global.i18n.LanguageSession;
+import com.ssams.global.i18n.SupportedLanguage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -118,6 +120,9 @@ class InvitationWebIntegrationTest {
 
     @Autowired
     TransactionTemplate transactionTemplate;
+
+    @Autowired
+    LanguageSession languageSession;
 
     @BeforeEach
     void cleanDatabase() {
@@ -475,6 +480,143 @@ class InvitationWebIntegrationTest {
                         .session(authenticatedSession))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("초대 완료 테스트 학생")));
+    }
+
+    @Test
+    void explicitEnglishSelectionSurvivesVerificationAndIsSavedOnCompletion() throws Exception {
+        // given: 영어를 명시적으로 선택한 익명 사용자와 유효한 학부모 초대
+        IssuedInvitation issued = issueParent("영어 승계 학부모");
+        String tokenHash = tokenService.hash(issued.getInvitationCode());
+        MockHttpSession session = new MockHttpSession();
+
+        MvcResult selection = mockMvc.perform(post("/language")
+                        .session(session)
+                        .with(csrf())
+                        .param("language", "en")
+                        .param("returnTo", COMPLETION_PATH))
+                .andExpect(status().isSeeOther())
+                .andExpect(redirectedUrl(COMPLETION_PATH))
+                .andReturn();
+
+        assertThat(languageSession.explicitSelection(selection.getRequest()))
+                .contains(SupportedLanguage.ENGLISH);
+
+        // when: 같은 세션에서 초대 검증으로 세션 ID가 교체된 후 계정 설정을 완료
+        String sessionIdBeforeVerification = session.getId();
+        VerifiedFlow flow = verifyInvitation(session, issued);
+        assertThat(flow.session().getId()).isNotEqualTo(sessionIdBeforeVerification);
+
+        mockMvc.perform(get(ACCOUNT_PATH).session(flow.session()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<html lang=\"en\"")))
+                .andExpect(content().string(containsString("Set up login details")))
+                .andExpect(content().string(not(containsString(issued.getInvitationCode()))))
+                .andExpect(content().string(not(containsString(tokenHash))));
+
+        MvcResult completion = mockMvc.perform(validAccountPost(flow)
+                        .with(csrf())
+                        .param("password", RAW_PASSWORD)
+                        .param("passwordConfirmation", RAW_PASSWORD))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?invitationCompleted"))
+                .andReturn();
+
+        // then: 영어 선호가 DB에 저장되고 일회성 권한·명시 표식은 제거되며 로케일은 영어로 유지
+        AppUser parent = appUserRepository.findById(issued.getParentId()).orElseThrow();
+        assertThat(parent.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(parent.getPreferredLang()).isEqualTo("en");
+        assertThat(invitationRepository.findAll())
+                .singleElement()
+                .extracting(AccountInvitation::getAcceptedAt)
+                .isNotNull();
+        assertThat(currentGrant(flow.session())).isNull();
+        assertThat(languageSession.explicitSelection(completion.getRequest())).isEmpty();
+        assertThat(languageSession.current(completion.getRequest()))
+                .isEqualTo(SupportedLanguage.ENGLISH);
+        assertThat(completion.getResponse().getRedirectedUrl())
+                .doesNotContain(issued.getInvitationCode(), tokenHash, RAW_PASSWORD, flow.flowId());
+        assertSessionDoesNotContainSecrets(
+                flow.session(),
+                issued.getInvitationCode(),
+                tokenHash,
+                RAW_PASSWORD,
+                flow.flowId()
+        );
+
+        mockMvc.perform(get("/login?invitationCompleted").session(flow.session()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<html lang=\"en\"")))
+                .andExpect(content().string(containsString(
+                        "Your account is ready. Log in with your new login ID and password."
+                )));
+    }
+
+    @Test
+    void englishSelectionRemainsExplicitWhenAccountValidationFails() throws Exception {
+        // given: 영어를 명시적으로 선택하고 초대 검증을 마친 익명 학부모
+        IssuedInvitation issued = issueParent("영어 입력 오류 학부모");
+        String tokenHash = tokenService.hash(issued.getInvitationCode());
+        MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(post("/language")
+                        .session(session)
+                        .with(csrf())
+                        .param("language", "en")
+                        .param("returnTo", COMPLETION_PATH))
+                .andExpect(status().isSeeOther());
+        VerifiedFlow flow = verifyInvitation(session, issued);
+        String password = "RAW-MISMATCH-PASSWORD-A";
+        String confirmation = "RAW-MISMATCH-PASSWORD-B";
+
+        // when: 서로 다른 비밀번호와 확인값을 제출해 검증에 실패
+        MvcResult failure = mockMvc.perform(validAccountPost(flow)
+                        .with(csrf())
+                        .param("password", password)
+                        .param("passwordConfirmation", confirmation))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/invitation/account"))
+                .andExpect(content().string(containsString("<html lang=\"en\"")))
+                .andExpect(content().string(containsString("Confirm password")))
+                .andExpect(content().string(containsString(
+                        "The password confirmation does not match."
+                )))
+                .andExpect(content().string(containsString(
+                        "The password confirmation does not match."
+                )))
+                .andExpect(content().string(not(containsString(issued.getInvitationCode()))))
+                .andExpect(content().string(not(containsString(tokenHash))))
+                .andExpect(content().string(not(containsString(password))))
+                .andExpect(content().string(not(containsString(confirmation))))
+                .andReturn();
+
+        // then: 명시적 영어 선택과 완료 권한은 유지되고 계정과 DB 선호 언어는 아직 변경되지 않음
+        assertThat(languageSession.explicitSelection(failure.getRequest()))
+                .contains(SupportedLanguage.ENGLISH);
+        assertThat(languageSession.current(failure.getRequest()))
+                .isEqualTo(SupportedLanguage.ENGLISH);
+        assertThat(currentGrant(flow.session())).isNotNull();
+        assertThat(currentGrant(flow.session()).getFlowId()).isEqualTo(flow.flowId());
+
+        AppUser parent = appUserRepository.findById(issued.getParentId()).orElseThrow();
+        assertThat(parent.getStatus()).isEqualTo(UserStatus.INVITED);
+        assertThat(parent.getPreferredLang()).isEqualTo("ko");
+        assertThat(invitationRepository.findAll())
+                .singleElement()
+                .extracting(AccountInvitation::getAcceptedAt)
+                .isNull();
+        assertModelDoesNotContainSecrets(
+                failure,
+                issued.getInvitationCode(),
+                tokenHash,
+                password,
+                confirmation
+        );
+        assertSessionDoesNotContainSecrets(
+                flow.session(),
+                issued.getInvitationCode(),
+                tokenHash,
+                password,
+                confirmation
+        );
     }
 
     @Test
