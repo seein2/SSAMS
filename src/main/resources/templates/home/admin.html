@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title th:text="#{admin.home.title}">관리자 홈 | SSAMS</title>
+    <title th:text="#{admin.home.title}">관리자 홈</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body class="app-layout">
@@ -11,7 +11,7 @@
 <main class="page-shell">
     <section class="card">
         <h1 th:text="#{admin.home.heading}">관리자 화면</h1>
-        <p class="lead" th:text="#{admin.home.description}">관리자 권한으로 안전하게 로그인했습니다.</p>
+        <p class="lead" th:text="#{admin.home.description}">관리자 권한으로 로그인했습니다.</p>
         <div th:if="${invitationSuccess}" class="alert success" role="status"
              th:text="${invitationSuccess}"></div>
         <div th:if="${invitationError}" class="alert error" role="alert"

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
-    <title th:text="#{child.register.title}">학생 등록 | SSAMS</title>
+    <title th:text="#{child.register.title}">학생 등록</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <script defer th:src="@{/js/form-submission.js}"></script>
     <script defer th:src="@{/js/child/registration.js}"></script>
@@ -113,7 +113,7 @@
                 </p>
                 <p id="existingParent-help" class="field-help" th:unless="${#lists.isEmpty(eligibleParents)}"
                    th:text="#{child.register.eligibleParentHelp}">
-                    PARENT 역할의 초대 대기 또는 활성 계정만 표시됩니다.
+                    초대 대기 또는 활성 학부모만 표시됩니다.
                 </p>
                 <p id="existingParentId-error" class="field-error" th:if="${#fields.hasErrors('existingParentId')}"
                    th:errors="*{existingParentId}"></p>
@@ -153,9 +153,6 @@
                 </p>
             </fieldset>
 
-            <div class="alert warning" role="note" th:text="#{child.register.privacyWarning}">
-                Demo·개발 환경에는 실제 아동 개인정보나 건강정보를 입력하지 마세요.
-            </div>
             <button class="button primary full" type="submit" th:text="#{child.register.submit}">학생 등록</button>
         </form>
         <p id="child-registration-submit-status" class="field-help submit-status" role="status"
@@ -164,7 +161,7 @@
            th:attr="data-message=#{common.submitting}"></p>
 
         <div class="actions">
-            <a class="button secondary" th:href="@{/admin}" th:text="#{common.backToAdmin}">관리자 화면으로 돌아가기</a>
+            <a class="button secondary full" th:href="@{/admin}" th:text="#{common.backToAdmin}">관리자 화면으로 돌아가기</a>
         </div>
     </section>
 </main>
