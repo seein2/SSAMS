@@ -1,38 +1,39 @@
 <!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>로그인 | SSAMS</title>
+    <title th:text="#{login.title}">로그인 | SSAMS</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 <main class="page-shell">
     <section class="card auth-card">
+        <div th:replace="~{fragments/language-switcher :: languageSwitcher('/login', false)}"></div>
         <a class="brand" th:href="@{/}">SSAMS</a>
-        <h1>로그인</h1>
-        <p class="muted">발급받은 로그인 ID와 비밀번호를 입력해 주세요.</p>
+        <h1 th:text="#{login.heading}">로그인</h1>
+        <p class="muted" th:text="#{login.description}">로그인 ID와 비밀번호를 입력해 주세요.</p>
 
         <div th:if="${param.error}" class="alert error" role="alert">
-            아이디 또는 비밀번호를 확인해 주세요.
+            <span th:text="#{login.error}">아이디 또는 비밀번호를 확인해 주세요.</span>
         </div>
         <div th:if="${param.logout}" class="alert success" role="status">
-            안전하게 로그아웃되었습니다.
+            <span th:text="#{login.loggedOut}">안전하게 로그아웃되었습니다.</span>
         </div>
         <div th:if="${param.invitationCompleted}" class="alert success" role="status">
-            계정 설정이 완료되었습니다. 새 로그인 ID와 비밀번호로 로그인해 주세요.
+            <span th:text="#{login.invitationCompleted}">계정 설정이 완료되었습니다. 새 로그인 ID와 비밀번호로 로그인해 주세요.</span>
         </div>
 
-        <form class="stack" th:action="@{/login}" method="post">
-            <label for="loginId">로그인 ID</label>
+        <form class="stack" th:action="@{/login}" method="post" novalidate>
+            <label for="loginId" th:text="#{login.id}">로그인 ID</label>
             <input id="loginId" name="loginId" type="text"
                    autocomplete="username" required autofocus>
 
-            <label for="password">비밀번호</label>
+            <label for="password" th:text="#{login.password}">비밀번호</label>
             <input id="password" name="password" type="password"
                    autocomplete="current-password" required>
 
-            <button class="button primary full" type="submit">로그인</button>
+            <button class="button primary full" type="submit" th:text="#{login.submit}">로그인</button>
         </form>
     </section>
 </main>

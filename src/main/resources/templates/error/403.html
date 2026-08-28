@@ -1,19 +1,20 @@
 <!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>접근할 수 없음 | SSAMS</title>
+    <title th:text="#{error.forbidden.title}">접근할 수 없음 | SSAMS</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 <main class="page-shell">
     <section class="card auth-card">
+        <div th:replace="~{fragments/language-switcher :: languageSwitcher('/', false)}"></div>
         <p class="status-code">403</p>
-        <h1>이 화면에 접근할 권한이 없습니다.</h1>
-        <p class="muted">계정의 역할을 확인하거나 홈으로 돌아가 주세요.</p>
+        <h1 th:text="#{error.forbidden.heading}">이 화면에 접근할 권한이 없습니다.</h1>
+        <p class="muted" th:text="#{error.forbidden.description}">계정의 역할을 확인하거나 홈으로 돌아가 주세요.</p>
         <div class="actions">
-            <a class="button primary" th:href="@{/}">홈으로 돌아가기</a>
+            <a class="button primary" th:href="@{/}" th:text="#{common.backToHome}">홈으로 돌아가기</a>
         </div>
     </section>
 </main>

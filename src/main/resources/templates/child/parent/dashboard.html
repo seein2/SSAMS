@@ -1,46 +1,48 @@
 <!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
-    <title>자녀 홈 | SSAMS</title>
+    <title th:text="#{parent.dashboard.title}">자녀 홈 | SSAMS</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 <main class="page-shell">
     <section class="card dashboard-card">
+        <div th:replace="~{fragments/language-switcher :: languageSwitcher(${'/parent/children/' + selectedChildId}, false)}"></div>
         <a class="brand" th:href="@{/parent}">SSAMS</a>
-        <p class="eyebrow">PARENT · CHILD HOME</p>
-        <h1>자녀 홈</h1>
-        <p class="lead">선택한 자녀의 현재 정보를 확인합니다.</p>
+        <p class="eyebrow" th:text="#{parent.dashboard.eyebrow}">PARENT · CHILD HOME</p>
+        <h1 th:text="#{parent.dashboard.heading}">자녀 홈</h1>
+        <p class="lead" th:text="#{parent.dashboard.description}">선택한 자녀의 현재 정보를 확인합니다.</p>
 
         <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
                 ${dashboard.selectableChildren}, ${selectedChildId}, '')}"></div>
 
         <section class="dashboard-overview" aria-labelledby="selected-child-heading">
-            <p class="summary-label">선택한 자녀</p>
+            <p class="summary-label" th:text="#{parent.dashboard.selectedChild}">선택한 자녀</p>
             <h2 class="dashboard-child-name"
                 id="selected-child-heading"
                 th:text="${dashboard.selectedChildName}">학생 이름</h2>
             <div class="dashboard-level">
-                <span>현재 수영 단계</span>
-                <strong th:text="${swimLevelLabels[dashboard.selectedChildSwimLevel]}">미정</strong>
+                <span th:text="#{parent.dashboard.currentSwimLevel}">현재 수영 단계</span>
+                <strong th:text="#{swim.level.__${dashboard.selectedChildSwimLevel}__}">미정</strong>
             </div>
         </section>
 
-        <nav class="parent-navigation" aria-label="자녀 메뉴">
+        <nav class="parent-navigation" th:attr="aria-label=#{parent.dashboard.navigation}">
             <a class="is-active"
                aria-current="page"
-               th:href="@{/parent/children/{childId}(childId=${selectedChildId})}">홈</a>
-            <span aria-disabled="true">일정</span>
-            <span aria-disabled="true">기록</span>
-            <span aria-disabled="true">공지</span>
+               th:href="@{/parent/children/{childId}(childId=${selectedChildId})}"
+               th:text="#{parent.dashboard.nav.home}">홈</a>
+            <span aria-disabled="true" th:text="#{parent.dashboard.nav.schedule}">일정</span>
+            <span aria-disabled="true" th:text="#{parent.dashboard.nav.record}">기록</span>
+            <span aria-disabled="true" th:text="#{parent.dashboard.nav.notice}">공지</span>
         </nav>
 
         <div class="actions">
             <form th:action="@{/logout}" method="post">
-                <button class="button secondary" type="submit">로그아웃</button>
+                <button class="button secondary" type="submit" th:text="#{common.logout}">로그아웃</button>
             </form>
         </div>
     </section>

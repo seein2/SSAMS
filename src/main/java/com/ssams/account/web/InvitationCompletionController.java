@@ -5,13 +5,16 @@ import com.ssams.account.application.InvalidInvitationException;
 import com.ssams.account.application.InvitationCompletionGrant;
 import com.ssams.account.application.LoginIdUnavailableException;
 import com.ssams.account.application.ParentInvitationService;
+import com.ssams.global.i18n.LanguageSession;
+import com.ssams.global.i18n.LocalizedMessages;
+import com.ssams.global.i18n.SupportedLanguage;
 import com.ssams.global.web.SensitiveResponseHeaders;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.stereotype.Controller;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
@@ -22,6 +25,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.Locale;
+import java.util.Optional;
+
 @Controller
 @RequestMapping("/invitations/complete")
 public class InvitationCompletionController {
@@ -31,21 +37,26 @@ public class InvitationCompletionController {
     private static final String ACCOUNT_FORM_ATTRIBUTE = "invitationAccountForm";
     private static final String CODE_VIEW_NAME = "account/invitation/complete";
     private static final String ACCOUNT_VIEW_NAME = "account/invitation/account";
-    private static final String GENERIC_INVITATION_ERROR =
-            "초대를 완료할 수 없습니다. 코드를 확인하거나 관리자에게 재발급을 요청해 주세요.";
+    private static final String GENERIC_INVITATION_ERROR = "invitation.error.generic";
     private static final String VERIFICATION_REQUIRED_ERROR =
-            "초대 코드를 먼저 확인해 주세요.";
+            "invitation.error.verificationRequired";
     private static final String STALE_ACCOUNT_FORM_ERROR =
-            "현재 확인한 초대 코드의 계정 정보를 다시 입력해 주세요.";
-    private static final String LOGIN_ID_ERROR =
-            "사용할 수 없는 로그인 ID입니다. 다른 로그인 ID를 입력해 주세요.";
-    private static final String GENERIC_INPUT_ERROR =
-            "입력값을 확인해 주세요.";
+            "invitation.error.staleAccountForm";
+    private static final String LOGIN_ID_ERROR = "invitation.error.loginIdUnavailable";
+    private static final String GENERIC_INPUT_ERROR = "invitation.error.invalidInput";
 
     private final ParentInvitationService parentInvitationService;
+    private final LanguageSession languageSession;
+    private final LocalizedMessages localizedMessages;
 
-    public InvitationCompletionController(ParentInvitationService parentInvitationService) {
+    public InvitationCompletionController(
+            ParentInvitationService parentInvitationService,
+            LanguageSession languageSession,
+            LocalizedMessages localizedMessages
+    ) {
         this.parentInvitationService = parentInvitationService;
+        this.languageSession = languageSession;
+        this.localizedMessages = localizedMessages;
     }
 
     @GetMapping
@@ -66,7 +77,8 @@ public class InvitationCompletionController {
             BindingResult bindingResult,
             Model model,
             HttpServletRequest request,
-            HttpServletResponse response
+            HttpServletResponse response,
+            Locale locale
     ) {
         SensitiveResponseHeaders.preventCaching(response);
 
@@ -88,7 +100,7 @@ public class InvitationCompletionController {
             rotateSessionIdAndStoreGrant(request, grant);
             return "redirect:/invitations/complete/account";
         } catch (InvalidInvitationException exception) {
-            model.addAttribute("invitationError", GENERIC_INVITATION_ERROR);
+            model.addAttribute("invitationError", message(GENERIC_INVITATION_ERROR, locale));
             return CODE_VIEW_NAME;
         } finally {
             form.clearSensitiveFields();
@@ -100,7 +112,8 @@ public class InvitationCompletionController {
             Model model,
             RedirectAttributes redirectAttributes,
             HttpServletRequest request,
-            HttpServletResponse response
+            HttpServletResponse response,
+            Locale locale
     ) {
         SensitiveResponseHeaders.preventCaching(response);
         InvitationCompletionGrant grant = getCompletionGrant(request.getSession(false));
@@ -108,7 +121,7 @@ public class InvitationCompletionController {
             removeCompletionGrantIfCurrent(request.getSession(false), grant);
             redirectAttributes.addFlashAttribute(
                     "invitationError",
-                    VERIFICATION_REQUIRED_ERROR
+                    message(VERIFICATION_REQUIRED_ERROR, locale)
             );
             return "redirect:/invitations/complete";
         }
@@ -128,7 +141,8 @@ public class InvitationCompletionController {
             Model model,
             RedirectAttributes redirectAttributes,
             HttpServletRequest request,
-            HttpServletResponse response
+            HttpServletResponse response,
+            Locale locale
     ) {
         SensitiveResponseHeaders.preventCaching(response);
         HttpSession session = request.getSession(false);
@@ -139,7 +153,7 @@ public class InvitationCompletionController {
             removeCompletionGrantIfCurrent(session, grant);
             redirectAttributes.addFlashAttribute(
                     "invitationError",
-                    VERIFICATION_REQUIRED_ERROR
+                    message(VERIFICATION_REQUIRED_ERROR, locale)
             );
             return "redirect:/invitations/complete";
         }
@@ -147,7 +161,7 @@ public class InvitationCompletionController {
             form.clearSensitiveFields();
             redirectAttributes.addFlashAttribute(
                     "invitationError",
-                    STALE_ACCOUNT_FORM_ERROR
+                    message(STALE_ACCOUNT_FORM_ERROR, locale)
             );
             return "redirect:/invitations/complete/account";
         }
@@ -164,27 +178,31 @@ public class InvitationCompletionController {
         }
 
         try {
+            Optional<SupportedLanguage> explicitLanguage =
+                    languageSession.explicitSelection(request);
             parentInvitationService.completeInvitation(
                     grant,
                     form.getFlowId(),
                     form.getLoginId(),
                     form.getPassword(),
-                    form.getPasswordConfirmation()
+                    form.getPasswordConfirmation(),
+                    explicitLanguage.orElse(null)
             );
             removeCompletionGrantIfCurrent(session, grant);
+            languageSession.clearExplicitSelection(session);
             return "redirect:/login?invitationCompleted";
         } catch (LoginIdUnavailableException exception) {
-            model.addAttribute("invitationError", LOGIN_ID_ERROR);
+            model.addAttribute("invitationError", message(LOGIN_ID_ERROR, locale));
             return ACCOUNT_VIEW_NAME;
         } catch (InvalidInvitationException exception) {
             removeCompletionGrantIfCurrent(session, grant);
             redirectAttributes.addFlashAttribute(
                     "invitationError",
-                    GENERIC_INVITATION_ERROR
+                    message(GENERIC_INVITATION_ERROR, locale)
             );
             return "redirect:/invitations/complete";
         } catch (InvalidInvitationInputException exception) {
-            model.addAttribute("invitationError", GENERIC_INPUT_ERROR);
+            model.addAttribute("invitationError", message(GENERIC_INPUT_ERROR, locale));
             return ACCOUNT_VIEW_NAME;
         } finally {
             form.clearSensitiveFields();
@@ -291,5 +309,9 @@ public class InvitationCompletionController {
                 BindingResult.MODEL_KEY_PREFIX + formAttribute,
                 sanitized
         );
+    }
+
+    private String message(String code, Locale locale) {
+        return localizedMessages.get(code, locale);
     }
 }

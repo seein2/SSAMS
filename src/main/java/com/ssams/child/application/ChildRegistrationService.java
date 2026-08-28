@@ -47,10 +47,19 @@ public class ChildRegistrationService {
                         parent.getId(),
                         parent.getName(),
                         parent.getStatus(),
-                        parent.getPhone(),
-                        parent.getEmail()
+                        firstPresent(parent.getPhone(), parent.getEmail())
                 ))
                 .toList();
+    }
+
+    private static String firstPresent(String first, String second) {
+        if (first != null && !first.isBlank()) {
+            return first;
+        }
+        if (second != null && !second.isBlank()) {
+            return second;
+        }
+        return null;
     }
 
     @Transactional

@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -51,6 +52,9 @@ class ParentChildDashboardWebIntegrationTest {
 
     private static final String PARENT_HOME_PATH = "/parent";
     private static final String CHILDREN_PATH = "/parent/children";
+    private static final Pattern CSRF_VALUE = Pattern.compile(
+            "(?<=name=\"_csrf\" value=\")[^\"]+"
+    );
 
     @Autowired
     MockMvc mockMvc;
@@ -225,16 +229,22 @@ class ParentChildDashboardWebIntegrationTest {
         );
         long missingChildId = Long.MAX_VALUE;
 
-        // when: 같은 세션으로 타인 자녀와 존재하지 않는 자녀 홈을 각각 요청
+        // when: 동일한 학부모 권한으로 타인 자녀와 존재하지 않는 자녀 홈을 각각 요청
         MvcResult foreignResult = performNotFoundRequest(currentParent, foreignChild.getId());
         MvcResult missingResult = performNotFoundRequest(currentParent, missingChildId);
 
-        // then: 상태·본문·콘텐츠 유형·보안 헤더가 같아 존재 여부를 구분할 수 없음
+        // then: 무작위 CSRF 마스크를 제외한 상태·본문·헤더가 같아 존재 여부를 구분할 수 없음
         assertThat(foreignResult.getResponse().getStatus())
                 .isEqualTo(missingResult.getResponse().getStatus())
                 .isEqualTo(404);
-        assertThat(foreignResult.getResponse().getContentAsString())
-                .isEqualTo(missingResult.getResponse().getContentAsString())
+        String foreignBody = normalizeCsrfValues(
+                foreignResult.getResponse().getContentAsString()
+        );
+        String missingBody = normalizeCsrfValues(
+                missingResult.getResponse().getContentAsString()
+        );
+        assertThat(foreignBody)
+                .isEqualTo(missingBody)
                 .contains("페이지를 찾을 수 없습니다.", "href=\"/parent\"")
                 .doesNotContain(
                         foreignChild.getName(),
@@ -335,6 +345,10 @@ class ParentChildDashboardWebIntegrationTest {
                 .andExpect(header().string("Referrer-Policy", "no-referrer"))
                 .andExpect(header().string("X-Robots-Tag", "noindex, nofollow, noarchive"))
                 .andReturn();
+    }
+
+    private String normalizeCsrfValues(String body) {
+        return CSRF_VALUE.matcher(body).replaceAll("[CSRF]");
     }
 
     private void assertHeadersEqual(MvcResult first, MvcResult second) {

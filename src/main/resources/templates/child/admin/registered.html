@@ -1,45 +1,72 @@
 <!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
-    <title>학생 등록 완료 | SSAMS</title>
+    <title th:text="#{child.registered.title}"
+           th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.title']},
+                    data-i18n-en=${inPlaceMessagesEn['child.registered.title']}">학생 등록 완료 | SSAMS</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script defer th:src="@{/js/language-switch.js}"></script>
 </head>
 <body>
 <main class="page-shell">
     <section class="card">
-        <p class="eyebrow">REGISTRATION COMPLETE</p>
-        <h1>학생 등록이 완료되었습니다.</h1>
+        <div th:replace="~{fragments/language-switcher :: languageSwitcher('/admin/children/new', true)}"></div>
+        <p class="eyebrow" th:text="#{child.registered.eyebrow}"
+           th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.eyebrow']},
+                    data-i18n-en=${inPlaceMessagesEn['child.registered.eyebrow']}">REGISTRATION COMPLETE</p>
+        <h1 th:text="#{child.registered.heading}"
+            th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.heading']},
+                     data-i18n-en=${inPlaceMessagesEn['child.registered.heading']}">학생 등록이 완료되었습니다.</h1>
         <p class="lead">
-            <strong th:text="${registrationResult.childName}"></strong> 학생을
-            <strong th:text="${registrationResult.parentName}"></strong> 학부모와 연결했습니다.
+            <strong th:text="${registrationResult.childName}"></strong><span
+                th:text="#{child.registered.childSuffix}"
+                th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.childSuffix']},
+                         data-i18n-en=${inPlaceMessagesEn['child.registered.childSuffix']}"> 학생을</span>
+            <strong th:text="${registrationResult.parentName}"></strong><span
+                th:text="#{child.registered.parentSuffix}"
+                th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.parentSuffix']},
+                         data-i18n-en=${inPlaceMessagesEn['child.registered.parentSuffix']}"> 학부모와 연결했습니다.</span>
         </p>
 
         <div th:if="${registrationResult.invitationIssued}">
-            <div class="alert warning" role="alert">
+            <div class="alert warning" role="alert" th:text="#{child.registered.invitationWarning}"
+                 th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.invitationWarning']},
+                          data-i18n-en=${inPlaceMessagesEn['child.registered.invitationWarning']}">
                 아래 초대 코드는 이 화면에서만 확인할 수 있습니다. 안전한 별도 채널로 학부모에게 전달해 주세요.
             </div>
             <div class="secret-panel">
-                <span class="secret-label">초대 코드</span>
+                <span class="secret-label" th:text="#{invitation.code}"
+                      th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.code']},
+                               data-i18n-en=${inPlaceMessagesEn['invitation.code']}">초대 코드</span>
                 <code class="secret-code"
                       th:text="${registrationResult.issuedInvitation.invitationCode}"></code>
                 <span class="field-help">
-                    만료 시각(UTC):
+                    <span th:text="#{invitation.issued.expiresAt}"
+                          th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.expiresAt']},
+                                   data-i18n-en=${inPlaceMessagesEn['invitation.issued.expiresAt']}">만료 시각(UTC):</span>
                     <time th:text="${registrationResult.issuedInvitation.expiresAt}"></time>
                 </span>
             </div>
         </div>
 
         <div class="alert success" role="status"
-             th:unless="${registrationResult.invitationIssued}">
+             th:unless="${registrationResult.invitationIssued}"
+             th:text="#{child.registered.existingParent}"
+             th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.existingParent']},
+                      data-i18n-en=${inPlaceMessagesEn['child.registered.existingParent']}">
             기존 학부모 계정을 연결했으며 새 계정이나 초대는 생성하지 않았습니다.
         </div>
 
         <div class="actions">
-            <a class="button primary" th:href="@{/admin/children/new}">다른 학생 등록</a>
-            <a class="button secondary" th:href="@{/admin}">관리자 화면</a>
+            <a class="button primary" th:href="@{/admin/children/new}" th:text="#{child.registered.registerAnother}"
+               th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.registerAnother']},
+                        data-i18n-en=${inPlaceMessagesEn['child.registered.registerAnother']}">다른 학생 등록</a>
+            <a class="button secondary" th:href="@{/admin}" th:text="#{common.adminHome}"
+               th:attr="data-i18n-ko=${inPlaceMessagesKo['common.adminHome']},
+                        data-i18n-en=${inPlaceMessagesEn['common.adminHome']}">관리자 화면</a>
         </div>
     </section>
 </main>

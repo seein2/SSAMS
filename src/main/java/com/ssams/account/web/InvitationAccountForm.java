@@ -11,24 +11,24 @@ public final class InvitationAccountForm {
 
     private static final int BCRYPT_MAX_PASSWORD_BYTES = 72;
 
-    @NotBlank(message = "계정 설정 정보를 확인해 주세요.")
-    @Size(max = 128, message = "계정 설정 정보를 확인해 주세요.")
+    @NotBlank(message = "{validation.invitationAccount.flowId.required}")
+    @Size(max = 128, message = "{validation.invitationAccount.flowId.max}")
     private String flowId;
 
-    @NotBlank(message = "로그인 ID를 입력해 주세요.")
-    @Size(min = 4, max = 50, message = "로그인 ID는 4자 이상 50자 이하로 입력해 주세요.")
+    @NotBlank(message = "{validation.invitationAccount.loginId.required}")
+    @Size(min = 4, max = 50, message = "{validation.invitationAccount.loginId.length}")
     @Pattern(
             regexp = "^[a-z0-9._-]+$",
-            message = "로그인 ID는 영문 소문자, 숫자, 마침표, 밑줄, 하이픈만 사용할 수 있습니다."
+            message = "{validation.invitationAccount.loginId.pattern}"
     )
     private String loginId;
 
-    @NotBlank(message = "비밀번호를 입력해 주세요.")
-    @Size(min = 10, max = 72, message = "비밀번호는 10자 이상 72자 이하로 입력해 주세요.")
+    @NotBlank(message = "{validation.invitationAccount.password.required}")
+    @Size(min = 10, max = 72, message = "{validation.invitationAccount.password.length}")
     private String password;
 
-    @NotBlank(message = "비밀번호 확인을 입력해 주세요.")
-    @Size(max = 72, message = "비밀번호 확인은 72자 이하로 입력해 주세요.")
+    @NotBlank(message = "{validation.invitationAccount.passwordConfirmation.required}")
+    @Size(max = 72, message = "{validation.invitationAccount.passwordConfirmation.max}")
     private String passwordConfirmation;
 
     public String getFlowId() {
@@ -63,7 +63,7 @@ public final class InvitationAccountForm {
         this.passwordConfirmation = passwordConfirmation;
     }
 
-    @AssertTrue(message = "비밀번호 확인이 일치하지 않습니다.")
+    @AssertTrue(message = "{validation.invitationAccount.password.matching}")
     public boolean isPasswordConfirmationMatching() {
         if (password == null || passwordConfirmation == null) {
             return true;
@@ -71,13 +71,13 @@ public final class InvitationAccountForm {
         return password.equals(passwordConfirmation);
     }
 
-    @AssertTrue(message = "비밀번호는 UTF-8 기준 72바이트 이하로 입력해 주세요.")
+    @AssertTrue(message = "{validation.invitationAccount.password.byteLimit}")
     public boolean isPasswordWithinByteLimit() {
         return password == null
                 || password.getBytes(StandardCharsets.UTF_8).length <= BCRYPT_MAX_PASSWORD_BYTES;
     }
 
-    @AssertTrue(message = "비밀번호는 문자 기준 10자 이상 입력해 주세요.")
+    @AssertTrue(message = "{validation.invitationAccount.password.codePointLength}")
     public boolean isPasswordCodePointLengthValid() {
         return password == null || password.codePointCount(0, password.length()) >= 10;
     }

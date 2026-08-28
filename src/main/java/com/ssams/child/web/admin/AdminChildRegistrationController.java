@@ -1,13 +1,15 @@
 package com.ssams.child.web.admin;
 
-import com.ssams.child.domain.ChildStatus;
-import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.application.ChildRegistrationResult;
 import com.ssams.child.application.ChildRegistrationService;
-import com.ssams.child.application.ParentSelectionOption;
 import com.ssams.child.application.InvalidChildRegistrationInputException;
 import com.ssams.child.application.InvalidRepresentativeParentException;
+import com.ssams.child.application.ParentSelectionOption;
 import com.ssams.child.application.ParentSelectionMode;
+import com.ssams.child.domain.ChildStatus;
+import com.ssams.child.domain.SwimLevel;
+import com.ssams.global.i18n.LocalizedMessages;
+import com.ssams.global.i18n.SupportedLanguage;
 import com.ssams.global.web.SensitiveResponseHeaders;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,21 +38,45 @@ public class AdminChildRegistrationController {
     private static final String FORM_VIEW = "child/admin/register";
     private static final String RESULT_VIEW = "child/admin/registered";
     private static final String STALE_VIEW = "child/admin/stale";
-    private static final String GENERIC_INPUT_ERROR = "학생 등록 정보를 확인해 주세요.";
-    private static final String PARENT_ERROR =
-            "선택한 대표 학부모를 사용할 수 없습니다. 목록을 확인하고 다시 선택해 주세요.";
+    private static final String GENERIC_INPUT_ERROR = "child.registration.error.invalid";
+    private static final String PARENT_ERROR = "child.registration.error.parentUnavailable";
     private static final String STALE_SUBMISSION_ERROR =
-            "이미 처리했거나 만료된 등록 요청입니다. 저장 결과를 확인한 뒤 새 등록 화면에서 다시 시작해 주세요.";
+            "child.registration.error.staleSubmission";
+    private static final String[] RESULT_VIEW_MESSAGE_KEYS = {
+            "child.registered.title",
+            "child.registered.eyebrow",
+            "child.registered.heading",
+            "child.registered.childSuffix",
+            "child.registered.parentSuffix",
+            "child.registered.invitationWarning",
+            "invitation.code",
+            "invitation.issued.expiresAt",
+            "child.registered.existingParent",
+            "child.registered.registerAnother",
+            "common.adminHome"
+    };
+    private static final String[] STALE_VIEW_MESSAGE_KEYS = {
+            "child.stale.title",
+            "child.stale.eyebrow",
+            "child.stale.heading",
+            "child.registration.error.staleSubmission",
+            "child.stale.description",
+            "child.stale.openNew",
+            "common.adminHome"
+    };
     private static final String SUBMISSION_TOKENS_SESSION_ATTRIBUTE =
             "childRegistrationSubmissionTokens";
     private static final int MAX_OUTSTANDING_SUBMISSION_TOKENS = 8;
 
     private final ChildRegistrationService childRegistrationService;
+    private final LocalizedMessages localizedMessages;
 
     public AdminChildRegistrationController(
-            ChildRegistrationService childRegistrationService
+            ChildRegistrationService childRegistrationService,
+            LocalizedMessages localizedMessages
     ) {
         this.childRegistrationService = childRegistrationService;
+        this.localizedMessages = localizedMessages;
     }
 
     @GetMapping("/new")
@@ -80,7 +107,8 @@ public class AdminChildRegistrationController {
             BindingResult bindingResult,
             Model model,
             HttpServletRequest request,
-            HttpServletResponse response
+            HttpServletResponse response,
+            Locale locale
     ) {
         SensitiveResponseHeaders.preventCaching(response);
         if (bindingResult.hasErrors()) {
@@ -92,7 +120,11 @@ public class AdminChildRegistrationController {
         HttpSession session = request.getSession(false);
         if (!consumeSubmissionToken(session, form.getSubmissionToken())) {
             clearFormModel(model);
-            model.addAttribute("registrationError", STALE_SUBMISSION_ERROR);
+            model.addAttribute(
+                    "registrationError",
+                    message(STALE_SUBMISSION_ERROR, locale)
+            );
+            addInPlaceMessages(model, STALE_VIEW_MESSAGE_KEYS);
             response.setStatus(HttpStatus.CONFLICT.value());
             return STALE_VIEW;
         }
@@ -101,11 +133,19 @@ public class AdminChildRegistrationController {
             ChildRegistrationResult result = childRegistrationService.register(form.toCommand());
             clearFormModel(model);
             model.addAttribute("registrationResult", result);
+            addInPlaceMessages(model, RESULT_VIEW_MESSAGE_KEYS);
             return RESULT_VIEW;
         } catch (InvalidRepresentativeParentException exception) {
-            bindingResult.rejectValue("existingParentId", "parent.unavailable", PARENT_ERROR);
+            bindingResult.rejectValue(
+                    "existingParentId",
+                    "parent.unavailable",
+                    message(PARENT_ERROR, locale)
+            );
         } catch (InvalidChildRegistrationInputException exception) {
-            bindingResult.reject("registration.invalid", GENERIC_INPUT_ERROR);
+            bindingResult.reject(
+                    "registration.invalid",
+                    message(GENERIC_INPUT_ERROR, locale)
+            );
         }
 
         replaceSubmissionToken(request.getSession(true), form);
@@ -174,5 +214,20 @@ public class AdminChildRegistrationController {
                     .forEach(tokens::add);
         }
         return tokens;
+    }
+
+    private String message(String code, Locale locale) {
+        return localizedMessages.get(code, locale);
+    }
+
+    private void addInPlaceMessages(Model model, String... keys) {
+        model.addAttribute(
+                "inPlaceMessagesKo",
+                localizedMessages.forLanguage(SupportedLanguage.KOREAN, keys)
+        );
+        model.addAttribute(
+                "inPlaceMessagesEn",
+                localizedMessages.forLanguage(SupportedLanguage.ENGLISH, keys)
+        );
     }
 }

@@ -61,6 +61,7 @@ class ChildRegistrationServiceIntegrationTest {
 
     @Test
     void eligibleParentsIncludeOnlyInvitedAndActiveParentsOrderedByNameThenId() {
+        // given: 역할과 상태, 연락처가 서로 다른 계정들
         AppUser firstBeta = saveInvitedParent("Beta", "010-1111-1111", null);
         AppUser alpha = saveActiveParent(
                 "eligible-alpha",
@@ -79,8 +80,10 @@ class ChildRegistrationServiceIntegrationTest {
                 AppUser.createCoach("excluded-coach", "{noop}password", "Aardvark")
         );
 
+        // when: 학생 등록에 사용할 수 있는 학부모 선택지를 조회
         List<ParentSelectionOption> options = childRegistrationService.findEligibleParents();
 
+        // then: 초대 대기·활성 학부모만 정렬되고 화면에 필요한 대표 연락처만 반환
         assertThat(options)
                 .extracting(ParentSelectionOption::id)
                 .containsExactly(alpha.getId(), firstBeta.getId(), secondBeta.getId());
@@ -90,8 +93,8 @@ class ChildRegistrationServiceIntegrationTest {
         assertThat(options)
                 .extracting(ParentSelectionOption::status)
                 .containsExactly(UserStatus.ACTIVE, UserStatus.INVITED, UserStatus.INVITED);
-        assertThat(options.getFirst().email()).isEqualTo("alpha@example.com");
-        assertThat(options.get(1).phone()).isEqualTo("010-1111-1111");
+        assertThat(options.getFirst().contact()).isEqualTo("alpha@example.com");
+        assertThat(options.get(1).contact()).isEqualTo("010-1111-1111");
     }
 
     @Test

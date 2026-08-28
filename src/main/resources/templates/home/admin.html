@@ -1,26 +1,28 @@
 <!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>관리자 홈 | SSAMS</title>
+    <title th:text="#{admin.home.title}">관리자 홈 | SSAMS</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 <main class="page-shell">
     <section class="card">
-        <p class="eyebrow">ADMIN</p>
-        <h1>관리자 화면</h1>
-        <p class="lead">관리자 권한으로 안전하게 로그인했습니다.</p>
+        <div th:replace="~{fragments/language-switcher :: languageSwitcher('/admin', false)}"></div>
+        <p class="eyebrow" th:text="#{admin.home.eyebrow}">ADMIN</p>
+        <h1 th:text="#{admin.home.heading}">관리자 화면</h1>
+        <p class="lead" th:text="#{admin.home.description}">관리자 권한으로 안전하게 로그인했습니다.</p>
         <div th:if="${invitationSuccess}" class="alert success" role="status"
              th:text="${invitationSuccess}"></div>
         <div th:if="${invitationError}" class="alert error" role="alert"
              th:text="${invitationError}"></div>
         <div class="actions">
-            <a class="button primary" th:href="@{/admin/children/new}">학생 등록</a>
-            <a class="button secondary" th:href="@{/}">홈</a>
+            <a class="button primary" th:href="@{/admin/children/new}"
+               th:text="#{admin.home.registerChild}">학생 등록</a>
+            <a class="button secondary" th:href="@{/}" th:text="#{common.home}">홈</a>
             <form th:action="@{/logout}" method="post">
-                <button class="button secondary" type="submit">로그아웃</button>
+                <button class="button secondary" type="submit" th:text="#{common.logout}">로그아웃</button>
             </form>
         </div>
     </section>

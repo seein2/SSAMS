@@ -21,6 +21,7 @@ public final class SsamsPrincipal implements UserDetails, CredentialsContainer {
 	private final Long userId;
 	private final String loginId;
 	private final UserRole role;
+	private final String preferredLang;
 	private final boolean enabled;
 	private final List<GrantedAuthority> authorities;
 	private String password;
@@ -30,12 +31,14 @@ public final class SsamsPrincipal implements UserDetails, CredentialsContainer {
 		String loginId,
 		String password,
 		UserRole role,
+		String preferredLang,
 		boolean enabled
 	) {
 		this.userId = Objects.requireNonNull(userId);
 		this.loginId = Objects.requireNonNull(loginId);
 		this.password = Objects.requireNonNull(password);
 		this.role = Objects.requireNonNull(role);
+		this.preferredLang = Objects.requireNonNull(preferredLang);
 		this.enabled = enabled;
 		this.authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
 	}
@@ -46,6 +49,7 @@ public final class SsamsPrincipal implements UserDetails, CredentialsContainer {
 			user.getLoginId(),
 			user.getPasswordHash(),
 			user.getRole(),
+			user.getPreferredLang(),
 			user.getStatus() == UserStatus.ACTIVE
 		);
 	}
@@ -56,6 +60,10 @@ public final class SsamsPrincipal implements UserDetails, CredentialsContainer {
 
 	public UserRole getRole() {
 		return role;
+	}
+
+	public String getPreferredLang() {
+		return preferredLang;
 	}
 
 	@Override
