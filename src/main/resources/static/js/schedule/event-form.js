@@ -1,0 +1,57 @@
+(() => {
+    const synchronizePanels = (inputName, panelAttribute) => {
+        const selected = document.querySelector(`input[name="${inputName}"]:checked`);
+        const selectedValue = selected ? selected.value : null;
+
+        document.querySelectorAll(`[${panelAttribute}]`).forEach((panel) => {
+            const active = panel.getAttribute(panelAttribute) === selectedValue;
+            panel.disabled = !active;
+            panel.hidden = !active;
+        });
+    };
+
+    const bindPanels = (inputName, panelAttribute) => {
+        const inputs = document.querySelectorAll(`input[name="${inputName}"]`);
+        inputs.forEach((input) => input.addEventListener(
+            'change',
+            () => synchronizePanels(inputName, panelAttribute)
+        ));
+        synchronizePanels(inputName, panelAttribute);
+    };
+
+    bindPanels('targetScope', 'data-target-scope-panel');
+
+    document.querySelectorAll('[data-event-target-selector]').forEach((selector) => {
+        const checkboxes = Array.from(
+            selector.querySelectorAll('[data-target-checkbox]')
+        );
+        const selectedCount = selector.querySelector('[data-selected-target-count]');
+        const selectAll = selector.querySelector('[data-select-all-targets]');
+        const clearAll = selector.querySelector('[data-clear-targets]');
+
+        const updateSelectedCount = () => {
+            if (!selectedCount) {
+                return;
+            }
+            selectedCount.textContent = checkboxes.filter((checkbox) => checkbox.checked).length;
+        };
+
+        checkboxes.forEach((checkbox) => checkbox.addEventListener(
+            'change',
+            updateSelectedCount
+        ));
+        selectAll?.addEventListener('click', () => {
+            checkboxes.forEach((checkbox) => {
+                checkbox.checked = true;
+            });
+            updateSelectedCount();
+        });
+        clearAll?.addEventListener('click', () => {
+            checkboxes.forEach((checkbox) => {
+                checkbox.checked = false;
+            });
+            updateSelectedCount();
+        });
+        updateSelectedCount();
+    });
+})();

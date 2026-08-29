@@ -54,7 +54,38 @@ public class ChildScheduleSelectionService {
                 ));
     }
 
+    @Transactional(readOnly = true)
+    public ChildScheduleOption findChildById(Long childId) {
+        if (childId == null) {
+            return null;
+        }
+        return childRepository.findById(childId)
+                .map(ChildScheduleSelectionService::toOption)
+                .orElse(null);
+    }
+
+    @Transactional
+    public Map<Long, ChildScheduleOption> findChildrenByIdForUpdate(
+            Collection<Long> childIds
+    ) {
+        if (childIds == null || childIds.isEmpty()) {
+            return Map.of();
+        }
+        return childRepository.findAllByIdInForUpdate(childIds)
+                .stream()
+                .map(ChildScheduleSelectionService::toOption)
+                .collect(Collectors.toUnmodifiableMap(
+                        ChildScheduleOption::id,
+                        Function.identity()
+                ));
+    }
+
     private static ChildScheduleOption toOption(Child child) {
-        return new ChildScheduleOption(child.getId(), child.getName(), child.getStatus());
+        return new ChildScheduleOption(
+                child.getId(),
+                child.getName(),
+                child.getStatus(),
+                child.getCreatedAt()
+        );
     }
 }

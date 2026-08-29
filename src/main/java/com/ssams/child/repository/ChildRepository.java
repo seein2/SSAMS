@@ -29,4 +29,13 @@ public interface ChildRepository extends JpaRepository<Child, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT child FROM Child child WHERE child.id = :childId")
     Optional<Child> findByIdForUpdate(@Param("childId") Long childId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT child
+            FROM Child child
+            WHERE child.id IN :childIds
+            ORDER BY child.id
+            """)
+    List<Child> findAllByIdInForUpdate(@Param("childIds") Collection<Long> childIds);
 }
