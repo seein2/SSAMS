@@ -1,0 +1,423 @@
+package com.ssams.schedule.application;
+
+import com.ssams.child.application.ChildScheduleOption;
+import com.ssams.child.application.ChildScheduleSelectionService;
+import com.ssams.child.domain.ChildStatus;
+import com.ssams.schedule.domain.ScheduleEvent;
+import com.ssams.schedule.domain.ScheduleEvent.Status;
+import com.ssams.schedule.domain.ScheduleEvent.TargetScope;
+import com.ssams.schedule.repository.ScheduleEventRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.EVENT_ALREADY_STARTED;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.EVENT_NOT_IN_FUTURE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_EVENT;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_EVENT_TARGETS;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_RULE;
+
+@Service
+public class ScheduleEventService {
+
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Seoul");
+    private static final long MAX_QUERY_DAYS = 366;
+
+    private final ScheduleEventRepository eventRepository;
+    private final ChildScheduleSelectionService childSelectionService;
+    private final Clock clock;
+
+    public ScheduleEventService(
+            ScheduleEventRepository eventRepository,
+            ChildScheduleSelectionService childSelectionService,
+            Clock clock
+    ) {
+        this.eventRepository = eventRepository;
+        this.childSelectionService = childSelectionService;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public long create(ScheduleEventCommand command) {
+        Instant now = clock.instant();
+        ValidatedInput input = validateInput(command, now);
+        Set<Long> selectedChildIds = targetsForCreate(input);
+        ScheduleEvent event = createEvent(input, selectedChildIds);
+        return eventRepository.save(event).getId();
+    }
+
+    @Transactional(readOnly = true)
+    public List<EventSummary> findAll() {
+        return eventRepository.findAllByStatusOrderByStartAtDescIdDesc(Status.ACTIVE)
+                .stream()
+                .map(ScheduleEventService::toSummary)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public EventDetail findDetail(long eventId) {
+        ScheduleEvent event = eventRepository.findByIdAndStatus(eventId, Status.ACTIVE)
+                .orElseThrow(ScheduleNotFoundException::new);
+        List<SelectedTarget> selectedTargets = selectedTargets(event);
+        boolean editable = event.isEditableAt(clock.instant());
+        List<ChildScheduleOption> activeTargetOptions = editable
+                ? childSelectionService.findActiveChildren()
+                : List.of();
+        ZonedDateTime businessStart = businessStart(event.getStartAt());
+        return new EventDetail(
+                event.getId(),
+                event.getTitle(),
+                businessStart.toLocalDate(),
+                businessStart.toLocalTime(),
+                event.getTargetScope(),
+                selectedTargets,
+                activeTargetOptions,
+                editable
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public List<ChildScheduleOption> findActiveTargetOptions() {
+        return childSelectionService.findActiveChildren();
+    }
+
+    @Transactional
+    public void update(long eventId, ScheduleEventCommand command) {
+        ScheduleEvent event = lockActiveEvent(eventId);
+        Instant now = clock.instant();
+        if (!event.isEditableAt(now)) {
+            throw new ScheduleValidationException(EVENT_ALREADY_STARTED);
+        }
+
+        ValidatedInput input = validateInput(command, now);
+        Set<Long> selectedChildIds = targetsForUpdate(event, input);
+        try {
+            event.change(
+                    input.title(),
+                    input.targetScope(),
+                    input.startAt(),
+                    selectedChildIds
+            );
+        } catch (IllegalArgumentException | NullPointerException exception) {
+            throw new ScheduleValidationException(INVALID_EVENT);
+        }
+    }
+
+    @Transactional
+    public void hide(long eventId) {
+        ScheduleEvent event = lockActiveEvent(eventId);
+        event.hide();
+    }
+
+    @Transactional(readOnly = true)
+    public List<EventSummary> findForChild(
+            long childId,
+            LocalDate fromDate,
+            LocalDate toDate
+    ) {
+        requireRange(fromDate, toDate);
+        ChildScheduleOption child = childSelectionService.findChildById(childId);
+        if (child == null || child.createdAt() == null) {
+            throw new ScheduleNotFoundException();
+        }
+
+        Instant fromInclusive;
+        Instant toExclusive;
+        try {
+            fromInclusive = fromDate.atStartOfDay(BUSINESS_ZONE).toInstant();
+            toExclusive = toDate.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
+        } catch (DateTimeException exception) {
+            throw new ScheduleValidationException(INVALID_RULE);
+        }
+        Instant now = clock.instant();
+        return eventRepository.findAllInRange(
+                        fromInclusive,
+                        toExclusive,
+                        Status.ACTIVE
+                )
+                .stream()
+                .filter(event -> isVisibleToChild(event, child, now))
+                .map(ScheduleEventService::toSummary)
+                .toList();
+    }
+
+    private ScheduleEvent lockActiveEvent(long eventId) {
+        ScheduleEvent event = eventRepository.findByIdForUpdate(eventId)
+                .orElseThrow(ScheduleNotFoundException::new);
+        event.getSelectedChildIds().size();
+        if (event.getStatus() != Status.ACTIVE) {
+            throw new ScheduleNotFoundException();
+        }
+        return event;
+    }
+
+    private Set<Long> targetsForCreate(ValidatedInput input) {
+        if (input.targetScope() == TargetScope.ALL) {
+            if (!input.requestedChildIds().isEmpty()) {
+                throw new ScheduleValidationException(INVALID_EVENT_TARGETS);
+            }
+            return Set.of();
+        }
+        if (input.requestedChildIds().isEmpty()) {
+            throw new ScheduleValidationException(INVALID_EVENT_TARGETS);
+        }
+        lockAndRequireActive(input.requestedChildIds());
+        return new LinkedHashSet<>(input.requestedChildIds());
+    }
+
+    private Set<Long> targetsForUpdate(ScheduleEvent event, ValidatedInput input) {
+        if (input.targetScope() == TargetScope.ALL) {
+            if (!input.requestedChildIds().isEmpty()) {
+                throw new ScheduleValidationException(INVALID_EVENT_TARGETS);
+            }
+            return Set.of();
+        }
+
+        Set<Long> existingChildIds = event.getSelectedChildIds();
+        if (event.getTargetScope() != TargetScope.SELECTED) {
+            if (input.requestedChildIds().isEmpty()) {
+                throw new ScheduleValidationException(INVALID_EVENT_TARGETS);
+            }
+            lockAndRequireActive(input.requestedChildIds());
+            return new LinkedHashSet<>(input.requestedChildIds());
+        }
+
+        LinkedHashSet<Long> allRelevantIds = new LinkedHashSet<>(existingChildIds);
+        allRelevantIds.addAll(input.requestedChildIds());
+        Map<Long, ChildScheduleOption> lockedChildren = lockChildren(allRelevantIds);
+
+        LinkedHashSet<Long> desiredChildIds = new LinkedHashSet<>(input.requestedChildIds());
+        existingChildIds.stream()
+                .filter(childId -> {
+                    ChildScheduleOption child = lockedChildren.get(childId);
+                    return child == null || child.status() != ChildStatus.ACTIVE;
+                })
+                .forEach(desiredChildIds::add);
+
+        Set<Long> newChildIds = input.requestedChildIds().stream()
+                .filter(childId -> !existingChildIds.contains(childId))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        requireTargetsActive(newChildIds, lockedChildren);
+        if (desiredChildIds.isEmpty()) {
+            throw new ScheduleValidationException(INVALID_EVENT_TARGETS);
+        }
+        return desiredChildIds;
+    }
+
+    private void lockAndRequireActive(Collection<Long> childIds) {
+        Map<Long, ChildScheduleOption> lockedChildren = lockChildren(childIds);
+        requireTargetsActive(childIds, lockedChildren);
+    }
+
+    private Map<Long, ChildScheduleOption> lockChildren(Collection<Long> childIds) {
+        if (childIds.isEmpty()) {
+            return Map.of();
+        }
+        return childSelectionService.findChildrenByIdForUpdate(
+                childIds.stream().sorted().toList()
+        );
+    }
+
+    private static void requireTargetsActive(
+            Collection<Long> childIds,
+            Map<Long, ChildScheduleOption> childrenById
+    ) {
+        boolean invalid = childIds.stream().anyMatch(childId -> {
+            ChildScheduleOption child = childrenById.get(childId);
+            return child == null || child.status() != ChildStatus.ACTIVE;
+        });
+        if (invalid) {
+            throw new ScheduleValidationException(INVALID_EVENT_TARGETS);
+        }
+    }
+
+    private List<SelectedTarget> selectedTargets(ScheduleEvent event) {
+        Map<Long, ChildScheduleOption> childrenById = childSelectionService.findChildrenById(
+                event.getSelectedChildIds()
+        );
+        return event.getSelectedChildIds()
+                .stream()
+                .map(childId -> {
+                    ChildScheduleOption child = childrenById.get(childId);
+                    if (child == null) {
+                        return new SelectedTarget(childId, "-", ChildStatus.INACTIVE);
+                    }
+                    return new SelectedTarget(child.id(), child.name(), child.status());
+                })
+                .sorted(Comparator.comparing(SelectedTarget::childName)
+                        .thenComparingLong(SelectedTarget::childId))
+                .toList();
+    }
+
+    private static ValidatedInput validateInput(
+            ScheduleEventCommand command,
+            Instant now
+    ) {
+        if (command == null
+                || command.eventDate() == null
+                || command.startTime() == null
+                || command.targetScope() == null
+                || command.startTime().getSecond() != 0
+                || command.startTime().getNano() != 0) {
+            throw new ScheduleValidationException(INVALID_EVENT);
+        }
+
+        Instant startAt;
+        try {
+            startAt = ZonedDateTime.of(
+                    command.eventDate(),
+                    command.startTime(),
+                    BUSINESS_ZONE
+            ).toInstant();
+        } catch (DateTimeException exception) {
+            throw new ScheduleValidationException(INVALID_EVENT);
+        }
+        if (!startAt.isAfter(now)) {
+            throw new ScheduleValidationException(EVENT_NOT_IN_FUTURE);
+        }
+
+        List<Long> requestedChildIds = requireDistinctChildIds(command.selectedChildIds());
+        return new ValidatedInput(
+                command.title(),
+                command.targetScope(),
+                startAt,
+                requestedChildIds
+        );
+    }
+
+    private static List<Long> requireDistinctChildIds(List<Long> childIds) {
+        if (childIds == null) {
+            return List.of();
+        }
+        LinkedHashSet<Long> distinct = new LinkedHashSet<>();
+        for (Long childId : childIds) {
+            if (childId == null || childId <= 0 || !distinct.add(childId)) {
+                throw new ScheduleValidationException(INVALID_EVENT_TARGETS);
+            }
+        }
+        return List.copyOf(distinct);
+    }
+
+    private static ScheduleEvent createEvent(
+            ValidatedInput input,
+            Collection<Long> selectedChildIds
+    ) {
+        try {
+            return ScheduleEvent.create(
+                    input.title(),
+                    input.targetScope(),
+                    input.startAt(),
+                    selectedChildIds
+            );
+        } catch (IllegalArgumentException | NullPointerException exception) {
+            throw new ScheduleValidationException(INVALID_EVENT);
+        }
+    }
+
+    private static EventSummary toSummary(ScheduleEvent event) {
+        ZonedDateTime businessStart = businessStart(event.getStartAt());
+        return new EventSummary(
+                event.getId(),
+                event.getTitle(),
+                businessStart.toLocalDate(),
+                businessStart.toLocalTime(),
+                event.getTargetScope()
+        );
+    }
+
+    private static boolean isVisibleToChild(
+            ScheduleEvent event,
+            ChildScheduleOption child,
+        Instant now
+    ) {
+        if (event.getTargetScope() == TargetScope.ALL) {
+            boolean registeredByStart = !child.createdAt().isAfter(event.getStartAt());
+            boolean futureEvent = now.isBefore(event.getStartAt());
+            return registeredByStart
+                    && (!futureEvent || child.status() == ChildStatus.ACTIVE);
+        }
+        return event.getSelectedChildIds().contains(child.id());
+    }
+
+    private static ZonedDateTime businessStart(Instant startAt) {
+        return Objects.requireNonNull(startAt, "startAt must not be null")
+                .atZone(BUSINESS_ZONE);
+    }
+
+    private static void requireRange(LocalDate fromDate, LocalDate toDate) {
+        if (fromDate == null
+                || toDate == null
+                || toDate.isBefore(fromDate)
+                || ChronoUnit.DAYS.between(fromDate, toDate) > MAX_QUERY_DAYS) {
+            throw new ScheduleValidationException(INVALID_RULE);
+        }
+    }
+
+    private record ValidatedInput(
+            String title,
+            TargetScope targetScope,
+            Instant startAt,
+            List<Long> requestedChildIds
+    ) {
+    }
+
+    public record EventSummary(
+            long id,
+            String title,
+            LocalDate eventDate,
+            LocalTime startTime,
+            TargetScope targetScope
+    ) {
+        @Override
+        public String toString() {
+            return "EventSummary{id=" + id
+                    + ", title=[REDACTED], dateTime=[REDACTED], targetScope="
+                    + targetScope + '}';
+        }
+    }
+
+    public record EventDetail(
+            long id,
+            String title,
+            LocalDate eventDate,
+            LocalTime startTime,
+            TargetScope targetScope,
+            List<SelectedTarget> selectedTargets,
+            List<ChildScheduleOption> activeTargetOptions,
+            boolean editable
+    ) {
+        @Override
+        public String toString() {
+            return "EventDetail{id=" + id
+                    + ", title=[REDACTED], dateTime=[REDACTED], targetScope="
+                    + targetScope + ", selectedTargets=[REDACTED]}";
+        }
+    }
+
+    public record SelectedTarget(
+            long childId,
+            String childName,
+            ChildStatus childStatus
+    ) {
+        @Override
+        public String toString() {
+            return "SelectedTarget{child=[REDACTED], status=" + childStatus + '}';
+        }
+    }
+}

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title th:text="#{scheduleEvent.detail.title}">일정 상세</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script defer th:src="@{/js/form-submission.js}"></script>
+</head>
+<body class="app-layout">
+<div th:replace="~{fragments/app-header :: appHeader(@{/admin/schedule/events/{id}(id=${event.id})}, false, null, null)}"></div>
+<main class="page-shell">
+    <section class="card schedule-card">
+        <div class="section-heading">
+            <div>
+                <h1 th:text="#{scheduleEvent.detail.heading}">일정 상세</h1>
+                <p class="schedule-rule-title" th:text="${event.title}">수영 대회</p>
+            </div>
+            <span class="status-pill" th:text="#{scheduleEvent.status.active}">표시 중</span>
+        </div>
+
+        <div th:if="${scheduleEventSuccess}" class="alert success" role="status"
+             th:text="${scheduleEventSuccess}"></div>
+        <div th:if="${scheduleEventError}" class="alert error" role="alert"
+             th:text="${scheduleEventError}"></div>
+        <div class="alert warning" role="status" th:unless="${event.editable}"
+             th:text="#{scheduleEvent.detail.startedNotice}">이미 시작된 일정은 내용과 대상을 변경할 수 없지만 숨길 수는 있습니다.</div>
+
+        <dl class="schedule-facts">
+            <div>
+                <dt th:text="#{scheduleEvent.field.dateTime}">날짜와 시간</dt>
+                <dd>
+                    <time th:datetime="${#temporals.format(event.eventDate, 'yyyy-MM-dd') + 'T' + #temporals.format(event.startTime, 'HH:mm')}"
+                          th:text="${#temporals.format(event.eventDate, 'yyyy-MM-dd') + ' · ' + #temporals.format(event.startTime, 'HH:mm')}">2026-09-30 · 17:00</time>
+                    <span class="field-help" th:text="#{scheduleEvent.timeZone}">Asia/Seoul</span>
+                </dd>
+            </div>
+            <div>
+                <dt th:text="#{scheduleEvent.field.targetScope}">대상 범위</dt>
+                <dd th:text="#{scheduleEvent.targetScope.__${event.targetScope}__}">전체 학생</dd>
+            </div>
+        </dl>
+
+        <section class="schedule-section" aria-labelledby="event-targets-heading">
+            <h2 id="event-targets-heading" th:text="#{scheduleEvent.detail.targets}">일정 대상</h2>
+            <p class="muted" th:if="${event.targetScope.name() == 'ALL'}"
+               th:text="#{scheduleEvent.detail.allTargets}">일정 시간까지 등록된 학생이 자동으로 포함됩니다.</p>
+            <p class="empty-state" th:if="${event.targetScope.name() == 'SELECTED' and #lists.isEmpty(event.selectedTargets)}"
+               th:text="#{scheduleEvent.detail.noSelectedTargets}">저장된 선택 대상이 없습니다.</p>
+            <ul class="event-history-list"
+                th:if="${event.targetScope.name() == 'SELECTED' and !#lists.isEmpty(event.selectedTargets)}">
+                <li th:each="target : ${event.selectedTargets}">
+                    <span th:text="${target.childName}">학생 이름</span>
+                    <span class="status-pill" th:text="#{child.status.__${target.childStatus}__}">ACTIVE</span>
+                </li>
+            </ul>
+        </section>
+
+        <div class="actions">
+            <a class="button primary" th:if="${event.editable}"
+               th:href="@{/admin/schedule/events/{id}/edit(id=${event.id})}"
+               th:text="#{scheduleEvent.detail.edit}">일정 수정</a>
+            <form th:action="@{/admin/schedule/events/{id}/hide(id=${event.id})}"
+                  method="post" data-submit-once
+                  th:attr="data-confirm-message=#{scheduleEvent.detail.hideConfirm}">
+                <button class="button danger" type="submit"
+                        th:text="#{scheduleEvent.detail.hide}">일정 삭제</button>
+            </form>
+            <a class="button secondary" th:href="@{/admin/schedule/events}"
+               th:text="#{scheduleEvent.backToList}">일정 목록으로 돌아가기</a>
+        </div>
+        <p class="field-help" th:text="#{scheduleEvent.detail.hideHelp}">삭제하면 일반 일정 화면에서 숨겨지며 복구할 수 없습니다.</p>
+    </section>
+</main>
+</body>
+</html>

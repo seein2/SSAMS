@@ -339,6 +339,10 @@ select:focus-visible {
     display: none;
 }
 
+[data-target-scope-panel][hidden] {
+    display: none;
+}
+
 .choice-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -453,6 +457,12 @@ select:focus-visible {
     color: #16506c;
     border-color: #b9ceda;
     background: #fff;
+}
+
+.button.danger {
+    color: #8a2630;
+    border-color: #d9a8ad;
+    background: #fff5f6;
 }
 
 .button:disabled,
@@ -784,6 +794,90 @@ select:focus-visible {
     grid-column: 1 / -1;
 }
 
+.event-target-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 16px 0 10px;
+}
+
+.event-selected-count {
+    color: #365b70;
+}
+
+.event-target-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.button.compact-button {
+    min-height: 40px;
+    padding: 7px 12px;
+}
+
+.event-target-list {
+    overflow: hidden;
+    border: 1px solid #d1e1e9;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.event-target-option {
+    display: flex;
+    min-height: var(--control-target-size);
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: 10px 14px;
+    cursor: pointer;
+}
+
+.event-target-option + .event-target-option {
+    border-top: 1px solid #e1ebf0;
+}
+
+.event-target-option input {
+    width: auto;
+    margin: 0;
+}
+
+.event-target-option:has(input:checked) {
+    background: #eef8fb;
+}
+
+.event-target-option:has(input:focus-visible) {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: -3px;
+}
+
+.event-history-list {
+    display: grid;
+    gap: 10px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.event-history-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid #d1e1e9;
+    border-radius: 10px;
+    background: #f9fcfd;
+}
+
+.event-preserved-targets {
+    margin-bottom: 16px;
+}
+
+.compact-empty {
+    margin-top: 12px;
+}
+
 @media (max-width: 767px) {
     :root {
         --site-header-height: 60px;
@@ -902,6 +996,15 @@ select:focus-visible {
 
     .choice-grid {
         grid-template-columns: 1fr;
+    }
+
+    .event-target-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .event-target-actions .button {
+        flex: 1;
     }
 
     .weekday-grid {

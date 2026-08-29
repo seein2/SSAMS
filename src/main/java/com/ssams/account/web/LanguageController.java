@@ -28,6 +28,8 @@ public class LanguageController {
             "/admin/children/new",
             "/admin/schedule/lessons",
             "/admin/schedule/lessons/new",
+            "/admin/schedule/events",
+            "/admin/schedule/events/new",
             "/coach",
             "/parent",
             "/parent/children",
@@ -37,6 +39,12 @@ public class LanguageController {
             Pattern.compile("/parent/children/[1-9][0-9]{0,18}");
     private static final Pattern RECURRING_LESSON_PATH = Pattern.compile(
             "/admin/schedule/lessons/[1-9][0-9]{0,18}(?:/edit)?"
+    );
+    private static final Pattern SCHEDULE_EVENT_PATH = Pattern.compile(
+            "/admin/schedule/events/[1-9][0-9]{0,18}(?:/edit)?"
+    );
+    private static final Pattern SCHEDULE_EVENT_CREATE_PATH = Pattern.compile(
+            "/admin/schedule/events/new\\?date=\\d{4}-\\d{2}-\\d{2}"
     );
 
     private final LanguageSession languageSession;
@@ -85,7 +93,9 @@ public class LanguageController {
         }
         if (SAFE_RETURN_PATHS.contains(returnTo)
                 || CHILD_DASHBOARD_PATH.matcher(returnTo).matches()
-                || RECURRING_LESSON_PATH.matcher(returnTo).matches()) {
+                || RECURRING_LESSON_PATH.matcher(returnTo).matches()
+                || SCHEDULE_EVENT_CREATE_PATH.matcher(returnTo).matches()
+                || SCHEDULE_EVENT_PATH.matcher(returnTo).matches()) {
             return returnTo;
         }
         return "/";
