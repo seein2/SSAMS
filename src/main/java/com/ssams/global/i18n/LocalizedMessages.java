@@ -1,6 +1,7 @@
 package com.ssams.global.i18n;
 
 import org.springframework.context.MessageSource;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
@@ -21,6 +22,13 @@ public class LocalizedMessages {
                 key,
                 SupportedLanguage.fromLocaleOrKorean(locale),
                 arguments
+        );
+    }
+
+    public String get(MessageSourceResolvable message, Locale locale) {
+        return messageSource.getMessage(
+                message,
+                SupportedLanguage.fromLocaleOrKorean(locale).locale()
         );
     }
 
