@@ -219,7 +219,14 @@ class LanguagePreferenceWebIntegrationTest {
     }
 
     @ParameterizedTest(name = "[{index}] 안전한 복귀 경로 {0}")
-    @ValueSource(strings = {"/login", "/parent/children/42"})
+    @ValueSource(strings = {
+            "/login",
+            "/parent/children/42",
+            "/admin/schedule/lessons",
+            "/admin/schedule/lessons/new",
+            "/admin/schedule/lessons/42",
+            "/admin/schedule/lessons/42/edit"
+    })
     @DisplayName("언어 변경 후 화이트리스트 내부 경로는 그대로 복귀한다")
     void safeReturnPathsArePreserved(String returnTo) throws Exception {
         // given: 인증 정보가 없는 새 익명 세션
@@ -245,6 +252,8 @@ class LanguagePreferenceWebIntegrationTest {
             "/\\evil.example/path",
             "/parent/../admin",
             "/parent/%2e%2e/admin",
+            "/admin/schedule/lessons/not-a-number",
+            "/admin/schedule/lessons/42/delete",
             "/login\r\nLocation: https://evil.example"
     })
     @DisplayName("외부·프로토콜상대·역슬래시·도트세그먼트·제어문자 복귀 경로는 홈으로 대체한다")

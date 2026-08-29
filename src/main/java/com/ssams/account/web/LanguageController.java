@@ -26,6 +26,8 @@ public class LanguageController {
             "/invitations/complete/account",
             "/admin",
             "/admin/children/new",
+            "/admin/schedule/lessons",
+            "/admin/schedule/lessons/new",
             "/coach",
             "/parent",
             "/parent/children",
@@ -33,6 +35,9 @@ public class LanguageController {
     );
     private static final Pattern CHILD_DASHBOARD_PATH =
             Pattern.compile("/parent/children/[1-9][0-9]{0,18}");
+    private static final Pattern RECURRING_LESSON_PATH = Pattern.compile(
+            "/admin/schedule/lessons/[1-9][0-9]{0,18}(?:/edit)?"
+    );
 
     private final LanguageSession languageSession;
     private final AccountLanguagePreferenceService preferenceService;
@@ -79,7 +84,8 @@ public class LanguageController {
             return "/";
         }
         if (SAFE_RETURN_PATHS.contains(returnTo)
-                || CHILD_DASHBOARD_PATH.matcher(returnTo).matches()) {
+                || CHILD_DASHBOARD_PATH.matcher(returnTo).matches()
+                || RECURRING_LESSON_PATH.matcher(returnTo).matches()) {
             return returnTo;
         }
         return "/";

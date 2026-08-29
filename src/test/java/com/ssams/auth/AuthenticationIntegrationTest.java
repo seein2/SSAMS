@@ -236,7 +236,7 @@ class AuthenticationIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("관리자 메뉴는 관리자·강사·학생 등록 순서와 이름을 사용한다")
+	@DisplayName("관리자 메뉴는 관리자·강사·학생 등록·수업 관리 순서와 이름을 사용한다")
 	void adminNavigationUsesRequestedLabelsAndOrder() throws Exception {
 		// given: 관리자 화면에 접근할 수 있는 ACTIVE 관리자 세션
 		String loginId = "navigation-admin";
@@ -250,18 +250,21 @@ class AuthenticationIntegrationTest {
 			.andReturn();
 		String html = result.getResponse().getContentAsString();
 
-		// then: 메뉴 이름과 순서가 관리자·강사·학생 등록이며 페이지 본문에는 eyebrow가 없음
+		// then: 메뉴 이름과 순서가 관리자·강사·학생 등록·수업 관리이며 본문에는 eyebrow가 없음
 		int adminIndex = html.indexOf("app-navigation-icon--admin");
 		int coachIndex = html.indexOf("app-navigation-icon--coach");
 		int registrationIndex = html.indexOf("app-navigation-icon--register");
+		int lessonIndex = html.indexOf("app-navigation-icon--schedule");
 		assertThat(adminIndex).isGreaterThanOrEqualTo(0);
 		assertThat(coachIndex).isGreaterThan(adminIndex);
 		assertThat(registrationIndex).isGreaterThan(coachIndex);
+		assertThat(lessonIndex).isGreaterThan(registrationIndex);
 		assertThat(html)
 			.contains(
 				"data-i18n-ko=\"관리자\" data-i18n-en=\"Admin\"",
 				"data-i18n-ko=\"강사\" data-i18n-en=\"Coach\"",
-				"data-i18n-ko=\"학생 등록\" data-i18n-en=\"Register student\""
+				"data-i18n-ko=\"학생 등록\" data-i18n-en=\"Register student\"",
+				"data-i18n-ko=\"수업 관리\" data-i18n-en=\"Lessons\""
 			)
 			.doesNotContain("class=\"eyebrow\"");
 	}
