@@ -276,6 +276,35 @@ class RecurringLessonOccurrenceServiceIntegrationTest {
     }
 
     @Test
+    void occurrenceTimeChangeAcceptsMinutePrecision() {
+        // given: 변경 가능한 17시 월요일 회차
+        long lessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                null
+        );
+        LocalDate lessonDate = LocalDate.of(2026, 9, 14);
+
+        // when: 해당 회차 시간을 18시 15분으로 변경
+        occurrenceService.changeTime(
+                lessonId,
+                lessonDate,
+                LocalTime.of(18, 15)
+        );
+
+        // then: 1분 단위 변경 시각을 예외 회차에 그대로 저장하고 노출
+        assertThat(occurrenceService.findAllIncludingExceptions(lessonDate, lessonDate))
+                .singleElement()
+                .satisfies(occurrence -> {
+                    assertThat(occurrence.status())
+                            .isEqualTo(RecurringLessonOccurrence.Status.TIME_CHANGED);
+                    assertThat(occurrence.effectiveStartTime()).isEqualTo(LocalTime.of(18, 15));
+                });
+        assertThat(occurrenceRepository.count()).isOne();
+    }
+
+    @Test
     void concurrentOccurrenceChangesKeepOneRowPerLessonDate() throws Exception {
         // given: 같은 월요일 회차를 취소·시간변경하려는 두 동시 요청
         long lessonId = createLesson(

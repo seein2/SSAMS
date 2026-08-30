@@ -223,6 +223,14 @@
     display: none;
 }
 
+.admin-calendar-mobile-preview {
+    display: none;
+}
+
+.admin-calendar-mobile-fallback {
+    display: none;
+}
+
 .admin-calendar-day-entries {
     display: grid;
     gap: 6px;
@@ -371,49 +379,84 @@
 }
 
 @media (max-width: 680px) {
+    .calendar-page-shell {
+        padding: 8px 6px;
+    }
+
+    body:has(.app-navigation) .calendar-page-shell {
+        padding-bottom: calc(20px + var(--mobile-navigation-height) + env(safe-area-inset-bottom));
+    }
+
+    .admin-calendar-card {
+        padding: 14px 8px;
+        border-radius: 16px;
+        box-shadow: 0 12px 36px rgba(33, 91, 122, 0.1);
+    }
+
     .admin-calendar-heading {
         display: flex;
         align-items: stretch;
         flex-direction: column;
+        gap: 10px;
+    }
+
+    .admin-calendar-heading h1 {
+        margin: 0;
+        font-size: 1.35rem;
+    }
+
+    .admin-calendar-heading .muted {
+        display: none;
     }
 
     .admin-calendar-primary-actions {
         width: 100%;
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
         align-items: stretch;
     }
 
     .admin-calendar-primary-actions .button {
         min-width: 0;
+        min-height: 44px;
         height: 100%;
-        padding-inline: 8px;
+        padding: 5px 2px;
+        border-radius: 8px;
+        font-size: 0.72rem;
+        line-height: 1.2;
     }
 
     .admin-calendar-toolbar {
-        margin-top: 24px;
+        margin: 12px 0 6px;
     }
 
     .admin-calendar-month-navigation {
         width: auto;
         grid-template-columns: 44px auto 44px;
-        gap: 8px;
+        gap: 4px;
+    }
+
+    .admin-calendar-month-navigation h2 {
+        font-size: 1.25rem;
     }
 
     .admin-calendar-controls {
         grid-template-columns: minmax(0, 1fr) auto;
-        gap: 10px;
+        gap: 6px;
+        margin-bottom: 6px;
     }
 
     .admin-calendar-filter {
         grid-column: 1;
         grid-row: 1;
-        gap: 6px;
+        gap: 3px;
     }
 
     .calendar-filter-button {
         min-height: 44px;
-        padding: 7px 12px;
+        padding: 5px 9px;
+        font-size: 0.72rem;
     }
 
     .admin-calendar-today-button {
@@ -422,55 +465,236 @@
     }
 
     .admin-calendar-focus-date {
-        grid-column: 1 / -1;
-        grid-row: 2;
-        justify-self: start;
-        text-align: left;
-    }
-
-    .admin-calendar-weekdays {
         display: none;
     }
 
     .admin-calendar-grid {
-        display: grid;
-        gap: 10px;
-        overflow: visible;
-        border: 0;
-        background: transparent;
+        overflow: hidden;
+        border-radius: 10px;
+    }
+
+    .admin-calendar-weekdays > span {
+        padding: 6px 1px;
+        font-size: 0.72rem;
     }
 
     .admin-calendar-week {
         display: grid;
-        grid-template-columns: 1fr;
-        gap: 10px;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 1px;
     }
 
     .admin-calendar-week + .admin-calendar-week {
-        margin-top: 0;
+        margin-top: 1px;
     }
 
     .admin-calendar-day {
-        min-height: 0;
-        padding: 12px;
-        border: 1px solid #d1e1e9;
-        border-radius: 12px;
+        min-height: 82px;
+        padding: 2px 1px 3px;
     }
 
     .admin-calendar-day.is-outside-month {
+        display: block;
+    }
+
+    .admin-calendar-day-header {
+        min-height: 44px;
+        align-items: center;
+        justify-content: center;
+        gap: 0;
+    }
+
+    .admin-calendar-day-link {
+        min-width: 44px;
+        min-height: 44px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        font-size: 0.86rem;
+    }
+
+    .admin-calendar-today-label {
         display: none;
     }
 
-    .admin-calendar-day-link > time {
-        display: none;
+    .admin-calendar-day.is-today,
+    .admin-calendar-day.is-focused,
+    .admin-calendar-day.is-today.is-focused {
+        box-shadow: none;
     }
 
+    .admin-calendar-day.is-today .admin-calendar-day-link {
+        color: #fff;
+        background: #087c9d;
+    }
+
+    .admin-calendar-day.is-focused .admin-calendar-day-link {
+        outline: 2px solid #e08c27;
+        outline-offset: -3px;
+    }
+
+    .admin-calendar-day.is-today.is-focused .admin-calendar-day-link {
+        box-shadow: inset 0 0 0 3px #fff;
+    }
+
+    .admin-calendar-day-entries,
     .admin-calendar-mobile-date {
-        display: inline;
+        display: none;
     }
 
-    .admin-calendar-empty-day {
-        margin-top: 4px;
+    .admin-calendar-mobile-preview {
+        min-width: 0;
+        display: grid;
+        gap: 1px;
+        margin-top: 1px;
+        pointer-events: none;
+    }
+
+    .admin-calendar-mobile-preview-entry {
+        min-width: 0;
+        display: block;
+        overflow: hidden;
+        padding: 1px 2px;
+        border-left: 2px solid #087c9d;
+        border-radius: 2px;
+        color: #17465c;
+        background: #e3f5f8;
+        font-size: 0.56rem;
+        font-weight: 750;
+        line-height: 1.15;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .admin-calendar-mobile-preview-entry.entry-event {
+        border-left-color: #6956ae;
+        color: #44387b;
+        background: #ede9f8;
+    }
+
+    .admin-calendar-mobile-preview-entry.entry-closure {
+        border-left-color: #b63b49;
+        color: #8a2630;
+        background: #fde5e8;
+    }
+
+    .admin-calendar-mobile-preview-entry[hidden],
+    .admin-calendar-mobile-preview-overflow[hidden] {
+        display: none;
+    }
+
+    .admin-calendar-mobile-preview-overflow {
+        min-height: 10px;
+        display: block;
+        padding-right: 2px;
+        color: #526b7e;
+        font-size: 0.55rem;
+        font-weight: 800;
+        line-height: 1;
+        text-align: right;
+    }
+
+    .admin-calendar-day-dialog {
+        position: fixed;
+        inset: auto 8px max(8px, env(safe-area-inset-bottom));
+        width: auto;
+        max-width: 520px;
+        max-height: 74svh;
+        margin: 0 auto;
+        padding: 0;
+        overflow: hidden;
+        border: 0;
+        border-radius: 18px;
+        color: #17324d;
+        background: #fff;
+        box-shadow: 0 24px 70px rgba(18, 51, 75, 0.3);
+    }
+
+    .admin-calendar-day-dialog::backdrop {
+        background: rgba(14, 37, 53, 0.48);
+        backdrop-filter: blur(2px);
+    }
+
+    .admin-calendar-day-dialog-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 14px;
+        border-bottom: 1px solid #dce9ef;
+        background: #fff;
+    }
+
+    .admin-calendar-day-dialog-header h2 {
+        margin: 0;
+        font-size: 1.1rem;
+        line-height: 1.3;
+    }
+
+    .admin-calendar-day-dialog-header .button {
+        flex: 0 0 auto;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .admin-calendar-day-dialog-content {
+        max-height: calc(74svh - 69px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 12px;
+    }
+
+    .admin-calendar-day-dialog .admin-calendar-day-entries {
+        display: grid;
+        gap: 8px;
+        margin: 0;
+    }
+
+    .admin-calendar-day-dialog .admin-calendar-entry-link,
+    .admin-calendar-day-dialog .admin-calendar-entry-static {
+        min-height: 44px;
+        padding: 10px 11px;
+        font-size: 0.9rem;
+    }
+
+    .admin-calendar-day-dialog .admin-calendar-empty-day {
+        margin: 4px 0;
+        padding: 16px 4px;
+        text-align: center;
+    }
+
+    .admin-calendar-mobile-fallback {
+        display: block;
+        margin-top: 14px;
+        padding: 14px 12px 0;
+        border-top: 1px solid #dce9ef;
+    }
+
+    .calendar-dialog-supported .admin-calendar-mobile-fallback {
+        display: none;
+    }
+
+    .admin-calendar-mobile-fallback h3 {
+        margin: 0;
+        color: #12334b;
+        font-size: 1rem;
+    }
+
+    .admin-calendar-mobile-fallback-list {
+        display: grid;
+        gap: 8px;
+        margin-top: 10px;
+    }
+
+    .admin-calendar-mobile-fallback .admin-calendar-entry-link,
+    .admin-calendar-mobile-fallback .admin-calendar-entry-static {
+        min-height: 44px;
+        padding: 10px 11px;
+        font-size: 0.9rem;
+    }
+
+    body.has-calendar-dialog {
+        overflow: hidden;
     }
 
     .calendar-occurrence-actions,
@@ -492,5 +716,17 @@
 
     .calendar-time-change-form {
         grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 340px) {
+    .calendar-page-shell {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .admin-calendar-card {
+        padding-right: 4px;
+        padding-left: 4px;
     }
 }

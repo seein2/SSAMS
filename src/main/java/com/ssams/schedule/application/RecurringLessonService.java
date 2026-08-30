@@ -33,6 +33,7 @@ import static com.ssams.schedule.application.ScheduleValidationException.Reason.
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_ALREADY_ENDED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_NOT_PLANNED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_OUTSIDE_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_OVERLAP;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.SUPERSEDED_RULE;
@@ -67,6 +68,15 @@ public class RecurringLessonService {
     public long create(RecurringLessonCommand command) {
         RecurringLesson lesson = createLesson(command);
         return lessonRepository.save(lesson).getId();
+    }
+
+    @Transactional(readOnly = true)
+    public List<RecurringLessonSummary> findCurrentLessons() {
+        LocalDate today = businessNow().toLocalDate();
+        return lessonRepository.findAllBySuccessorIdIsNullOrderByStartDateDescIdDesc()
+                .stream()
+                .map(lesson -> toSummary(lesson, today))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -150,6 +160,20 @@ public class RecurringLessonService {
         } catch (IllegalArgumentException | NullPointerException exception) {
             throw new ScheduleValidationException(PARTICIPATION_OUTSIDE_RULE);
         }
+    }
+
+    @Transactional
+    public void cancelPlannedParticipation(long lessonId, long participationId) {
+        RecurringLesson lesson = lockLesson(lessonId);
+        RecurringLessonParticipation participation = participationRepository
+                .findByIdAndLessonIdForUpdate(participationId, lessonId)
+                .orElseThrow(ScheduleNotFoundException::new);
+        LocalDate today = businessNow().toLocalDate();
+        if (!participation.getStartDate().isAfter(today)) {
+            throw new ScheduleValidationException(PARTICIPATION_NOT_PLANNED);
+        }
+        requireMutableLesson(lesson, today);
+        participationRepository.delete(participation);
     }
 
     @Transactional
@@ -474,6 +498,20 @@ public class RecurringLessonService {
         return List.copyOf(result);
     }
 
+    private static RecurringLessonSummary toSummary(
+            RecurringLesson lesson,
+            LocalDate today
+    ) {
+        return new RecurringLessonSummary(
+                lesson.getId(),
+                sortedWeekdays(lesson.getWeekdays()),
+                lesson.getStartTime(),
+                lesson.getStartDate(),
+                lesson.getEndDate(),
+                lifecycle(lesson, today)
+        );
+    }
+
     private static ParticipationPeriod toPeriod(
             RecurringLessonParticipation participation,
             RecurringLesson lesson,
@@ -558,6 +596,16 @@ public class RecurringLessonService {
         PLANNED,
         ACTIVE,
         ENDED
+    }
+
+    public record RecurringLessonSummary(
+            long id,
+            List<DayOfWeek> weekdays,
+            LocalTime startTime,
+            LocalDate startDate,
+            LocalDate endDate,
+            LessonLifecycle lifecycle
+    ) {
     }
 
     public record RecurringLessonDetail(

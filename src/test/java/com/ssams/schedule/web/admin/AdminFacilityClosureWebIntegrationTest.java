@@ -69,7 +69,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         AdminFacilityClosureWebIntegrationTest.FixedClockConfiguration.class
 })
 @WebMvcTest(AdminFacilityClosureController.class)
-@DisplayName("관리자 자체 휴관일 웹 테스트")
+@DisplayName("관리자 휴관일 웹 테스트")
 class AdminFacilityClosureWebIntegrationTest {
 
     private static final String PATH = "/admin/schedule/closures";
@@ -94,7 +94,7 @@ class AdminFacilityClosureWebIntegrationTest {
     @BeforeEach
     void provideEmptyMonthByDefault() {
         reset(closureService);
-        when(closureService.findActiveCustomBetween(any(LocalDate.class), any(LocalDate.class)))
+        when(closureService.findActiveBetween(any(LocalDate.class), any(LocalDate.class)))
                 .thenReturn(List.of());
     }
 
@@ -133,22 +133,30 @@ class AdminFacilityClosureWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("선택 월의 자체 휴관일과 월 이동 및 달력 복귀 링크를 표시한다")
-    void selectedMonthRendersCustomClosuresAndNavigation() throws Exception {
-        // given: 2026년 9월에 등록된 ACTIVE 자체 휴관일 한 건
+    @DisplayName("선택 월의 자체 휴관과 읽기 전용 공휴일을 함께 표시한다")
+    void selectedMonthRendersEditableCustomAndReadOnlyOfficialClosures() throws Exception {
+        // given: 2026년 9월에 등록된 ACTIVE 자체 휴관일과 공식 공휴일
         LocalDate closureDate = LocalDate.of(2026, 9, 12);
-        when(closureService.findActiveCustomBetween(
+        when(closureService.findActiveBetween(
                 LocalDate.of(2026, 9, 1),
                 LocalDate.of(2026, 9, 30)
-        )).thenReturn(List.of(new ActiveClosure(
-                4,
-                closureDate,
-                FacilityClosure.Source.CUSTOM,
-                "시설 보수"
-        )));
+        )).thenReturn(List.of(
+                new ActiveClosure(
+                        4,
+                        closureDate,
+                        FacilityClosure.Source.CUSTOM,
+                        "시설 보수"
+                ),
+                new ActiveClosure(
+                        5,
+                        LocalDate.of(2026, 9, 24),
+                        FacilityClosure.Source.OFFICIAL,
+                        "추석"
+                )
+        ));
 
-        // when: ADMIN이 2026년 9월 자체 휴관일 관리 화면을 조회
-        // then: 선택 월의 항목·이전/다음 달·같은 날짜의 통합 달력 복귀 링크를 표시함
+        // when: ADMIN이 2026년 9월 휴관일 관리 화면을 조회
+        // then: 자체 휴관만 수정·삭제할 수 있고 공휴일은 같은 목록에서 읽기 전용으로 표시함
         mockMvc.perform(get(PATH)
                         .queryParam("date", "2026-09-10")
                         .locale(Locale.KOREAN)
@@ -172,9 +180,19 @@ class AdminFacilityClosureWebIntegrationTest {
                 .andExpect(content().string(containsString(
                         "action=\"/admin/schedule/closures/4/deactivate\""
                 )))
+                .andExpect(content().string(containsString("id=\"closure-5\"")))
+                .andExpect(content().string(containsString("2026-09-24")))
+                .andExpect(content().string(containsString("추석")))
+                .andExpect(content().string(containsString("공휴일")))
+                .andExpect(content().string(containsString(
+                        "대한민국 공휴일은 자동으로 반영되며 이 화면에서 수정할 수 없습니다."
+                )))
+                .andExpect(content().string(not(containsString(
+                        "action=\"/admin/schedule/closures/5"
+                ))))
                 .andExpect(content().string(not(containsString("대한민국 공휴일 동기화"))))
                 .andExpect(content().string(not(containsString("/holidays/sync"))));
-        verify(closureService).findActiveCustomBetween(
+        verify(closureService).findActiveBetween(
                 LocalDate.of(2026, 9, 1),
                 LocalDate.of(2026, 9, 30)
         );
@@ -190,7 +208,7 @@ class AdminFacilityClosureWebIntegrationTest {
         mockMvc.perform(get(PATH).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("value=\"2026-08-30\"")));
-        verify(closureService).findActiveCustomBetween(
+        verify(closureService).findActiveBetween(
                 LocalDate.of(2026, 8, 1),
                 LocalDate.of(2026, 8, 31)
         );

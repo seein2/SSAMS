@@ -72,7 +72,7 @@ public class AdminFacilityClosureController {
                 displayMonth,
                 adjacentMonthDate(displayMonth, -1),
                 adjacentMonthDate(displayMonth, 1),
-                closureService.findActiveCustomBetween(
+                closureService.findActiveBetween(
                         displayMonth.atDay(1),
                         displayMonth.atEndOfMonth()
                 )

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title th:text="#{schedule.list.title}">수업 관리</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="app-layout">
+<div th:replace="~{fragments/app-header :: appHeader('/admin/schedule/lessons', false, 'lesson-management', null)}"></div>
+<main class="page-shell">
+    <section class="card schedule-card">
+        <div class="section-heading">
+            <div>
+                <h1 th:text="#{schedule.list.heading}">수업 관리</h1>
+                <p class="muted" th:text="#{schedule.list.description}">현재 반복 수업을 상태별로 확인하고 관리합니다.</p>
+            </div>
+            <a class="button primary" th:href="@{/admin/schedule/lessons/new}"
+               th:text="#{schedule.list.add}">수업 추가</a>
+        </div>
+
+        <div th:if="${scheduleSuccess}" class="alert success" role="status"
+             th:text="${scheduleSuccess}"></div>
+        <div th:if="${scheduleError}" class="alert error" role="alert"
+             th:text="${scheduleError}"></div>
+
+        <p class="empty-state" th:if="${#lists.isEmpty(lessons)}"
+           th:text="#{schedule.list.empty}">등록된 수업이 없습니다.</p>
+
+        <ul class="schedule-list" th:unless="${#lists.isEmpty(lessons)}">
+            <li th:each="lesson : ${lessons}">
+                <a class="schedule-list-link"
+                   th:href="@{/admin/schedule/lessons/{id}(id=${lesson.id})}">
+                    <span class="schedule-list-title">
+                        <span th:each="weekday, state : ${lesson.weekdays}">
+                            <span th:text="#{schedule.weekday.__${weekday}__}">월</span><span
+                                th:unless="${state.last}"> · </span>
+                        </span>
+                        <span th:text="${' ' + #temporals.format(lesson.startTime, 'HH:mm')}"> 17:00</span>
+                    </span>
+                    <span class="schedule-list-meta">
+                        <span th:text="${lesson.startDate}">2026-09-01</span>
+                        <span class="visually-hidden" th:text="#{schedule.period.to}">부터</span>
+                        <span aria-hidden="true"> — </span>
+                        <span th:text="${lesson.endDate == null ? #messages.msg('schedule.period.unbounded') : lesson.endDate}">무기한</span>
+                        <span class="status-pill"
+                              th:text="#{schedule.lesson.lifecycle.__${lesson.lifecycle}__}">진행 중</span>
+                    </span>
+                </a>
+            </li>
+        </ul>
+
+        <div class="actions">
+            <a class="button secondary" th:href="@{/admin/schedule}"
+               th:text="#{schedule.backToCalendar}">일정 관리로 돌아가기</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

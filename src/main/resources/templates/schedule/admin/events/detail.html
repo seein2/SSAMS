@@ -29,23 +29,25 @@
 
         <dl class="schedule-facts">
             <div>
-                <dt th:text="#{scheduleEvent.field.dateTime}">날짜와 시간</dt>
+                <dt th:text="#{scheduleEvent.detail.dateTimeLabel}">날짜 · 시간</dt>
                 <dd>
                     <time th:datetime="${#temporals.format(event.eventDate, 'yyyy-MM-dd') + 'T' + #temporals.format(event.startTime, 'HH:mm')}"
                           th:text="${#temporals.format(event.eventDate, 'yyyy-MM-dd') + ' · ' + #temporals.format(event.startTime, 'HH:mm')}">2026-09-30 · 17:00</time>
-                    <span class="field-help" th:text="#{scheduleEvent.timeZone}">Asia/Seoul</span>
                 </dd>
             </div>
             <div>
                 <dt th:text="#{scheduleEvent.field.targetScope}">대상 범위</dt>
-                <dd th:text="#{scheduleEvent.targetScope.__${event.targetScope}__}">전체 학생</dd>
+                <dd>
+                    <span th:text="#{scheduleEvent.targetScope.__${event.targetScope}__}">전체 학생</span>
+                    <p class="field-help" th:if="${event.targetScope.name() == 'ALL'}"
+                       th:text="#{scheduleEvent.detail.allTargets}">일정 시간까지 등록된 학생이 자동으로 포함됩니다.</p>
+                </dd>
             </div>
         </dl>
 
-        <section class="schedule-section" aria-labelledby="event-targets-heading">
+        <section class="schedule-section" aria-labelledby="event-targets-heading"
+                 th:if="${event.targetScope.name() == 'SELECTED'}">
             <h2 id="event-targets-heading" th:text="#{scheduleEvent.detail.targets}">일정 대상</h2>
-            <p class="muted" th:if="${event.targetScope.name() == 'ALL'}"
-               th:text="#{scheduleEvent.detail.allTargets}">일정 시간까지 등록된 학생이 자동으로 포함됩니다.</p>
             <p class="empty-state" th:if="${event.targetScope.name() == 'SELECTED' and #lists.isEmpty(event.selectedTargets)}"
                th:text="#{scheduleEvent.detail.noSelectedTargets}">저장된 선택 대상이 없습니다.</p>
             <ul class="event-history-list"

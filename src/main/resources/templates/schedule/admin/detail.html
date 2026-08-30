@@ -6,10 +6,11 @@
     <meta name="referrer" content="no-referrer">
     <title th:text="#{schedule.detail.title}">수업 상세</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/schedule-calendar.css}">
     <script defer th:src="@{/js/form-submission.js}"></script>
 </head>
 <body class="app-layout">
-<div th:replace="~{fragments/app-header :: appHeader(@{/admin/schedule/lessons/{id}(id=${lesson.id})}, false, 'lesson-management', null)}"></div>
+<div th:replace="~{fragments/app-header :: appHeader(${scheduleLessonLanguageReturnTo}, false, 'lesson-management', null)}"></div>
 <main class="page-shell">
     <section class="card schedule-card">
         <div class="section-heading">
@@ -42,13 +43,11 @@
                 <dt th:text="#{schedule.field.period}">수업 기간</dt>
                 <dd><span th:text="${lesson.startDate}">2026-09-01</span>
                     <span class="visually-hidden" th:text="#{schedule.period.to}">부터</span>
-                    <span aria-hidden="true"> — </span>
-                    <span th:text="${lesson.endDate == null ? #messages.msg('schedule.period.unbounded') : lesson.endDate}">무기한</span>
+                    <span aria-hidden="true"> ~ </span>
+                    <span th:if="${lesson.endDate != null}" th:text="${lesson.endDate}">2026-12-31</span>
+                    <span class="visually-hidden" th:if="${lesson.endDate == null}"
+                          th:text="#{schedule.period.unbounded}">무기한</span>
                 </dd>
-            </div>
-            <div>
-                <dt th:text="#{schedule.detail.storageNotice}">회차 저장 방식</dt>
-                <dd th:text="#{schedule.detail.calculatedOccurrences}">미래 회차는 저장하지 않고 규칙으로 계산합니다.</dd>
             </div>
         </dl>
 
@@ -56,13 +55,66 @@
             <a class="button primary" th:if="${lesson.managementAllowed}"
                th:href="@{/admin/schedule/lessons/{id}/edit(id=${lesson.id})}"
                th:text="#{schedule.detail.edit}">이후 수업 변경</a>
-            <a class="button secondary" th:href="@{/admin/schedule}"
-               th:text="#{schedule.backToCalendar}">일정 관리로 돌아가기</a>
+            <a class="button secondary" th:href="${scheduleLessonReturnTo}"
+               th:text="${scheduleLessonReturnsToCalendar} ? #{schedule.backToCalendar} : #{schedule.backToList}">수업 관리로 돌아가기</a>
         </div>
+
+        <section id="lesson-occurrence" class="schedule-section"
+                 th:if="${managedOccurrence != null}"
+                 aria-labelledby="lesson-occurrence-heading">
+            <div class="section-heading">
+                <div>
+                    <h2 id="lesson-occurrence-heading"
+                        th:text="#{scheduleCalendar.occurrence.heading}">수업 회차 관리</h2>
+                    <p class="muted">
+                        <time th:datetime="${managedOccurrence.date}"
+                              th:text="${#temporals.format(managedOccurrence.date, #messages.msg('scheduleCalendar.dateFullPattern'))}">2026년 8월 30일</time>
+                        <span aria-hidden="true"> · </span>
+                        <span th:text="#{scheduleCalendar.entry.state.__${managedOccurrence.state}__}">정상 수업</span>
+                    </p>
+                </div>
+            </div>
+
+            <dl class="schedule-facts compact-schedule-facts">
+                <div>
+                    <dt th:text="#{scheduleCalendar.occurrence.time}">시간</dt>
+                    <dd th:text="${#temporals.format(managedOccurrence.time, 'HH:mm')}">17:00</dd>
+                </div>
+            </dl>
+
+            <div class="alert warning" role="status"
+                 th:if="${managedOccurrence.closureExcluded}"
+                 th:text="#{scheduleCalendar.occurrence.closureExcluded}">휴관일에는 반복 수업이 자동 제외됩니다.</div>
+
+            <div class="calendar-occurrence-actions">
+                <form th:if="${managedOccurrence.state.name() != 'CANCELLED'}"
+                      th:action="@{/admin/schedule/lessons/{id}/occurrences/{date}/cancel(id=${managedOccurrence.resourceId},date=${managedOccurrence.date})}"
+                      method="post" data-submit-once>
+                    <button class="button danger" type="submit"
+                            th:text="#{scheduleCalendar.occurrence.cancel}">휴강</button>
+                </form>
+                <form class="calendar-time-change-form"
+                      th:if="${managedOccurrence.state.name() != 'CANCELLED'}"
+                      th:action="@{/admin/schedule/lessons/{id}/occurrences/{date}/time(id=${managedOccurrence.resourceId},date=${managedOccurrence.date})}"
+                      method="post" data-submit-once>
+                    <label for="changedStartTime" th:text="#{scheduleCalendar.occurrence.changeTime}">시간 변경</label>
+                    <input id="changedStartTime" type="time" name="changedStartTime"
+                           step="60" required th:value="${managedOccurrence.time}">
+                    <button class="button secondary" type="submit"
+                            th:text="#{scheduleCalendar.occurrence.saveTime}">시간 저장</button>
+                </form>
+                <form th:if="${managedOccurrence.state.name() == 'CANCELLED' or managedOccurrence.state.name() == 'TIME_CHANGED'}"
+                      th:action="@{/admin/schedule/lessons/{id}/occurrences/{date}/restore(id=${managedOccurrence.resourceId},date=${managedOccurrence.date})}"
+                      method="post" data-submit-once>
+                    <button class="button secondary" type="submit"
+                            th:text="#{scheduleCalendar.occurrence.restore}">되돌리기</button>
+                </form>
+            </div>
+        </section>
 
         <section id="participations" class="schedule-section" aria-labelledby="participations-heading">
             <h2 id="participations-heading" th:text="#{schedule.participation.heading}">수강 학생</h2>
-            <p class="muted" th:text="#{schedule.participation.description}">학생을 삭제하지 않고 참여기간을 이력으로 남깁니다.</p>
+            <p class="muted" th:text="#{schedule.participation.description}">수강이 시작되면 참여기간을 이력으로 남기며, 참여 예정은 시작 전에 취소할 수 있습니다.</p>
 
             <form class="stack compact-form"
                   th:if="${lesson.managementAllowed and !#lists.isEmpty(lesson.candidates)}"
@@ -117,8 +169,16 @@
                                   th:text="#{schedule.participation.lifecycle.__${participation.lifecycle}__}">수강 중</span>
                         </div>
 
+                        <form th:if="${participation.lifecycle.name() == 'PLANNED' and lesson.managementAllowed}"
+                              th:action="@{/admin/schedule/lessons/{lessonId}/participations/{participationId}/cancel(lessonId=${lesson.id},participationId=${participation.id})}"
+                              method="post" data-submit-once
+                              th:attr="data-confirm-message=#{schedule.participation.cancelConfirm}">
+                            <button class="button danger" type="submit"
+                                    th:text="#{schedule.participation.cancel}">수강 취소</button>
+                        </form>
+
                         <form class="inline-end-form"
-                              th:if="${participation.endDate == null and lesson.managementAllowed}"
+                              th:if="${participation.lifecycle.name() == 'ACTIVE' and participation.endDate == null and lesson.managementAllowed}"
                               th:action="@{/admin/schedule/lessons/{lessonId}/participations/{participationId}/end(lessonId=${lesson.id},participationId=${participation.id})}"
                               method="post" data-submit-once>
                             <label th:for="${'lastLessonDate-' + participation.id}"

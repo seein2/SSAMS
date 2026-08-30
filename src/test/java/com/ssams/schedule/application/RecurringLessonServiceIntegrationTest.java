@@ -44,6 +44,7 @@ import static com.ssams.schedule.application.ScheduleValidationException.Reason.
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.ENDED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_NOT_PLANNED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_OVERLAP;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.TODAY_LESSON_ALREADY_STARTED;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -97,6 +98,50 @@ class RecurringLessonServiceIntegrationTest {
         invitationRepository.deleteAllInBatch();
         childRepository.deleteAllInBatch();
         appUserRepository.deleteAllInBatch();
+    }
+
+    @Test
+    void createAcceptsMinutePrecisionStartTime() {
+        // given: 17시 15분에 시작하는 월요일 반복수업 규칙
+        RecurringLessonCommand command = new RecurringLessonCommand(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 15),
+                LocalDate.of(2026, 9, 14),
+                null
+        );
+
+        // when: 1분 단위 시각으로 수업 생성을 요청
+        long lessonId = lessonService.create(command);
+
+        // then: 입력한 17시 15분을 그대로 수업 시작 시간으로 저장
+        assertThat(lessonRepository.findById(lessonId).orElseThrow().getStartTime())
+                .isEqualTo(LocalTime.of(17, 15));
+    }
+
+    @Test
+    void changeAcceptsMinutePrecisionStartTime() {
+        // given: 17시 정각으로 저장된 진행 중인 월요일 반복수업
+        long lessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                null
+        );
+
+        // when: 적용일부터 수업 시간을 17시 15분으로 변경
+        long resultingLessonId = lessonService.changeRule(
+                lessonId,
+                new RecurringLessonChangeCommand(
+                        Set.of(DayOfWeek.MONDAY),
+                        LocalTime.of(17, 15),
+                        null,
+                        TODAY
+                )
+        );
+
+        // then: 변경된 규칙은 17시 15분을 그대로 사용
+        assertThat(lessonRepository.findById(resultingLessonId).orElseThrow().getStartTime())
+                .isEqualTo(LocalTime.of(17, 15));
     }
 
     @Test
@@ -223,6 +268,123 @@ class RecurringLessonServiceIntegrationTest {
                                 null
                         )
                 );
+    }
+
+    @Test
+    void futurePlannedParticipationCancellationDeletesOpenAndFiniteRows() {
+        // given: 미래 월요일부터 시작할 종료일 없는 참여와 종료일이 있는 참여 예정
+        Child openChild = saveChild("예정 취소 학생", ChildStatus.ACTIVE);
+        Child finiteChild = saveChild("유한 예정 학생", ChildStatus.ACTIVE);
+        long lessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                null
+        );
+        LocalDate openStart = LocalDate.of(2026, 9, 14);
+        LocalDate finiteStart = LocalDate.of(2026, 9, 21);
+        LocalDate finiteEnd = LocalDate.of(2026, 9, 28);
+        long openParticipationId = lessonService.enroll(
+                lessonId,
+                openChild.getId(),
+                openStart
+        );
+        long finiteParticipationId = lessonService.enroll(
+                lessonId,
+                finiteChild.getId(),
+                finiteStart
+        );
+        lessonService.endParticipation(lessonId, finiteParticipationId, finiteEnd);
+        assertThat(occurrenceService.findForChild(openChild.getId(), openStart, openStart))
+                .hasSize(1);
+        assertThat(occurrenceService.findForChild(finiteChild.getId(), finiteStart, finiteEnd))
+                .hasSize(2);
+
+        // when: 시작일이 아직 오지 않은 두 참여 예정을 취소
+        lessonService.cancelPlannedParticipation(lessonId, openParticipationId);
+        lessonService.cancelPlannedParticipation(lessonId, finiteParticipationId);
+
+        // then: 종료일 유무와 관계없이 참여 행과 회차를 삭제하고 두 학생을 후보로 다시 노출
+        assertThat(participationRepository.findAll()).isEmpty();
+        assertThat(occurrenceService.findForChild(openChild.getId(), openStart, openStart))
+                .isEmpty();
+        assertThat(occurrenceService.findForChild(finiteChild.getId(), finiteStart, finiteEnd))
+                .isEmpty();
+        assertThat(lessonService.findDetail(lessonId).candidates())
+                .extracting(RecurringLessonService.ParticipationCandidate::childId)
+                .containsExactlyInAnyOrder(openChild.getId(), finiteChild.getId());
+    }
+
+    @Test
+    void plannedParticipationCancellationRejectsStartedEndedAndUnrelatedRows() {
+        // given: 과거·오늘 시작한 열린 참여, 이미 종료된 참여와 다른 수업
+        Child pastChild = saveChild("과거 시작 학생", ChildStatus.ACTIVE);
+        Child startedChild = saveChild("시작한 학생", ChildStatus.ACTIVE);
+        Child endedChild = saveChild("종료 학생", ChildStatus.ACTIVE);
+        long lessonId = createLesson(
+                Set.of(DayOfWeek.THURSDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                null
+        );
+        long unrelatedLessonId = createLesson(
+                Set.of(DayOfWeek.FRIDAY),
+                LocalTime.of(18, 0),
+                LocalDate.of(2026, 9, 1),
+                null
+        );
+        long pastParticipationId = lessonService.enroll(
+                lessonId,
+                pastChild.getId(),
+                LocalDate.of(2026, 9, 3)
+        );
+        long startedParticipationId = lessonService.enroll(
+                lessonId,
+                startedChild.getId(),
+                TODAY
+        );
+        long endedParticipationId = lessonService.enroll(
+                lessonId,
+                endedChild.getId(),
+                LocalDate.of(2026, 9, 3)
+        );
+        lessonService.endParticipation(
+                lessonId,
+                endedParticipationId,
+                LocalDate.of(2026, 9, 3)
+        );
+
+        // when: 과거·오늘 시작 및 종료 참여와 다른 수업 ID로 참여 취소를 각각 요청
+        // then: 취소 가능 상태가 아닌 세 요청은 안전한 사유로, 관계가 틀린 요청은 404로 거부
+        assertThatThrownBy(() -> lessonService.cancelPlannedParticipation(
+                lessonId,
+                pastParticipationId
+        )).isInstanceOfSatisfying(
+                ScheduleValidationException.class,
+                exception -> assertThat(exception.getReason())
+                        .isEqualTo(PARTICIPATION_NOT_PLANNED)
+        );
+        assertThatThrownBy(() -> lessonService.cancelPlannedParticipation(
+                lessonId,
+                startedParticipationId
+        )).isInstanceOfSatisfying(
+                ScheduleValidationException.class,
+                exception -> assertThat(exception.getReason())
+                        .isEqualTo(PARTICIPATION_NOT_PLANNED)
+        );
+        assertThatThrownBy(() -> lessonService.cancelPlannedParticipation(
+                lessonId,
+                endedParticipationId
+        )).isInstanceOfSatisfying(
+                ScheduleValidationException.class,
+                exception -> assertThat(exception.getReason())
+                        .isEqualTo(PARTICIPATION_NOT_PLANNED)
+        );
+        assertThatThrownBy(() -> lessonService.cancelPlannedParticipation(
+                unrelatedLessonId,
+                startedParticipationId
+        )).isInstanceOf(ScheduleNotFoundException.class);
+        assertThat(participationRepository.findAll()).hasSize(3);
     }
 
     @Test

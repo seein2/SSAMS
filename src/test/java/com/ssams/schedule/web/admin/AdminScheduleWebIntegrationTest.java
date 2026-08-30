@@ -16,7 +16,6 @@ import com.ssams.schedule.application.AdminScheduleCalendarService.CalendarMonth
 import com.ssams.schedule.application.AdminScheduleCalendarService.CalendarWeek;
 import com.ssams.schedule.application.AdminScheduleCalendarService.EntryKind;
 import com.ssams.schedule.application.AdminScheduleCalendarService.EntryState;
-import com.ssams.schedule.application.RecurringLessonOccurrenceService;
 import com.ssams.schedule.domain.FacilityClosure;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,18 +35,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.nullable;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -86,15 +81,9 @@ class AdminScheduleWebIntegrationTest {
     @MockitoBean
     AdminScheduleCalendarService calendarService;
 
-    @MockitoBean
-    RecurringLessonOccurrenceService occurrenceService;
-
     @BeforeEach
     void provideEmptyCalendarByDefault() {
-        reset(
-                calendarService,
-                occurrenceService
-        );
+        reset(calendarService);
         when(calendarService.findMonth(nullable(LocalDate.class)))
                 .thenAnswer(invocation -> emptyMonth(
                         Optional.ofNullable(invocation.getArgument(0, LocalDate.class))
@@ -103,12 +92,12 @@ class AdminScheduleWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("통합 일정은 ADMIN만 조회하고 수업 회차 변경은 CSRF를 요구한다")
-    void scheduleCalendarIsAdminOnlyAndMutationsRequireCsrf() throws Exception {
-        // given: 익명·COACH·ADMIN 요청과 수업 회차 변경 엔드포인트
+    @DisplayName("통합 일정은 ADMIN만 조회할 수 있다")
+    void scheduleCalendarIsAdminOnly() throws Exception {
+        // given: 익명·COACH·ADMIN의 통합 일정 조회 요청
 
-        // when: 각 역할로 달력을 조회하고 ADMIN이 CSRF 없이 변경을 요청
-        // then: ADMIN 조회만 허용하고 회차 변경 요청은 서비스 실행 전에 거부함
+        // when: 각 역할로 같은 달력 URL을 조회
+        // then: ADMIN 조회만 허용하고 인증·권한 오류는 안전한 화면으로 응답함
         mockMvc.perform(get(PATH))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login"));
@@ -119,19 +108,6 @@ class AdminScheduleWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/admin/calendar"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
-        mockMvc.perform(post(PATH + "/lessons/3/occurrences/2026-09-10/cancel")
-                        .with(admin()))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(post(PATH + "/lessons/3/occurrences/2026-09-10/time")
-                        .with(admin())
-                        .param("changedStartTime", "18:00"))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(post(PATH + "/lessons/3/occurrences/2026-09-10/restore")
-                        .with(admin()))
-                .andExpect(status().isForbidden());
-        verify(occurrenceService, never()).cancel(3, TODAY);
-        verify(occurrenceService, never()).changeTime(3, TODAY, LocalTime.of(18, 0));
-        verify(occurrenceService, never()).restore(3, TODAY);
     }
 
     @Test
@@ -142,19 +118,22 @@ class AdminScheduleWebIntegrationTest {
         CalendarMonth calendar = populatedMonth(focusDate);
         when(calendarService.findMonth(focusDate)).thenReturn(calendar);
 
-        // when: ADMIN이 휴관 제외 수업이 선택된 2026년 9월 달력을 조회
-        // then: 모든 종류·상태, 필터, 등록 링크와 날짜 칸 이동 정보를 표시하고 안내 범례는 제거함
-        assertThat(calendar.focusedLesson(14L).effectiveTime())
-                .isEqualTo(LocalTime.of(17, 0));
+        // when: ADMIN이 2026년 9월 달력을 조회
+        // then: 모든 항목을 상세 화면에 연결하고 모바일 미리보기·모달을 제공하되 하단 상세 목록은 중복하지 않음
         mockMvc.perform(get(PATH)
                         .queryParam("date", focusDate.toString())
-                        .queryParam("lessonId", "14")
                         .locale(Locale.KOREAN)
                         .with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/admin/calendar"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
-                .andExpect(content().string(containsString("수업 등록")))
+                .andExpect(content().string(containsString("수업 관리")))
+                .andExpect(content().string(containsString(
+                        "href=\"/admin/schedule/lessons\""
+                )))
+                .andExpect(content().string(not(containsString(
+                        "href=\"/admin/schedule/lessons/new\""
+                ))))
                 .andExpect(content().string(containsString("일정 등록")))
                 .andExpect(content().string(containsString("휴관일 등록")))
                 .andExpect(content().string(containsString(
@@ -167,6 +146,21 @@ class AdminScheduleWebIntegrationTest {
                 .andExpect(content().string(containsString(
                         "data-calendar-day-url=\"/admin/schedule?date=2026-09-10\""
                 )))
+                .andExpect(content().string(containsString(
+                        "data-calendar-event-create-url=\"/admin/schedule/events/new?date=2026-09-10\""
+                )))
+                .andExpect(content().string(containsString(
+                        "data-calendar-closure-create-url=\"/admin/schedule/closures?date=2026-09-10\""
+                )))
+                .andExpect(content().string(containsString("data-calendar-mobile-preview")))
+                .andExpect(content().string(containsString("data-calendar-preview-kind=\"LESSON\"")))
+                .andExpect(content().string(containsString("data-calendar-preview-kind=\"EVENT\"")))
+                .andExpect(content().string(containsString("data-calendar-preview-kind=\"CLOSURE\"")))
+                .andExpect(content().string(containsString("data-calendar-preview-overflow")))
+                .andExpect(content().string(containsString("data-calendar-day-dialog")))
+                .andExpect(content().string(containsString("aria-labelledby=\"calendar-dialog-title\"")))
+                .andExpect(content().string(containsString("data-calendar-dialog-close")))
+                .andExpect(content().string(containsString("data-calendar-mobile-fallback")))
                 .andExpect(content().string(containsString("시간 변경")))
                 .andExpect(content().string(containsString("휴강")))
                 .andExpect(content().string(containsString("휴관 제외")))
@@ -174,17 +168,28 @@ class AdminScheduleWebIntegrationTest {
                 .andExpect(content().string(containsString(
                         "href=\"/admin/schedule/events/81\""
                 )))
+                .andExpect(content().string(containsString(
+                        "href=\"/admin/schedule/lessons/14?date=2026-09-10#lesson-occurrence\""
+                )))
                 .andExpect(content().string(containsString("추석")))
                 .andExpect(content().string(containsString("공휴일")))
+                .andExpect(content().string(containsString(
+                        "href=\"/admin/schedule/closures?date=2026-09-10#closure-91\""
+                )))
                 .andExpect(content().string(containsString("시설 보수")))
-                .andExpect(content().string(containsString("자체 휴관")))
+                .andExpect(content().string(containsString(
+                        "href=\"/admin/schedule/closures?date=2026-09-11#closure-92\""
+                )))
+                .andExpect(content().string(not(containsString("자체 휴관"))))
                 .andExpect(content().string(not(containsString("대한민국 공휴일 동기화"))))
                 .andExpect(content().string(not(containsString("/holidays/sync"))))
                 .andExpect(content().string(not(containsString("admin-calendar-legend"))))
                 .andExpect(content().string(not(containsString("일요일 자체는 휴관일이 아니며"))))
                 .andExpect(content().string(not(containsString("name=\"closureDate\""))))
-                .andExpect(content().string(containsString("id=\"lesson-occurrence\"")))
-                .andExpect(content().string(containsString("name=\"_csrf\"")));
+                .andExpect(content().string(not(containsString("id=\"lesson-occurrence\""))))
+                .andExpect(content().string(not(containsString("/occurrences/"))))
+                .andExpect(content().string(not(containsString("data-calendar-entry-count"))))
+                .andExpect(content().string(not(containsString("data-calendar-mobile-agenda"))));
     }
 
     @Test
@@ -201,40 +206,6 @@ class AdminScheduleWebIntegrationTest {
                 )))
                 .andExpect(content().string(containsString("2026-09-10")));
         verify(calendarService).findMonth(null);
-    }
-
-    @Test
-    @DisplayName("수업 회차 변경은 실행 후 선택 날짜와 수업으로 PRG한다")
-    void mutationsUsePostRedirectGetAndDispatchToApplicationServices() throws Exception {
-        // given: 2026년 9월 10일 선택 상태의 수업 회차 변경 요청
-
-        // when: ADMIN이 휴강·시간 변경·기본 수업 복원을 각각 제출
-        // then: 회차 서비스를 호출하고 원래 선택 날짜와 수업으로 리다이렉트함
-        mockMvc.perform(post(PATH + "/lessons/3/occurrences/2026-09-10/cancel")
-                        .with(admin()).with(csrf())
-                        .param("returnDate", TODAY.toString()))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl(
-                        PATH + "?date=2026-09-10&lessonId=3#lesson-occurrence"
-                ));
-        mockMvc.perform(post(PATH + "/lessons/3/occurrences/2026-09-10/time")
-                        .with(admin()).with(csrf())
-                        .param("returnDate", TODAY.toString())
-                        .param("changedStartTime", "18:15"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl(
-                        PATH + "?date=2026-09-10&lessonId=3#lesson-occurrence"
-                ));
-        mockMvc.perform(post(PATH + "/lessons/3/occurrences/2026-09-10/restore")
-                        .with(admin()).with(csrf())
-                        .param("returnDate", TODAY.toString()))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl(
-                        PATH + "?date=2026-09-10&lessonId=3#lesson-occurrence"
-                ));
-        verify(occurrenceService).cancel(3, TODAY);
-        verify(occurrenceService).changeTime(3, TODAY, LocalTime.of(18, 15));
-        verify(occurrenceService).restore(3, TODAY);
     }
 
     private static CalendarMonth emptyMonth(LocalDate focusDate) {

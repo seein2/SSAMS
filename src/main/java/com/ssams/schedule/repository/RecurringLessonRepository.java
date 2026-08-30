@@ -15,6 +15,9 @@ import java.util.Optional;
 public interface RecurringLessonRepository extends JpaRepository<RecurringLesson, Long> {
 
     @EntityGraph(attributePaths = "weekdays")
+    List<RecurringLesson> findAllBySuccessorIdIsNullOrderByStartDateDescIdDesc();
+
+    @EntityGraph(attributePaths = "weekdays")
     @Query("SELECT lesson FROM RecurringLesson lesson WHERE lesson.id = :lessonId")
     Optional<RecurringLesson> findByIdWithWeekdays(@Param("lessonId") Long lessonId);
 

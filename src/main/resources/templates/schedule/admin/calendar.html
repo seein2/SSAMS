@@ -7,7 +7,6 @@
     <title th:text="#{scheduleCalendar.title}">일정 관리</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <link rel="stylesheet" th:href="@{/css/schedule-calendar.css}">
-    <script defer th:src="@{/js/form-submission.js}"></script>
     <script defer th:src="@{/js/schedule/admin-calendar.js}"></script>
 </head>
 <body class="app-layout">
@@ -20,13 +19,15 @@
                 <p class="muted" th:text="#{scheduleCalendar.description}">수업, 일정과 휴관일을 한 달력에서 관리합니다.</p>
             </div>
             <div class="admin-calendar-primary-actions">
-                <a class="button secondary" th:href="@{/admin/schedule/lessons/new}"
-                   th:text="#{scheduleCalendar.addLesson}">수업 등록</a>
+                <a class="button secondary" th:href="@{/admin/schedule/lessons}"
+                   th:text="#{scheduleCalendar.manageLessons}">수업 관리</a>
                 <a class="button primary"
                    th:href="@{/admin/schedule/events/new(date=${calendar.focusDate})}"
+                   data-calendar-event-create-link
                    th:text="#{scheduleCalendar.addEvent}">일정 등록</a>
                 <a class="button secondary"
                    th:href="@{/admin/schedule/closures(date=${calendar.focusDate})}"
+                   data-calendar-closure-create-link
                    th:text="#{scheduleCalendar.closure.add}">휴관일 등록</a>
             </div>
         </div>
@@ -62,7 +63,8 @@
             </div>
             <p class="admin-calendar-focus-date">
                 <span th:text="#{scheduleCalendar.selectedDate}">선택 날짜</span>
-                <strong th:text="${#temporals.format(calendar.focusDate, #messages.msg('scheduleCalendar.focusDatePattern'))}">8월 30일</strong>
+                <strong data-calendar-focus-date
+                        th:text="${#temporals.format(calendar.focusDate, #messages.msg('scheduleCalendar.focusDatePattern'))}">8월 30일</strong>
             </p>
             <a class="button secondary compact-button admin-calendar-today-button"
                th:href="@{/admin/schedule(date=${calendar.today})}"
@@ -89,7 +91,11 @@
                              + (day.closureDay ? ' is-closure-day' : '')}"
                          th:attr="aria-label=${#temporals.format(day.date, #messages.msg('scheduleCalendar.dateFullPattern'))},
                                   aria-current=${day.today} ? 'date' : null,
-                                  data-calendar-day-url=@{/admin/schedule(date=${day.date})}">
+                                  data-calendar-day-url=@{/admin/schedule(date=${day.date})},
+                                  data-calendar-day-label=${#temporals.format(day.date, #messages.msg('scheduleCalendar.dateFullPattern'))},
+                                  data-calendar-focus-label=${#temporals.format(day.date, #messages.msg('scheduleCalendar.focusDatePattern'))},
+                                  data-calendar-event-create-url=@{/admin/schedule/events/new(date=${day.date})},
+                                  data-calendar-closure-create-url=@{/admin/schedule/closures(date=${day.date})}">
                     <header class="admin-calendar-day-header">
                         <a class="admin-calendar-day-link"
                            th:href="@{/admin/schedule(date=${day.date})}"
@@ -103,15 +109,35 @@
                               th:text="#{scheduleCalendar.today}">오늘</span>
                     </header>
 
+                    <div class="admin-calendar-mobile-preview" aria-hidden="true"
+                         data-calendar-mobile-preview>
+                        <span class="admin-calendar-mobile-preview-entry"
+                              th:each="entry, entryStat : ${day.entries}"
+                              th:classappend="${' entry-' + #strings.toLowerCase(entry.kind.name())}"
+                              th:hidden="${entryStat.index >= 3}"
+                              th:attr="data-calendar-preview-kind=${entry.kind.name()}">
+                            <span th:if="${entry.kind.name() == 'LESSON'}"
+                                  th:text="#{scheduleCalendar.entry.kind.LESSON}">수업</span>
+                            <span th:if="${entry.kind.name() == 'EVENT'}"
+                                  th:text="${entry.title}">일정 제목</span>
+                            <span th:if="${entry.kind.name() == 'CLOSURE'}"
+                                  th:text="#{scheduleCalendar.entry.kind.CLOSURE}">휴관</span>
+                        </span>
+                        <span class="admin-calendar-mobile-preview-overflow"
+                              data-calendar-preview-overflow
+                              th:hidden="${#lists.size(day.entries) <= 3}"
+                              th:text="${#lists.size(day.entries) > 3 ? '+' + (#lists.size(day.entries) - 3) : ''}">+1</span>
+                    </div>
+
                     <div class="admin-calendar-day-entries">
                         <div class="admin-calendar-entry"
                              th:each="entry : ${day.entries}"
                              th:classappend="${' entry-' + #strings.toLowerCase(entry.kind.name())
                                  + ' state-' + #strings.toLowerCase(entry.state.name())
                                  + (entry.closureExcluded ? ' is-closure-excluded' : '')}"
-                             th:attr="data-calendar-entry-kind=${entry.kind.name()}">
+                            th:attr="data-calendar-entry-kind=${entry.kind.name()}">
                             <a th:if="${entry.kind.name() == 'LESSON'}"
-                               th:href="@{/admin/schedule(date=${day.date},lessonId=${entry.resourceId})} + '#lesson-occurrence'"
+                               th:href="@{/admin/schedule/lessons/{id}(id=${entry.resourceId},date=${entry.date})} + '#lesson-occurrence'"
                                class="admin-calendar-entry-link">
                                 <span class="calendar-entry-kind"
                                       th:text="#{scheduleCalendar.entry.kind.__${entry.kind}__}">수업</span>
@@ -131,12 +157,13 @@
                                 <time th:datetime="${entry.time}"
                                       th:text="${#temporals.format(entry.time, 'HH:mm')}">17:00</time>
                             </a>
-                            <div th:if="${entry.kind.name() == 'CLOSURE'}"
-                                 class="admin-calendar-entry-static">
+                            <a th:if="${entry.kind.name() == 'CLOSURE'}"
+                               th:href="@{/admin/schedule/closures(date=${entry.date})} + '#closure-' + ${entry.resourceId}"
+                               class="admin-calendar-entry-link">
                                 <span class="calendar-entry-kind"
                                       th:text="#{scheduleCalendar.entry.source.__${entry.source}__}">공휴일</span>
                                 <span class="calendar-entry-title" th:text="${entry.title}">광복절</span>
-                            </div>
+                            </a>
                         </div>
                         <p class="admin-calendar-empty-day" data-calendar-empty-day
                            th:hidden="${!#lists.isEmpty(day.entries)}"
@@ -145,69 +172,71 @@
                 </article>
             </div>
         </div>
+
+        <dialog class="admin-calendar-day-dialog" data-calendar-day-dialog
+                aria-labelledby="calendar-dialog-title">
+            <div class="admin-calendar-day-dialog-header">
+                <h2 id="calendar-dialog-title" tabindex="-1" data-calendar-dialog-title
+                    th:text="#{scheduleCalendar.mobileDialog.heading}">선택 날짜 일정</h2>
+                <button class="button secondary compact-button" type="button"
+                        data-calendar-dialog-close
+                        th:text="#{scheduleCalendar.mobileDialog.close}">닫기</button>
+            </div>
+            <div class="admin-calendar-day-dialog-content"
+                 data-calendar-dialog-content></div>
+        </dialog>
+
+        <th:block th:each="week : ${calendar.weeks}">
+            <section class="admin-calendar-mobile-fallback"
+                     data-calendar-mobile-fallback
+                     th:each="day : ${week.days}"
+                     th:if="${day.focused}"
+                     th:attr="aria-label=#{scheduleCalendar.mobileAgendaLabel(${#temporals.format(day.date, #messages.msg('scheduleCalendar.dateFullPattern'))})}">
+                <h3 th:text="${#temporals.format(day.date, #messages.msg('scheduleCalendar.dateFullPattern'))}">2026년 8월 30일 일요일</h3>
+                <div class="admin-calendar-mobile-fallback-list">
+                    <div class="admin-calendar-entry"
+                         th:each="entry : ${day.entries}"
+                         th:classappend="${' entry-' + #strings.toLowerCase(entry.kind.name())
+                             + ' state-' + #strings.toLowerCase(entry.state.name())
+                             + (entry.closureExcluded ? ' is-closure-excluded' : '')}"
+                         th:attr="data-calendar-fallback-kind=${entry.kind.name()}">
+                        <a th:if="${entry.kind.name() == 'LESSON'}"
+                           th:href="@{/admin/schedule/lessons/{id}(id=${entry.resourceId},date=${entry.date})} + '#lesson-occurrence'"
+                           class="admin-calendar-entry-link">
+                            <span class="calendar-entry-kind"
+                                  th:text="#{scheduleCalendar.entry.kind.__${entry.kind}__}">수업</span>
+                            <time th:if="${entry.time != null}" th:datetime="${entry.time}"
+                                  th:text="${#temporals.format(entry.time, 'HH:mm')}">17:00</time>
+                            <span class="calendar-entry-state" th:if="${entry.state.name() != 'NORMAL'}"
+                                  th:text="#{scheduleCalendar.entry.state.__${entry.state}__}">휴강</span>
+                            <span class="calendar-entry-state" th:if="${entry.closureExcluded}"
+                                  th:text="#{scheduleCalendar.entry.state.CLOSURE_EXCLUDED}">휴관 제외</span>
+                        </a>
+                        <a th:if="${entry.kind.name() == 'EVENT'}"
+                           th:href="@{/admin/schedule/events/{id}(id=${entry.resourceId})}"
+                           class="admin-calendar-entry-link">
+                            <span class="calendar-entry-kind"
+                                  th:text="#{scheduleCalendar.entry.kind.EVENT}">일정</span>
+                            <span class="calendar-entry-title" th:text="${entry.title}">일정 제목</span>
+                            <time th:datetime="${entry.time}"
+                                  th:text="${#temporals.format(entry.time, 'HH:mm')}">17:00</time>
+                        </a>
+                        <a th:if="${entry.kind.name() == 'CLOSURE'}"
+                           th:href="@{/admin/schedule/closures(date=${entry.date})} + '#closure-' + ${entry.resourceId}"
+                           class="admin-calendar-entry-link">
+                            <span class="calendar-entry-kind"
+                                  th:text="#{scheduleCalendar.entry.source.__${entry.source}__}">공휴일</span>
+                            <span class="calendar-entry-title" th:text="${entry.title}">광복절</span>
+                        </a>
+                    </div>
+                    <p class="empty-state compact-empty"
+                       data-calendar-fallback-empty
+                       th:hidden="${!#lists.isEmpty(day.entries)}"
+                       th:text="#{scheduleCalendar.emptyDay}">등록된 항목 없음</p>
+                </div>
+            </section>
+        </th:block>
     </section>
-
-    <section id="lesson-occurrence" class="card calendar-management-card"
-             th:if="${managedOccurrence != null}">
-        <div class="section-heading">
-            <div>
-                <h2 th:text="#{scheduleCalendar.occurrence.heading}">수업 회차 관리</h2>
-                <p class="muted">
-                    <time th:datetime="${managedOccurrence.date}"
-                          th:text="${#temporals.format(managedOccurrence.date, #messages.msg('scheduleCalendar.dateFullPattern'))}">2026년 8월 30일</time>
-                    <span aria-hidden="true"> · </span>
-                    <span th:text="#{scheduleCalendar.entry.state.__${managedOccurrence.state}__}">정상 수업</span>
-                </p>
-            </div>
-            <a class="button secondary compact-button"
-               th:href="@{/admin/schedule/lessons/{id}(id=${managedOccurrence.resourceId})}"
-               th:text="#{scheduleCalendar.occurrence.openLesson}">수업 상세</a>
-        </div>
-
-        <dl class="schedule-facts compact-schedule-facts">
-            <div>
-                <dt th:text="#{scheduleCalendar.occurrence.originalTime}">기존 시간</dt>
-                <dd th:text="${#temporals.format(managedOccurrence.originalTime, 'HH:mm')}">17:00</dd>
-            </div>
-            <div>
-                <dt th:text="#{scheduleCalendar.occurrence.effectiveTime}">표시 시간</dt>
-                <dd th:text="${managedOccurrence.effectiveTime == null ? '-' : #temporals.format(managedOccurrence.effectiveTime, 'HH:mm')}">18:00</dd>
-            </div>
-        </dl>
-
-        <div class="alert warning" role="status"
-             th:if="${managedOccurrence.closureExcluded}"
-             th:text="#{scheduleCalendar.occurrence.closureExcluded}">휴관일에는 반복 수업이 자동 제외됩니다.</div>
-
-        <div class="calendar-occurrence-actions">
-            <form th:if="${managedOccurrence.state.name() != 'CANCELLED'}"
-                  th:action="@{/admin/schedule/lessons/{id}/occurrences/{date}/cancel(id=${managedOccurrence.resourceId},date=${managedOccurrence.date})}"
-                  method="post" data-submit-once>
-                <input type="hidden" name="returnDate" th:value="${calendar.focusDate}">
-                <button class="button danger" type="submit"
-                        th:text="#{scheduleCalendar.occurrence.cancel}">이 날만 휴강</button>
-            </form>
-            <form class="calendar-time-change-form"
-                  th:if="${managedOccurrence.state.name() != 'CANCELLED'}"
-                  th:action="@{/admin/schedule/lessons/{id}/occurrences/{date}/time(id=${managedOccurrence.resourceId},date=${managedOccurrence.date})}"
-                  method="post" data-submit-once>
-                <input type="hidden" name="returnDate" th:value="${calendar.focusDate}">
-                <label for="changedStartTime" th:text="#{scheduleCalendar.occurrence.changeTime}">시간 변경</label>
-                <input id="changedStartTime" name="changedStartTime" type="time" step="60" required
-                       th:value="${managedOccurrence.effectiveTime == null ? managedOccurrence.originalTime : managedOccurrence.effectiveTime}">
-                <button class="button secondary" type="submit"
-                        th:text="#{scheduleCalendar.occurrence.saveTime}">시간 저장</button>
-            </form>
-            <form th:if="${managedOccurrence.state.name() == 'CANCELLED' or managedOccurrence.state.name() == 'TIME_CHANGED'}"
-                  th:action="@{/admin/schedule/lessons/{id}/occurrences/{date}/restore(id=${managedOccurrence.resourceId},date=${managedOccurrence.date})}"
-                  method="post" data-submit-once>
-                <input type="hidden" name="returnDate" th:value="${calendar.focusDate}">
-                <button class="button secondary" type="submit"
-                        th:text="#{scheduleCalendar.occurrence.restore}">기본 수업으로 되돌리기</button>
-            </form>
-        </div>
-    </section>
-
 </main>
 </body>
 </html>

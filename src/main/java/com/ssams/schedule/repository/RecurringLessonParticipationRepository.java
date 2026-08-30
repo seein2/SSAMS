@@ -33,6 +33,18 @@ public interface RecurringLessonParticipationRepository
     @Query("""
             SELECT participation
             FROM RecurringLessonParticipation participation
+            WHERE participation.id = :participationId
+              AND participation.recurringLesson.id = :lessonId
+            """)
+    Optional<RecurringLessonParticipation> findByIdAndLessonIdForUpdate(
+            @Param("participationId") Long participationId,
+            @Param("lessonId") Long lessonId
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT participation
+            FROM RecurringLessonParticipation participation
             WHERE participation.recurringLesson.id = :lessonId
             ORDER BY participation.id
             """)

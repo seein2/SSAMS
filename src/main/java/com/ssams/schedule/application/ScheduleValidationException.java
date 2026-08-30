@@ -37,6 +37,7 @@ public final class ScheduleValidationException extends RuntimeException {
         PARTICIPATION_OUTSIDE_RULE,
         PARTICIPATION_OVERLAP,
         PARTICIPATION_ALREADY_ENDED,
+        PARTICIPATION_NOT_PLANNED,
         ENDED_RULE,
         INVALID_EFFECTIVE_DATE,
         SUPERSEDED_RULE,

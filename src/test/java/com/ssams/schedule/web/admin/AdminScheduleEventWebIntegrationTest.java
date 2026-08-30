@@ -211,7 +211,13 @@ class AdminScheduleEventWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/admin/events/detail"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().string(containsString("날짜 · 시간")))
+                .andExpect(content().string(not(containsString("Asia/Seoul"))))
                 .andExpect(content().string(containsString("전체 학생")))
+                .andExpect(content().string(containsString(
+                        "일정 시간까지 등록된 학생이 자동으로 포함됩니다."
+                )))
+                .andExpect(content().string(not(containsString("id=\"event-targets-heading\""))))
                 .andExpect(content().string(containsString("name=\"_csrf\"")))
                 .andExpect(content().string(containsString(
                         "data-confirm-message=\"이 일정을 삭제하시겠습니까? "
@@ -386,6 +392,7 @@ class AdminScheduleEventWebIntegrationTest {
                 .containsExactlyInAnyOrder(inactiveTarget.getId(), activeTarget.getId());
         mockMvc.perform(get(LIST_PATH + "/" + eventId).with(admin()))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"event-targets-heading\"")))
                 .andExpect(content().string(containsString("보존할 비활성 대상")))
                 .andExpect(content().string(containsString("새 활성 대상")));
     }
