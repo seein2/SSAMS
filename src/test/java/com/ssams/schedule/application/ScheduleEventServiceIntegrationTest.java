@@ -26,6 +26,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -33,9 +34,11 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.EVENT_ALREADY_STARTED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.EVENT_NOT_IN_FUTURE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.CLOSURE_CONFIRMATION_REQUIRED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_EVENT;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_EVENT_TARGETS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -70,12 +73,29 @@ class ScheduleEventServiceIntegrationTest {
     ChildScheduleSelectionService childSelectionService;
 
     @Autowired
+    FacilityClosureService closureService;
+
+    @Autowired
+    AdminScheduleCalendarService calendarService;
+
+    @Autowired
+    RecurringLessonService lessonService;
+
+    @Autowired
+    RecurringLessonOccurrenceService occurrenceService;
+
+    @Autowired
     JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void cleanDatabase() {
         jdbcTemplate.update("DELETE FROM schedule_event_target");
         jdbcTemplate.update("DELETE FROM schedule_event");
+        jdbcTemplate.update("DELETE FROM facility_closure");
+        jdbcTemplate.update("DELETE FROM recurring_lesson_occurrence");
+        jdbcTemplate.update("DELETE FROM recurring_lesson_participation");
+        jdbcTemplate.update("DELETE FROM recurring_lesson_weekday");
+        jdbcTemplate.update("DELETE FROM recurring_lesson");
         invitationRepository.deleteAllInBatch();
         childRepository.deleteAllInBatch();
         appUserRepository.deleteAllInBatch();
@@ -485,7 +505,205 @@ class ScheduleEventServiceIntegrationTest {
     }
 
     @Test
-    void childVisibilityUsesAllCreationBoundaryAndStoredSelectedHistory() {
+    void adminRangeQueryUsesKoreanDateBoundariesAndExcludesHiddenEvents() {
+        // given: KST 조회일의 시작·마지막 분 일정과 다음 날 일정 및 숨긴 일정
+        long firstId = eventService.create(command(
+                "조회일 첫 일정",
+                TODAY,
+                LocalTime.of(9, 1),
+                TargetScope.ALL
+        ));
+        long lastId = eventService.create(command(
+                "조회일 마지막 일정",
+                TODAY,
+                LocalTime.of(23, 59),
+                TargetScope.ALL
+        ));
+        eventService.create(command(
+                "다음 날 일정",
+                TODAY.plusDays(1),
+                LocalTime.of(9, 0),
+                TargetScope.ALL
+        ));
+        long hiddenId = eventService.create(command(
+                "숨긴 일정",
+                TODAY,
+                LocalTime.of(12, 0),
+                TargetScope.ALL
+        ));
+        eventService.hide(hiddenId);
+
+        // when: ADMIN 통합 달력용으로 KST 하루 범위를 조회
+        List<EventSummary> events = eventService.findInRange(TODAY, TODAY);
+
+        // then: 해당 KST 날짜의 ACTIVE 일정만 시간순으로 반환
+        assertThat(events).extracting(EventSummary::id)
+                .containsExactly(firstId, lastId);
+    }
+
+    @Test
+    void closureEventRequiresConfirmationForTheSameDateAndRemainsVisible() {
+        // given: 미래 자체 휴관일과 해당 날짜에 등록하려는 전체 학생 일정
+        LocalDate closureDate = TODAY.plusDays(1);
+        closureService.createCustom(closureDate, "시설 점검");
+        ScheduleEventCommand unconfirmed = command(
+                "외부 대회",
+                closureDate,
+                LocalTime.of(14, 0),
+                TargetScope.ALL
+        );
+        ScheduleEventCommand staleConfirmation = new ScheduleEventCommand(
+                "외부 대회",
+                closureDate,
+                LocalTime.of(14, 0),
+                TargetScope.ALL,
+                List.of(),
+                true,
+                closureDate.minusDays(1)
+        );
+
+        // when: 확인 없이 등록하고 다른 날짜의 확인을 재사용한 뒤 정확한 날짜로 확인
+        assertClosureConfirmationRequired(() -> eventService.create(unconfirmed), closureDate);
+        assertClosureConfirmationRequired(
+                () -> eventService.create(staleConfirmation),
+                closureDate
+        );
+        long eventId = eventService.create(new ScheduleEventCommand(
+                "외부 대회",
+                closureDate,
+                LocalTime.of(14, 0),
+                TargetScope.ALL,
+                List.of(),
+                true,
+                closureDate
+        ));
+
+        // then: 미확인 요청은 저장되지 않고 명시적으로 확인한 일정만 휴관일에도 조회됨
+        assertThat(eventRepository.count()).isEqualTo(1);
+        assertThat(eventService.findInRange(closureDate, closureDate))
+                .extracting(EventSummary::id)
+                .containsExactly(eventId);
+    }
+
+    @Test
+    void closureAddedBeforeUpdateIsRecheckedWithoutChangingTheEvent() {
+        // given: 일반 날짜의 미래 일정과 수정 대상으로 새로 등록된 자체 휴관일
+        LocalDate originalDate = TODAY.plusDays(2);
+        LocalDate closureDate = TODAY.plusDays(3);
+        long eventId = eventService.create(command(
+                "기존 일정",
+                originalDate,
+                LocalTime.of(15, 0),
+                TargetScope.ALL
+        ));
+        closureService.createCustom(closureDate, "긴급 보수");
+
+        // when: 휴관일 확인 없이 일정 날짜를 옮긴 뒤 같은 날짜를 명시적으로 확인해 재시도
+        assertClosureConfirmationRequired(() -> eventService.update(eventId, command(
+                "변경 일정",
+                closureDate,
+                LocalTime.of(16, 0),
+                TargetScope.ALL
+        )), closureDate);
+        ScheduleEvent rejected = eventRepository.findById(eventId).orElseThrow();
+        assertThat(rejected.getTitle()).isEqualTo("기존 일정");
+        assertThat(rejected.getStartAt())
+                .isEqualTo(originalDate.atTime(15, 0).atZone(ZoneId.of("Asia/Seoul"))
+                        .toInstant());
+
+        eventService.update(eventId, new ScheduleEventCommand(
+                "변경 일정",
+                closureDate,
+                LocalTime.of(16, 0),
+                TargetScope.ALL,
+                List.of(),
+                true,
+                closureDate
+        ));
+
+        // then: 거부 시 원본을 유지하고 확인 후에만 휴관일 시각으로 원자적으로 변경
+        ScheduleEvent updated = eventRepository.findById(eventId).orElseThrow();
+        assertThat(updated.getTitle()).isEqualTo("변경 일정");
+        assertThat(updated.getStartAt())
+                .isEqualTo(closureDate.atTime(16, 0).atZone(ZoneId.of("Asia/Seoul"))
+                        .toInstant());
+    }
+
+    @Test
+    void adminCalendarKeepsOccurrenceExceptionSeparateFromClosureExclusion() {
+        // given: 시간 변경한 금요일 수업과 같은 날의 자체 휴관일·명시 확인한 일정
+        LocalDate closureDate = TODAY.plusDays(1);
+        long lessonId = lessonService.create(new RecurringLessonCommand(
+                Set.of(DayOfWeek.FRIDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 9, 30)
+        ));
+        occurrenceService.changeTime(
+                lessonId,
+                closureDate,
+                LocalTime.of(18, 0)
+        );
+        long closureId = closureService.createCustom(closureDate, "시설 점검");
+        long eventId = eventService.create(new ScheduleEventCommand(
+                "외부 대회",
+                closureDate,
+                LocalTime.of(14, 0),
+                TargetScope.ALL,
+                List.of(),
+                true,
+                closureDate
+        ));
+
+        // when: 통합 달력의 해당 월을 조회한 뒤 자체 휴관만 비활성화해 다시 조회
+        AdminScheduleCalendarService.CalendarMonth closedMonth =
+                calendarService.findMonth(closureDate);
+        closureService.deactivateCustom(closureId);
+        AdminScheduleCalendarService.CalendarMonth reopenedMonth =
+                calendarService.findMonth(closureDate);
+        List<AdminScheduleCalendarService.CalendarEntry> closedEntries =
+                calendarEntriesOn(closedMonth, closureDate);
+        List<AdminScheduleCalendarService.CalendarEntry> reopenedEntries =
+                calendarEntriesOn(reopenedMonth, closureDate);
+
+        // then: 휴관 중에도 시간변경 이력을 보존하고 해제 시 변경 시각으로 다시 노출
+        assertThat(closedMonth.displayMonth().toString()).isEqualTo("2026-09");
+        assertThat(closedMonth.focusDate()).isEqualTo(closureDate);
+        assertThat(closedEntries)
+                .filteredOn(entry -> entry.kind()
+                        == AdminScheduleCalendarService.EntryKind.EVENT)
+                .extracting(AdminScheduleCalendarService.CalendarEntry::resourceId)
+                .contains(eventId);
+        assertThat(closedEntries)
+                .filteredOn(entry -> entry.kind()
+                        == AdminScheduleCalendarService.EntryKind.CLOSURE)
+                .extracting(AdminScheduleCalendarService.CalendarEntry::resourceId)
+                .contains(closureId);
+        AdminScheduleCalendarService.CalendarEntry closedLesson = closedEntries
+                .stream()
+                .filter(entry -> entry.kind() == AdminScheduleCalendarService.EntryKind.LESSON)
+                .filter(entry -> entry.resourceId() == lessonId)
+                .findFirst()
+                .orElseThrow();
+        assertThat(closedLesson.state())
+                .isEqualTo(AdminScheduleCalendarService.EntryState.TIME_CHANGED);
+        assertThat(closedLesson.effectiveTime()).isEqualTo(LocalTime.of(18, 0));
+        assertThat(closedLesson.closureExcluded()).isTrue();
+
+        AdminScheduleCalendarService.CalendarEntry reopenedLesson = reopenedEntries
+                .stream()
+                .filter(entry -> entry.kind() == AdminScheduleCalendarService.EntryKind.LESSON)
+                .filter(entry -> entry.resourceId() == lessonId)
+                .findFirst()
+                .orElseThrow();
+        assertThat(reopenedLesson.state())
+                .isEqualTo(AdminScheduleCalendarService.EntryState.TIME_CHANGED);
+        assertThat(reopenedLesson.effectiveTime()).isEqualTo(LocalTime.of(18, 0));
+        assertThat(reopenedLesson.closureExcluded()).isFalse();
+    }
+
+    @Test
+    void childVisibilityUsesAllCreationBoundaryAndSelectedTargets() {
         // given: ALL 일정 시작 전·정각·직후 등록 학생과 별도 SELECTED 대상 학생
         Child before = saveChild("시작 전 학생", ChildStatus.ACTIVE);
         Child exact = saveChild("시작 정각 학생", ChildStatus.ACTIVE);
@@ -609,6 +827,32 @@ class ScheduleEventServiceIntegrationTest {
                         exception -> assertThat(exception.getReason())
                                 .isEqualTo(INVALID_EVENT_TARGETS)
                 );
+    }
+
+    private void assertClosureConfirmationRequired(
+            org.assertj.core.api.ThrowableAssert.ThrowingCallable action,
+            LocalDate closureDate
+    ) {
+        assertThatThrownBy(action)
+                .isInstanceOfSatisfying(
+                        ScheduleValidationException.class,
+                        exception -> {
+                            assertThat(exception.getReason())
+                                    .isEqualTo(CLOSURE_CONFIRMATION_REQUIRED);
+                            assertThat(exception.getConflictDate()).isEqualTo(closureDate);
+                        }
+                );
+    }
+
+    private static List<AdminScheduleCalendarService.CalendarEntry> calendarEntriesOn(
+            AdminScheduleCalendarService.CalendarMonth month,
+            LocalDate date
+    ) {
+        return month.weeks().stream()
+                .flatMap(week -> week.days().stream())
+                .filter(day -> day.date().equals(date))
+                .flatMap(day -> day.entries().stream())
+                .toList();
     }
 
     private ScheduleEventCommand command(

@@ -27,6 +27,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.CLOSURE_CONFIRMATION_REQUIRED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.EVENT_ALREADY_STARTED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.EVENT_NOT_IN_FUTURE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_EVENT;
@@ -41,15 +42,18 @@ public class ScheduleEventService {
 
     private final ScheduleEventRepository eventRepository;
     private final ChildScheduleSelectionService childSelectionService;
+    private final FacilityClosureService closureService;
     private final Clock clock;
 
     public ScheduleEventService(
             ScheduleEventRepository eventRepository,
             ChildScheduleSelectionService childSelectionService,
+            FacilityClosureService closureService,
             Clock clock
     ) {
         this.eventRepository = eventRepository;
         this.childSelectionService = childSelectionService;
+        this.closureService = closureService;
         this.clock = clock;
     }
 
@@ -57,6 +61,7 @@ public class ScheduleEventService {
     public long create(ScheduleEventCommand command) {
         Instant now = clock.instant();
         ValidatedInput input = validateInput(command, now);
+        requireClosureConfirmation(command);
         Set<Long> selectedChildIds = targetsForCreate(input);
         ScheduleEvent event = createEvent(input, selectedChildIds);
         return eventRepository.save(event).getId();
@@ -65,6 +70,19 @@ public class ScheduleEventService {
     @Transactional(readOnly = true)
     public List<EventSummary> findAll() {
         return eventRepository.findAllByStatusOrderByStartAtDescIdDesc(Status.ACTIVE)
+                .stream()
+                .map(ScheduleEventService::toSummary)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<EventSummary> findInRange(LocalDate fromDate, LocalDate toDate) {
+        BusinessRange range = businessRange(fromDate, toDate);
+        return eventRepository.findAllInRange(
+                        range.fromInclusive(),
+                        range.toExclusive(),
+                        Status.ACTIVE
+                )
                 .stream()
                 .map(ScheduleEventService::toSummary)
                 .toList();
@@ -106,6 +124,7 @@ public class ScheduleEventService {
         }
 
         ValidatedInput input = validateInput(command, now);
+        requireClosureConfirmation(command);
         Set<Long> selectedChildIds = targetsForUpdate(event, input);
         try {
             event.change(
@@ -131,24 +150,15 @@ public class ScheduleEventService {
             LocalDate fromDate,
             LocalDate toDate
     ) {
-        requireRange(fromDate, toDate);
+        BusinessRange range = businessRange(fromDate, toDate);
         ChildScheduleOption child = childSelectionService.findChildById(childId);
         if (child == null || child.createdAt() == null) {
             throw new ScheduleNotFoundException();
         }
-
-        Instant fromInclusive;
-        Instant toExclusive;
-        try {
-            fromInclusive = fromDate.atStartOfDay(BUSINESS_ZONE).toInstant();
-            toExclusive = toDate.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
-        } catch (DateTimeException exception) {
-            throw new ScheduleValidationException(INVALID_RULE);
-        }
         Instant now = clock.instant();
         return eventRepository.findAllInRange(
-                        fromInclusive,
-                        toExclusive,
+                        range.fromInclusive(),
+                        range.toExclusive(),
                         Status.ACTIVE
                 )
                 .stream()
@@ -165,6 +175,16 @@ public class ScheduleEventService {
             throw new ScheduleNotFoundException();
         }
         return event;
+    }
+
+    private void requireClosureConfirmation(ScheduleEventCommand command) {
+        if (!closureService.findActiveOnForUpdate(command.eventDate()).isEmpty()
+                && !command.confirmsClosureFor(command.eventDate())) {
+            throw new ScheduleValidationException(
+                    CLOSURE_CONFIRMATION_REQUIRED,
+                    command.eventDate()
+            );
+        }
     }
 
     private Set<Long> targetsForCreate(ValidatedInput input) {
@@ -271,6 +291,8 @@ public class ScheduleEventService {
     ) {
         if (command == null
                 || command.eventDate() == null
+                || command.eventDate().getYear() < 1000
+                || command.eventDate().getYear() > 9999
                 || command.startTime() == null
                 || command.targetScope() == null
                 || command.startTime().getSecond() != 0
@@ -371,12 +393,27 @@ public class ScheduleEventService {
         }
     }
 
+    private static BusinessRange businessRange(LocalDate fromDate, LocalDate toDate) {
+        requireRange(fromDate, toDate);
+        try {
+            return new BusinessRange(
+                    fromDate.atStartOfDay(BUSINESS_ZONE).toInstant(),
+                    toDate.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant()
+            );
+        } catch (DateTimeException exception) {
+            throw new ScheduleValidationException(INVALID_RULE);
+        }
+    }
+
     private record ValidatedInput(
             String title,
             TargetScope targetScope,
             Instant startAt,
             List<Long> requestedChildIds
     ) {
+    }
+
+    private record BusinessRange(Instant fromInclusive, Instant toExclusive) {
     }
 
     public record EventSummary(
