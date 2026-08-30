@@ -8,7 +8,7 @@
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body class="app-layout">
-<div th:replace="~{fragments/app-header :: appHeader('/admin/schedule/events', false, null, null)}"></div>
+<div th:replace="~{fragments/app-header :: appHeader('/admin/schedule/events', false, 'lesson-management', null)}"></div>
 <main class="page-shell">
     <section class="card schedule-card">
         <div class="section-heading">
@@ -44,8 +44,8 @@
         </ul>
 
         <div class="actions">
-            <a class="button secondary" th:href="@{/admin/schedule/lessons}"
-               th:text="#{scheduleEvent.openLessons}">수업 관리</a>
+            <a class="button secondary" th:href="@{/admin/schedule}"
+               th:text="#{scheduleEvent.backToCalendar}">일정 관리로 돌아가기</a>
             <a class="button secondary" th:href="@{/admin}"
                th:text="#{common.backToAdmin}">관리자 화면으로 돌아가기</a>
         </div>

@@ -70,15 +70,6 @@ public class RecurringLessonService {
     }
 
     @Transactional(readOnly = true)
-    public List<RecurringLessonSummary> findAll() {
-        LocalDate today = businessNow().toLocalDate();
-        return lessonRepository.findAllByOrderByStartDateDescIdDesc()
-                .stream()
-                .map(lesson -> toSummary(lesson, today))
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
     public RecurringLessonDetail findDetail(long lessonId) {
         RecurringLesson lesson = lessonRepository.findByIdWithWeekdays(lessonId)
                 .orElseThrow(ScheduleNotFoundException::new);
@@ -483,20 +474,6 @@ public class RecurringLessonService {
         return List.copyOf(result);
     }
 
-    private static RecurringLessonSummary toSummary(
-            RecurringLesson lesson,
-            LocalDate today
-    ) {
-        return new RecurringLessonSummary(
-                lesson.getId(),
-                sortedWeekdays(lesson.getWeekdays()),
-                lesson.getStartTime(),
-                lesson.getStartDate(),
-                lesson.getEndDate(),
-                lifecycle(lesson, today)
-        );
-    }
-
     private static ParticipationPeriod toPeriod(
             RecurringLessonParticipation participation,
             RecurringLesson lesson,
@@ -581,16 +558,6 @@ public class RecurringLessonService {
         PLANNED,
         ACTIVE,
         ENDED
-    }
-
-    public record RecurringLessonSummary(
-            long id,
-            List<DayOfWeek> weekdays,
-            LocalTime startTime,
-            LocalDate startDate,
-            LocalDate endDate,
-            LessonLifecycle lifecycle
-    ) {
     }
 
     public record RecurringLessonDetail(

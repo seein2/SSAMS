@@ -46,10 +46,9 @@ public class AdminRecurringLessonController {
     }
 
     @GetMapping
-    String lessons(Model model, HttpServletResponse response) {
+    String redirectToCalendar(HttpServletResponse response) {
         SensitiveResponseHeaders.preventCaching(response);
-        model.addAttribute("lessons", lessonService.findAll());
-        return "schedule/admin/list";
+        return "redirect:/admin/schedule";
     }
 
     @GetMapping("/new")

@@ -105,8 +105,8 @@ class AdminRecurringLessonWebIntegrationTest {
         // given: 익명·COACH·PARENT·ADMIN 요청과 유효한 수업 생성 입력
         MockHttpServletRequestBuilder createRequest = validCreateRequest();
 
-        // when: 각 역할로 목록을 조회하고 ADMIN이 CSRF 없이 수업을 생성
-        // then: ADMIN 조회만 허용하며 인증·역할·CSRF 정책이 서버에서 강제됨
+        // when: 각 역할로 기존 목록 URL을 조회하고 ADMIN이 CSRF 없이 수업을 생성
+        // then: ADMIN만 통합 일정으로 이동하며 인증·역할·CSRF 정책이 서버에서 강제됨
         mockMvc.perform(get(LIST_PATH))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login"));
@@ -117,8 +117,9 @@ class AdminRecurringLessonWebIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(forwardedUrl("/access-denied"));
         mockMvc.perform(get(LIST_PATH).with(admin()))
-                .andExpect(status().isOk())
-                .andExpect(view().name("schedule/admin/list"));
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/schedule"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
         mockMvc.perform(validCreateRequest()
                         .with(user("coach").roles("COACH"))
                         .with(csrf()))
@@ -145,16 +146,30 @@ class AdminRecurringLessonWebIntegrationTest {
     }
 
     @Test
-    void adminCreatesLessonAndViewsListAndDetailWithoutCaching() throws Exception {
+    void newLessonPageReturnsToScheduleCalendar() throws Exception {
+        // given: 일정 관리에서 수업 등록 화면으로 이동한 ADMIN
+
+        // when: 수업 등록 화면을 조회
+        // then: 목록 화면 대신 일정 관리로 돌아가는 링크와 no-store 헤더를 제공
+        mockMvc.perform(get(LIST_PATH + "/new").with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("schedule/admin/new"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().string(containsString("href=\"/admin/schedule\"")))
+                .andExpect(content().string(containsString("일정 관리로 돌아가기")));
+    }
+
+    @Test
+    void adminCreatesLessonAndViewsDetailWithoutCaching() throws Exception {
         // given: 월·수·금 17시와 양 끝이 포함되는 수업 기간 입력
 
-        // when: ADMIN이 CSRF와 함께 수업을 생성하고 생성된 상세·목록을 조회
+        // when: ADMIN이 CSRF와 함께 수업을 생성하고 생성된 상세를 조회
         mockMvc.perform(validCreateRequest().with(admin()).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("/admin/schedule/lessons/*"));
         long lessonId = lessonRepository.findAll().getFirst().getId();
 
-        // then: PRG 상세와 목록에 파생된 요일·시각·기간이 표시되고 민감 응답은 캐시되지 않음
+        // then: PRG 상세에 파생된 요일·시각·기간과 일정 관리 복귀 링크를 표시하고 캐시하지 않음
         mockMvc.perform(get(LIST_PATH + "/" + lessonId).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/admin/detail"))
@@ -165,10 +180,8 @@ class AdminRecurringLessonWebIntegrationTest {
                 .andExpect(content().string(containsString("17:00")))
                 .andExpect(content().string(containsString("2026-09-01")))
                 .andExpect(content().string(containsString("2026-12-31")))
+                .andExpect(content().string(containsString("일정 관리로 돌아가기")))
                 .andExpect(content().string(containsString("name=\"_csrf\"")));
-        mockMvc.perform(get(LIST_PATH).with(admin()))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("17:00")));
     }
 
     @Test

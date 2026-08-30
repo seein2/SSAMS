@@ -9,7 +9,7 @@
     <script defer th:src="@{/js/form-submission.js}"></script>
 </head>
 <body class="app-layout">
-<div th:replace="~{fragments/app-header :: appHeader(@{/admin/schedule/events/{id}(id=${event.id})}, false, null, null)}"></div>
+<div th:replace="~{fragments/app-header :: appHeader(@{/admin/schedule/events/{id}(id=${event.id})}, false, 'lesson-management', null)}"></div>
 <main class="page-shell">
     <section class="card schedule-card">
         <div class="section-heading">
@@ -67,8 +67,8 @@
                 <button class="button danger" type="submit"
                         th:text="#{scheduleEvent.detail.hide}">일정 삭제</button>
             </form>
-            <a class="button secondary" th:href="@{/admin/schedule/events}"
-               th:text="#{scheduleEvent.backToList}">일정 목록으로 돌아가기</a>
+            <a class="button secondary" th:href="@{/admin/schedule(date=${event.eventDate})}"
+               th:text="#{scheduleEvent.backToCalendar}">일정 관리로 돌아가기</a>
         </div>
         <p class="field-help" th:text="#{scheduleEvent.detail.hideHelp}">삭제하면 일반 일정 화면에서 숨겨지며 복구할 수 없습니다.</p>
     </section>
