@@ -270,10 +270,16 @@ public class AdminRecurringLessonController {
             case TODAY_LESSON_ALREADY_STARTED -> "schedule.validation.todayAlreadyStarted";
             case PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE ->
                     "schedule.validation.changeParticipationConflict";
-            case INVALID_EVENT, EVENT_NOT_IN_FUTURE, INVALID_EVENT_TARGETS,
-                    EVENT_ALREADY_STARTED -> "schedule.validation.invalid";
-            case INVALID_RULE -> "schedule.validation.invalid";
+            case OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE ->
+                    "schedule.validation.changeOccurrenceConflict";
+            case INVALID_OCCURRENCE -> "scheduleCalendar.occurrence.invalid";
+            default -> "schedule.validation.invalid";
         };
+        if (exception.getReason()
+                == ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE
+                && exception.getConflictDate() != null) {
+            return messages.get(key, locale, exception.getConflictDate());
+        }
         return messages.get(key, locale);
     }
 

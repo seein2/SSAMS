@@ -1,18 +1,34 @@
 package com.ssams.schedule.application;
 
+import java.time.LocalDate;
 import java.util.Objects;
 
 public final class ScheduleValidationException extends RuntimeException {
 
     private final Reason reason;
+    private final LocalDate conflictDate;
 
     public ScheduleValidationException(Reason reason) {
-        super(Objects.requireNonNull(reason, "reason must not be null").name());
-        this.reason = reason;
+        this(reason, null);
+    }
+
+    public ScheduleValidationException(Reason reason, LocalDate conflictDate) {
+        super(message(reason, conflictDate));
+        this.reason = Objects.requireNonNull(reason, "reason must not be null");
+        this.conflictDate = conflictDate;
     }
 
     public Reason getReason() {
         return reason;
+    }
+
+    public LocalDate getConflictDate() {
+        return conflictDate;
+    }
+
+    private static String message(Reason reason, LocalDate conflictDate) {
+        String reasonName = Objects.requireNonNull(reason, "reason must not be null").name();
+        return conflictDate == null ? reasonName : reasonName + ": " + conflictDate;
     }
 
     public enum Reason {
@@ -26,9 +42,17 @@ public final class ScheduleValidationException extends RuntimeException {
         SUPERSEDED_RULE,
         TODAY_LESSON_ALREADY_STARTED,
         PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE,
+        INVALID_OCCURRENCE,
+        OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE,
         INVALID_EVENT,
         EVENT_NOT_IN_FUTURE,
         INVALID_EVENT_TARGETS,
-        EVENT_ALREADY_STARTED
+        EVENT_ALREADY_STARTED,
+        CLOSURE_CONFIRMATION_REQUIRED,
+        INVALID_DATE,
+        INVALID_NAME,
+        INVALID_RANGE,
+        INVALID_YEAR,
+        DUPLICATE_CUSTOM_DATE
     }
 }
