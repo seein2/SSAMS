@@ -8,10 +8,13 @@ import com.ssams.child.domain.Child;
 import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.repository.ChildRepository;
+import com.ssams.schedule.application.RecurringLessonOccurrenceService.AdminLessonOccurrence;
 import com.ssams.schedule.application.RecurringLessonOccurrenceService.LessonOccurrence;
 import com.ssams.schedule.application.RecurringLessonService.RecurringLessonDetail;
 import com.ssams.schedule.domain.RecurringLesson;
+import com.ssams.schedule.domain.RecurringLessonOccurrence;
 import com.ssams.schedule.domain.RecurringLessonParticipation;
+import com.ssams.schedule.repository.RecurringLessonOccurrenceRepository;
 import com.ssams.schedule.repository.RecurringLessonParticipationRepository;
 import com.ssams.schedule.repository.RecurringLessonRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -39,6 +42,7 @@ import java.util.concurrent.Future;
 
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.CHILD_NOT_ACTIVE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.ENDED_RULE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_OVERLAP;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.TODAY_LESSON_ALREADY_STARTED;
@@ -69,6 +73,9 @@ class RecurringLessonServiceIntegrationTest {
     RecurringLessonParticipationRepository participationRepository;
 
     @Autowired
+    RecurringLessonOccurrenceRepository occurrenceRepository;
+
+    @Autowired
     ChildRepository childRepository;
 
     @Autowired
@@ -83,6 +90,7 @@ class RecurringLessonServiceIntegrationTest {
     @AfterEach
     void cleanDatabase() {
         dropContinuationFailureConstraint();
+        occurrenceRepository.deleteAllInBatch();
         participationRepository.deleteAllInBatch();
         jdbcTemplate.update("DELETE FROM recurring_lesson_weekday");
         lessonRepository.deleteAllInBatch();
@@ -446,6 +454,84 @@ class RecurringLessonServiceIntegrationTest {
                 .singleElement()
                 .extracting(RecurringLessonService.ParticipationPeriod::startDate)
                 .isEqualTo(futureStart);
+    }
+
+    @Test
+    void changeRuleRejectsStoredOccurrenceOnOrAfterEffectiveDate() {
+        // given: 10월 1일 이후인 10월 5일 회차가 취소된 월요일 반복수업
+        long lessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 12, 31)
+        );
+        LocalDate conflictDate = LocalDate.of(2026, 10, 5);
+        occurrenceService.cancel(lessonId, conflictDate);
+
+        // when: 취소 회차보다 앞선 10월 1일부터 장기 규칙을 변경
+        // then: 충돌 회차 날짜를 포함해 거부하고 기존 규칙과 예외를 그대로 보존
+        assertThatThrownBy(() -> lessonService.changeRule(
+                lessonId,
+                new RecurringLessonChangeCommand(
+                        Set.of(DayOfWeek.TUESDAY),
+                        LocalTime.of(18, 0),
+                        LocalDate.of(2026, 12, 31),
+                        LocalDate.of(2026, 10, 1)
+                )
+        )).isInstanceOfSatisfying(
+                ScheduleValidationException.class,
+                exception -> {
+                    assertThat(exception.getReason())
+                            .isEqualTo(OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE);
+                    assertThat(exception.getConflictDate()).isEqualTo(conflictDate);
+                }
+        );
+        RecurringLesson unchanged = lessonRepository.findById(lessonId).orElseThrow();
+        assertThat(unchanged.getEndDate()).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(unchanged.getSuccessorId()).isNull();
+        assertThat(occurrenceRepository.findAll())
+                .singleElement()
+                .extracting(RecurringLessonOccurrence::getLessonDate)
+                .isEqualTo(conflictDate);
+    }
+
+    @Test
+    void changeRulePreservesStoredOccurrenceBeforeEffectiveDate() {
+        // given: 적용일 전인 9월 28일 회차만 취소된 월요일 반복수업
+        long lessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 12, 31)
+        );
+        LocalDate cancelledDate = LocalDate.of(2026, 9, 28);
+        occurrenceService.cancel(lessonId, cancelledDate);
+
+        // when: 취소 회차 다음인 10월 1일부터 화요일 18시 규칙으로 변경
+        long replacementId = lessonService.changeRule(
+                lessonId,
+                new RecurringLessonChangeCommand(
+                        Set.of(DayOfWeek.TUESDAY),
+                        LocalTime.of(18, 0),
+                        LocalDate.of(2026, 12, 31),
+                        LocalDate.of(2026, 10, 1)
+                )
+        );
+
+        // then: 변경은 성공하고 이전 규칙에 속한 취소 이력도 그대로 조회
+        assertThat(replacementId).isNotEqualTo(lessonId);
+        assertThat(lessonRepository.findById(lessonId).orElseThrow().getEndDate())
+                .isEqualTo(LocalDate.of(2026, 9, 30));
+        assertThat(occurrenceService.findAllIncludingExceptions(cancelledDate, cancelledDate))
+                .singleElement()
+                .extracting(
+                        AdminLessonOccurrence::lessonId,
+                        AdminLessonOccurrence::status
+                )
+                .containsExactly(
+                        lessonId,
+                        RecurringLessonOccurrence.Status.CANCELLED
+                );
     }
 
     @Test
