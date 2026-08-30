@@ -8,6 +8,7 @@ import com.ssams.child.domain.Child;
 import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.repository.ChildRepository;
+import com.ssams.schedule.application.FacilityClosureService;
 import com.ssams.schedule.application.ScheduleEventCommand;
 import com.ssams.schedule.application.ScheduleEventService;
 import com.ssams.schedule.domain.ScheduleEvent;
@@ -71,6 +72,9 @@ class AdminScheduleEventWebIntegrationTest {
     ScheduleEventRepository eventRepository;
 
     @Autowired
+    FacilityClosureService closureService;
+
+    @Autowired
     ChildRepository childRepository;
 
     @Autowired
@@ -86,6 +90,7 @@ class AdminScheduleEventWebIntegrationTest {
     void cleanDatabase() {
         jdbcTemplate.update("DELETE FROM schedule_event_target");
         eventRepository.deleteAllInBatch();
+        jdbcTemplate.update("DELETE FROM facility_closure");
         invitationRepository.deleteAllInBatch();
         childRepository.deleteAllInBatch();
         appUserRepository.deleteAllInBatch();
@@ -141,7 +146,7 @@ class AdminScheduleEventWebIntegrationTest {
                 .andExpect(content().string(containsString("name=\"_csrf\"")))
                 .andExpect(content().string(containsString("<noscript>")))
                 .andExpect(content().string(containsString("disabled=\"disabled\"")))
-                .andExpect(content().string(not(containsString("aria-current=\"page\""))))
+                .andExpect(content().string(containsString("aria-current=\"page\"")))
                 .andExpect(content().string(containsString("id=\"title\"")))
                 .andExpect(content().string(containsString(
                         "id=\"title\" type=\"text\" maxlength=\"100\" required"
@@ -151,7 +156,8 @@ class AdminScheduleEventWebIntegrationTest {
                 )))
                 .andExpect(content().string(not(containsString("name=\"type\""))))
                 .andExpect(content().string(containsString(
-                        "id=\"eventDate\" type=\"date\" required "
+                        "id=\"eventDate\" type=\"date\" min=\"1000-01-01\" "
+                                + "max=\"9999-12-31\" required "
                                 + "name=\"eventDate\" value=\"2026-09-15\""
                 )))
                 .andExpect(content().string(containsString(
@@ -205,12 +211,59 @@ class AdminScheduleEventWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/admin/events/detail"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().string(containsString("날짜 · 시간")))
+                .andExpect(content().string(not(containsString("Asia/Seoul"))))
                 .andExpect(content().string(containsString("전체 학생")))
+                .andExpect(content().string(containsString(
+                        "일정 시간까지 등록된 학생이 자동으로 포함됩니다."
+                )))
+                .andExpect(content().string(not(containsString("id=\"event-targets-heading\""))))
                 .andExpect(content().string(containsString("name=\"_csrf\"")))
                 .andExpect(content().string(containsString(
                         "data-confirm-message=\"이 일정을 삭제하시겠습니까? "
                                 + "v0.2에서는 복구할 수 없습니다.\""
                 )));
+    }
+
+    @Test
+    void closureAddedAfterFormOpenRequiresFreshExplicitConfirmation() throws Exception {
+        // given: 관리자가 아직 휴관일이 아닌 날짜의 일정 등록 화면을 먼저 연 상태
+        mockMvc.perform(get(LIST_PATH + "/new")
+                        .queryParam("date", FUTURE_DATE.toString())
+                        .with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(
+                        "data-closure-confirmation-panel"
+                ))));
+        closureService.createCustom(FUTURE_DATE, "구청 시설 점검");
+
+        // when: 열린 화면에서 확인 없이 저장한 뒤 서버가 보여 준 같은 날짜를 확인해 재요청
+        mockMvc.perform(validCreateRequest().with(admin()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("schedule/admin/events/new"))
+                .andExpect(content().string(containsString(
+                        "선택한 날짜는 휴관일입니다"
+                )))
+                .andExpect(content().string(containsString("구청 시설 점검")))
+                .andExpect(content().string(containsString(
+                        "data-closure-confirmation-panel"
+                )))
+                .andExpect(content().string(containsString(
+                        "name=\"closureConfirmedDate\" value=\"2026-09-11\""
+                )));
+        assertThat(eventRepository.count()).isZero();
+
+        mockMvc.perform(validCreateRequest()
+                        .with(admin())
+                        .with(csrf())
+                        .param("closureConfirmed", "true")
+                        .param("closureConfirmedDate", FUTURE_DATE.toString()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern(LIST_PATH + "/*"));
+
+        // then: 최초 요청은 저장하지 않고 정확한 휴관일 확인이 포함된 일정 한 건만 등록
+        assertThat(eventRepository.count()).isEqualTo(1);
+        assertThat(eventRepository.findAll().getFirst().getTitle()).isEqualTo("등록할 일정");
     }
 
     @Test
@@ -339,6 +392,7 @@ class AdminScheduleEventWebIntegrationTest {
                 .containsExactlyInAnyOrder(inactiveTarget.getId(), activeTarget.getId());
         mockMvc.perform(get(LIST_PATH + "/" + eventId).with(admin()))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"event-targets-heading\"")))
                 .andExpect(content().string(containsString("보존할 비활성 대상")))
                 .andExpect(content().string(containsString("새 활성 대상")));
     }
@@ -389,12 +443,12 @@ class AdminScheduleEventWebIntegrationTest {
                         .with(admin())
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl(LIST_PATH));
+                .andExpect(redirectedUrl("/admin/schedule?date=2026-09-11"));
         mockMvc.perform(post(LIST_PATH + "/" + startedEventId + "/hide")
                         .with(admin())
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl(LIST_PATH));
+                .andExpect(redirectedUrl("/admin/schedule?date=2026-09-10"));
 
         // then: 일정·대상 행은 HIDDEN 이력으로 남고 목록과 직접 상세에서는 모두 제외
         assertThat(eventStatus(futureEventId)).isEqualTo("HIDDEN");

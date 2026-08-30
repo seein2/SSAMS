@@ -13,7 +13,7 @@
 <main class="page-shell">
     <section class="card form-card">
         <h1 th:text="#{schedule.create.heading}">수업 추가</h1>
-        <p class="muted" th:text="#{schedule.create.description}">요일, 시각과 기간을 입력해 반복 수업을 만듭니다.</p>
+        <p class="muted" th:text="#{schedule.create.description}">요일, 시간과 기간을 입력해 반복 수업을 만듭니다.</p>
 
         <form class="stack" th:action="@{/admin/schedule/lessons}" method="post"
               th:object="${recurringLessonCreateForm}" novalidate data-submit-once
@@ -38,7 +38,7 @@
                    th:errors="*{weekdays}"></p>
             </fieldset>
 
-            <label for="startTime" th:text="#{schedule.field.startTime}">시작 시각</label>
+            <label for="startTime" th:text="#{schedule.field.startTime}">시간</label>
             <input id="startTime" type="time" step="60" th:field="*{startTime}" required
                    th:attr="aria-invalid=${#fields.hasErrors('startTime')} ? 'true' : null,
                             aria-describedby=${#fields.hasErrors('startTime')} ? 'startTime-error' : null">
@@ -71,7 +71,7 @@
 
         <div class="actions">
             <a class="button secondary full" th:href="@{/admin/schedule/lessons}"
-               th:text="#{schedule.backToList}">수업 목록으로 돌아가기</a>
+               th:text="#{schedule.backToList}">수업 관리로 돌아가기</a>
         </div>
     </section>
 </main>

@@ -50,9 +50,9 @@ class ScheduleMigrationUpgradeTest {
                 .load();
         flyway.migrate();
 
-        // then: 최신 V5와 반복 수업·일정 테이블이 모두 생성
+        // then: 최신 V6와 반복 수업·일정·휴관일 테이블이 모두 생성
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("5");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("6");
         assertThat(tableCount(jdbcTemplate, "recurring_lesson")).isEqualTo(1);
         assertThat(tableCount(jdbcTemplate, "recurring_lesson_weekday")).isEqualTo(1);
         assertThat(tableCount(jdbcTemplate, "recurring_lesson_participation")).isEqualTo(1);
@@ -88,7 +88,7 @@ class ScheduleMigrationUpgradeTest {
                 )
                 """);
 
-        // when: 같은 스키마를 최신 V5로 업그레이드
+        // when: 같은 스키마를 최신 V6로 업그레이드
         Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")
@@ -158,7 +158,7 @@ class ScheduleMigrationUpgradeTest {
                 )
                 """);
 
-        // when: 데이터가 있는 스키마를 최신 V5로 업그레이드하고 일정과 대상을 저장
+        // when: 데이터가 있는 스키마를 최신 V6로 업그레이드하고 일정과 대상을 저장
         Flyway flyway = Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")
@@ -180,7 +180,7 @@ class ScheduleMigrationUpgradeTest {
                 """);
 
         // then: V3 데이터가 그대로 남고 최신 일정·대상 관계를 사용할 수 있음
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("5");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("6");
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT weekday FROM recurring_lesson_weekday WHERE recurring_lesson_id = 4101",
                 String.class
@@ -242,7 +242,7 @@ class ScheduleMigrationUpgradeTest {
                 VALUES (6203, 3201)
                 """);
 
-        // when: 기존 데이터가 있는 스키마에 V5 마이그레이션을 적용
+        // when: 기존 데이터가 있는 스키마를 최신 V6로 업그레이드
         Flyway flyway = Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")
@@ -250,7 +250,7 @@ class ScheduleMigrationUpgradeTest {
         flyway.migrate();
 
         // then: 유형은 제목으로 변환되고 나머지 일정·대상·감사 이력은 그대로 보존
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("5");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("6");
         assertThat(jdbcTemplate.query("""
                 SELECT id, version, title, target_scope, start_at, status,
                        created_at, updated_at

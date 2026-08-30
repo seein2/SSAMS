@@ -13,7 +13,9 @@ public record ScheduleEventCommand(
         LocalDate eventDate,
         LocalTime startTime,
         TargetScope targetScope,
-        List<Long> selectedChildIds
+        List<Long> selectedChildIds,
+        boolean closureConfirmed,
+        LocalDate closureConfirmedDate
 ) {
 
     public ScheduleEventCommand {
@@ -22,10 +24,25 @@ public record ScheduleEventCommand(
                 : Collections.unmodifiableList(new ArrayList<>(selectedChildIds));
     }
 
+    public ScheduleEventCommand(
+            String title,
+            LocalDate eventDate,
+            LocalTime startTime,
+            TargetScope targetScope,
+            List<Long> selectedChildIds
+    ) {
+        this(title, eventDate, startTime, targetScope, selectedChildIds, false, null);
+    }
+
+    public boolean confirmsClosureFor(LocalDate date) {
+        return closureConfirmed && date != null && date.equals(closureConfirmedDate);
+    }
+
     @Override
     public String toString() {
         return "ScheduleEventCommand{title=[REDACTED], eventDate=" + eventDate
                 + ", startTime=" + startTime + ", targetScope=" + targetScope
-                + ", selectedChildIds=[REDACTED]}";
+                + ", selectedChildIds=[REDACTED], closureConfirmed="
+                + closureConfirmed + '}';
     }
 }

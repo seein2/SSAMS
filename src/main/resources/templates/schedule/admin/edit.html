@@ -38,7 +38,7 @@
                    th:errors="*{weekdays}"></p>
             </fieldset>
 
-            <label for="startTime" th:text="#{schedule.field.startTime}">시작 시각</label>
+            <label for="startTime" th:text="#{schedule.field.startTime}">시간</label>
             <input id="startTime" type="time" step="60" th:field="*{startTime}" required
                    th:attr="aria-invalid=${#fields.hasErrors('startTime')} ? 'true' : null,
                             aria-describedby=${#fields.hasErrors('startTime')} ? 'startTime-error' : null">

@@ -51,7 +51,7 @@
                 <span class="app-navigation-label" data-i18n-ko="학생 등록" data-i18n-en="Register student"
                       th:text="#{navigation.registerStudent}">학생 등록</span>
             </a>
-            <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/schedule/lessons}"
+            <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/schedule}"
                th:classappend="${activeNav == 'lesson-management'} ? 'is-active' : ''"
                th:attr="aria-current=${activeNav == 'lesson-management'} ? 'page' : null">
                 <svg class="app-navigation-icon app-navigation-icon--schedule" aria-hidden="true"
@@ -59,8 +59,8 @@
                     <rect x="3" y="5" width="18" height="16" rx="2"></rect>
                     <path d="M8 3v4M16 3v4M3 10h18M7 14h3M14 14h3M7 18h3"></path>
                 </svg>
-                <span class="app-navigation-label" data-i18n-ko="수업 관리" data-i18n-en="Lessons"
-                      th:text="#{navigation.lessonManagement}">수업 관리</span>
+                <span class="app-navigation-label" data-i18n-ko="일정 관리" data-i18n-en="Schedule"
+                      th:text="#{navigation.lessonManagement}">일정 관리</span>
             </a>
 
             <a sec:authorize="hasRole('PARENT')"

@@ -47,3 +47,6 @@ ssams:
   invitation:
     ttl: PT72H
     completion-grant-ttl: PT10M
+  schedule:
+    official-holiday:
+      service-key: ${SSAMS_OFFICIAL_HOLIDAY_SERVICE_KEY:}

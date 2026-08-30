@@ -14,7 +14,7 @@
         <div class="section-heading">
             <div>
                 <h1 th:text="#{schedule.list.heading}">수업 관리</h1>
-                <p class="muted" th:text="#{schedule.list.description}">반복 수업 규칙과 수강 학생을 관리합니다.</p>
+                <p class="muted" th:text="#{schedule.list.description}">현재 반복 수업을 상태별로 확인하고 관리합니다.</p>
             </div>
             <a class="button primary" th:href="@{/admin/schedule/lessons/new}"
                th:text="#{schedule.list.add}">수업 추가</a>
@@ -52,9 +52,8 @@
         </ul>
 
         <div class="actions">
-            <a class="button secondary" th:href="@{/admin/schedule/events}"
-               th:text="#{schedule.openEvents}">일정 관리</a>
-            <a class="button secondary" th:href="@{/admin}" th:text="#{common.backToAdmin}">관리자 화면으로 돌아가기</a>
+            <a class="button secondary" th:href="@{/admin/schedule}"
+               th:text="#{schedule.backToCalendar}">일정 관리로 돌아가기</a>
         </div>
     </section>
 </main>

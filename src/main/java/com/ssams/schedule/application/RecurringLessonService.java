@@ -4,6 +4,7 @@ import com.ssams.child.application.ChildScheduleOption;
 import com.ssams.child.application.ChildScheduleSelectionService;
 import com.ssams.schedule.domain.RecurringLesson;
 import com.ssams.schedule.domain.RecurringLessonParticipation;
+import com.ssams.schedule.repository.RecurringLessonOccurrenceRepository;
 import com.ssams.schedule.repository.RecurringLessonParticipationRepository;
 import com.ssams.schedule.repository.RecurringLessonRepository;
 import org.springframework.stereotype.Service;
@@ -29,8 +30,10 @@ import static com.ssams.schedule.application.ScheduleValidationException.Reason.
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.ENDED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_EFFECTIVE_DATE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_RULE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_ALREADY_ENDED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_NOT_PLANNED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_OUTSIDE_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_OVERLAP;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.SUPERSEDED_RULE;
@@ -43,17 +46,20 @@ public class RecurringLessonService {
 
     private final RecurringLessonRepository lessonRepository;
     private final RecurringLessonParticipationRepository participationRepository;
+    private final RecurringLessonOccurrenceRepository occurrenceRepository;
     private final ChildScheduleSelectionService childSelectionService;
     private final Clock clock;
 
     public RecurringLessonService(
             RecurringLessonRepository lessonRepository,
             RecurringLessonParticipationRepository participationRepository,
+            RecurringLessonOccurrenceRepository occurrenceRepository,
             ChildScheduleSelectionService childSelectionService,
             Clock clock
     ) {
         this.lessonRepository = lessonRepository;
         this.participationRepository = participationRepository;
+        this.occurrenceRepository = occurrenceRepository;
         this.childSelectionService = childSelectionService;
         this.clock = clock;
     }
@@ -65,9 +71,9 @@ public class RecurringLessonService {
     }
 
     @Transactional(readOnly = true)
-    public List<RecurringLessonSummary> findAll() {
+    public List<RecurringLessonSummary> findCurrentLessons() {
         LocalDate today = businessNow().toLocalDate();
-        return lessonRepository.findAllByOrderByStartDateDescIdDesc()
+        return lessonRepository.findAllBySuccessorIdIsNullOrderByStartDateDescIdDesc()
                 .stream()
                 .map(lesson -> toSummary(lesson, today))
                 .toList();
@@ -157,20 +163,38 @@ public class RecurringLessonService {
     }
 
     @Transactional
+    public void cancelPlannedParticipation(long lessonId, long participationId) {
+        RecurringLesson lesson = lockLesson(lessonId);
+        RecurringLessonParticipation participation = participationRepository
+                .findByIdAndLessonIdForUpdate(participationId, lessonId)
+                .orElseThrow(ScheduleNotFoundException::new);
+        LocalDate today = businessNow().toLocalDate();
+        if (!participation.getStartDate().isAfter(today)) {
+            throw new ScheduleValidationException(PARTICIPATION_NOT_PLANNED);
+        }
+        requireMutableLesson(lesson, today);
+        participationRepository.delete(participation);
+    }
+
+    @Transactional
     public long changeRule(long lessonId, RecurringLessonChangeCommand command) {
         RecurringLesson current = lockLesson(lessonId);
         ZonedDateTime now = businessNow();
         LocalDate today = now.toLocalDate();
         requireMutableLesson(current, today);
         requireChangeCommand(command);
+        requireEffectiveDate(current, command, today);
+        boolean patternUnchanged = samePattern(current, command);
+        if (patternUnchanged
+                && command.endDate() != null
+                && command.endDate().isBefore(today)) {
+            throw new ScheduleValidationException(INVALID_EFFECTIVE_DATE);
+        }
+        rejectOccurrenceConflict(lessonId, command.effectiveDate());
 
         List<RecurringLessonParticipation> participations = participationRepository
                 .findAllByLessonIdForUpdate(lessonId);
-        requireEffectiveDate(current, command, today);
-        if (samePattern(current, command)) {
-            if (command.endDate() != null && command.endDate().isBefore(today)) {
-                throw new ScheduleValidationException(INVALID_EFFECTIVE_DATE);
-            }
+        if (patternUnchanged) {
             validateParticipationsFitRule(
                     participations,
                     current.getStartDate(),
@@ -235,6 +259,20 @@ public class RecurringLessonService {
         }
         participationRepository.saveAll(continuations);
         return replacement.getId();
+    }
+
+    private void rejectOccurrenceConflict(long lessonId, LocalDate effectiveDate) {
+        occurrenceRepository
+                .findFirstByRecurringLesson_IdAndLessonDateGreaterThanEqualOrderByLessonDateAsc(
+                        lessonId,
+                        effectiveDate
+                )
+                .ifPresent(occurrence -> {
+                    throw new ScheduleValidationException(
+                            OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE,
+                            occurrence.getLessonDate()
+                    );
+                });
     }
 
     private RecurringLesson lockLesson(long lessonId) {

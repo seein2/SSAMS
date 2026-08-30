@@ -2,12 +2,16 @@ package com.ssams.schedule.web.admin;
 
 import com.ssams.global.i18n.LocalizedMessages;
 import com.ssams.global.web.SensitiveResponseHeaders;
+import com.ssams.schedule.application.AdminScheduleCalendarService;
+import com.ssams.schedule.application.RecurringLessonOccurrenceService;
 import com.ssams.schedule.application.RecurringLessonService;
 import com.ssams.schedule.application.RecurringLessonService.RecurringLessonDetail;
 import com.ssams.schedule.application.ScheduleNotFoundException;
 import com.ssams.schedule.application.ScheduleValidationException;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -18,9 +22,14 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.io.IOException;
 import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.Locale;
 
@@ -35,20 +44,26 @@ public class AdminRecurringLessonController {
     private static final String END_DATE_ATTRIBUTE = "participationEndDate";
 
     private final RecurringLessonService lessonService;
+    private final AdminScheduleCalendarService calendarService;
+    private final RecurringLessonOccurrenceService occurrenceService;
     private final LocalizedMessages messages;
 
     public AdminRecurringLessonController(
             RecurringLessonService lessonService,
+            AdminScheduleCalendarService calendarService,
+            RecurringLessonOccurrenceService occurrenceService,
             LocalizedMessages messages
     ) {
         this.lessonService = lessonService;
+        this.calendarService = calendarService;
+        this.occurrenceService = occurrenceService;
         this.messages = messages;
     }
 
     @GetMapping
     String lessons(Model model, HttpServletResponse response) {
         SensitiveResponseHeaders.preventCaching(response);
-        model.addAttribute("lessons", lessonService.findAll());
+        model.addAttribute("lessons", lessonService.findCurrentLessons());
         return "schedule/admin/list";
     }
 
@@ -96,11 +111,28 @@ public class AdminRecurringLessonController {
     @GetMapping("/{lessonId}")
     String lessonDetail(
             @PathVariable long lessonId,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             Model model,
             HttpServletResponse response
     ) {
         SensitiveResponseHeaders.preventCaching(response);
         addLessonDetailPageModel(lessonId, model);
+        model.addAttribute(
+                "scheduleLessonLanguageReturnTo",
+                lessonDetailReturnTo(lessonId, date)
+        );
+        model.addAttribute(
+                "scheduleLessonReturnTo",
+                date == null ? "/admin/schedule/lessons" : calendarReturnTo(date)
+        );
+        model.addAttribute("scheduleLessonReturnsToCalendar", date != null);
+        if (date != null) {
+            model.addAttribute(
+                    "managedOccurrence",
+                    calendarService.findMonth(date).focusedLesson(lessonId)
+            );
+        }
         return "schedule/admin/detail";
     }
 
@@ -137,7 +169,8 @@ public class AdminRecurringLessonController {
     ) {
         SensitiveResponseHeaders.preventCaching(response);
         if (bindingResult.hasErrors()) {
-            model.addAttribute("lesson", findManageableDetail(lessonId));
+            RecurringLessonDetail lesson = findManageableDetail(lessonId);
+            model.addAttribute("lesson", lesson);
             addWeekdays(model);
             return "schedule/admin/edit";
         }
@@ -153,10 +186,90 @@ public class AdminRecurringLessonController {
                     "schedule.invalid",
                     validationMessage(exception, locale)
             );
-            model.addAttribute("lesson", findManageableDetail(lessonId));
+            RecurringLessonDetail lesson = findManageableDetail(lessonId);
+            model.addAttribute("lesson", lesson);
             addWeekdays(model);
             return "schedule/admin/edit";
         }
+    }
+
+    @PostMapping("/{lessonId}/occurrences/{lessonDate}/cancel")
+    String cancelOccurrence(
+            @PathVariable long lessonId,
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lessonDate,
+            RedirectAttributes redirectAttributes,
+            HttpServletResponse response,
+            Locale locale
+    ) {
+        SensitiveResponseHeaders.preventCaching(response);
+        try {
+            occurrenceService.cancel(lessonId, lessonDate);
+            addOccurrenceSuccess(
+                    redirectAttributes,
+                    "scheduleCalendar.occurrence.cancel.success",
+                    locale
+            );
+        } catch (ScheduleValidationException exception) {
+            addOccurrenceError(redirectAttributes, locale);
+        }
+        return occurrenceRedirect(lessonId, lessonDate);
+    }
+
+    @PostMapping("/{lessonId}/occurrences/{lessonDate}/time")
+    String changeOccurrenceTime(
+            @PathVariable long lessonId,
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lessonDate,
+            @Valid @ModelAttribute("occurrenceTimeForm") OccurrenceTimeForm form,
+            BindingResult bindingResult,
+            RedirectAttributes redirectAttributes,
+            HttpServletResponse response,
+            Locale locale
+    ) {
+        SensitiveResponseHeaders.preventCaching(response);
+        if (bindingResult.hasErrors()) {
+            redirectAttributes.addFlashAttribute(
+                    "scheduleError",
+                    firstErrorOrFallback(
+                            bindingResult,
+                            "scheduleCalendar.occurrence.invalid",
+                            locale
+                    )
+            );
+            return occurrenceRedirect(lessonId, lessonDate);
+        }
+        try {
+            occurrenceService.changeTime(lessonId, lessonDate, form.getChangedStartTime());
+            addOccurrenceSuccess(
+                    redirectAttributes,
+                    "scheduleCalendar.occurrence.time.success",
+                    locale
+            );
+        } catch (ScheduleValidationException exception) {
+            addOccurrenceError(redirectAttributes, locale);
+        }
+        return occurrenceRedirect(lessonId, lessonDate);
+    }
+
+    @PostMapping("/{lessonId}/occurrences/{lessonDate}/restore")
+    String restoreOccurrence(
+            @PathVariable long lessonId,
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lessonDate,
+            RedirectAttributes redirectAttributes,
+            HttpServletResponse response,
+            Locale locale
+    ) {
+        SensitiveResponseHeaders.preventCaching(response);
+        try {
+            occurrenceService.restore(lessonId, lessonDate);
+            addOccurrenceSuccess(
+                    redirectAttributes,
+                    "scheduleCalendar.occurrence.restore.success",
+                    locale
+            );
+        } catch (ScheduleValidationException exception) {
+            addOccurrenceError(redirectAttributes, locale);
+        }
+        return occurrenceRedirect(lessonId, lessonDate);
     }
 
     @PostMapping("/{lessonId}/participations")
@@ -236,11 +349,44 @@ public class AdminRecurringLessonController {
         return participationRedirect(lessonId);
     }
 
+    @PostMapping("/{lessonId}/participations/{participationId}/cancel")
+    String cancelPlannedParticipation(
+            @PathVariable long lessonId,
+            @PathVariable long participationId,
+            RedirectAttributes redirectAttributes,
+            HttpServletResponse response,
+            Locale locale
+    ) {
+        SensitiveResponseHeaders.preventCaching(response);
+        try {
+            lessonService.cancelPlannedParticipation(lessonId, participationId);
+            redirectAttributes.addFlashAttribute(
+                    "scheduleSuccess",
+                    messages.get("schedule.participation.cancel.success", locale)
+            );
+        } catch (ScheduleValidationException exception) {
+            redirectAttributes.addFlashAttribute(
+                    "scheduleError",
+                    validationMessage(exception, locale)
+            );
+        }
+        return participationRedirect(lessonId);
+    }
+
     @ExceptionHandler(ScheduleNotFoundException.class)
     String notFound(HttpServletResponse response) {
         SensitiveResponseHeaders.preventCaching(response);
         response.setStatus(HttpStatus.NOT_FOUND.value());
         return "error/404";
+    }
+
+    @ExceptionHandler({
+            ScheduleValidationException.class,
+            MethodArgumentTypeMismatchException.class
+    })
+    void badRequest(HttpServletResponse response) throws IOException {
+        SensitiveResponseHeaders.preventCaching(response);
+        response.sendError(HttpStatus.BAD_REQUEST.value());
     }
 
     private void addLessonDetailPageModel(long lessonId, Model model) {
@@ -264,16 +410,23 @@ public class AdminRecurringLessonController {
             case PARTICIPATION_OUTSIDE_RULE -> "schedule.validation.participationOutsideRule";
             case PARTICIPATION_OVERLAP -> "schedule.validation.participationOverlap";
             case PARTICIPATION_ALREADY_ENDED -> "schedule.validation.participationAlreadyEnded";
+            case PARTICIPATION_NOT_PLANNED -> "schedule.validation.participationNotPlanned";
             case ENDED_RULE -> "schedule.validation.endedRule";
             case INVALID_EFFECTIVE_DATE -> "schedule.validation.effectiveDate";
             case SUPERSEDED_RULE -> "schedule.validation.supersededRule";
             case TODAY_LESSON_ALREADY_STARTED -> "schedule.validation.todayAlreadyStarted";
             case PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE ->
                     "schedule.validation.changeParticipationConflict";
-            case INVALID_EVENT, EVENT_NOT_IN_FUTURE, INVALID_EVENT_TARGETS,
-                    EVENT_ALREADY_STARTED -> "schedule.validation.invalid";
-            case INVALID_RULE -> "schedule.validation.invalid";
+            case OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE ->
+                    "schedule.validation.changeOccurrenceConflict";
+            case INVALID_OCCURRENCE -> "scheduleCalendar.occurrence.invalid";
+            default -> "schedule.validation.invalid";
         };
+        if (exception.getReason()
+                == ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE
+                && exception.getConflictDate() != null) {
+            return messages.get(key, locale, exception.getConflictDate());
+        }
         return messages.get(key, locale);
     }
 
@@ -320,18 +473,76 @@ public class AdminRecurringLessonController {
     }
 
     private String firstErrorOrFallback(BindingResult bindingResult, Locale locale) {
+        return firstErrorOrFallback(bindingResult, "schedule.validation.invalid", locale);
+    }
+
+    private String firstErrorOrFallback(
+            BindingResult bindingResult,
+            String fallbackKey,
+            Locale locale
+    ) {
         return bindingResult.getAllErrors().stream()
                 .map(error -> messages.get(error, locale))
                 .filter(message -> message != null && !message.isBlank())
                 .findFirst()
-                .orElseGet(() -> messages.get("schedule.validation.invalid", locale));
+                .orElseGet(() -> messages.get(fallbackKey, locale));
+    }
+
+    private void addOccurrenceSuccess(
+            RedirectAttributes redirectAttributes,
+            String messageKey,
+            Locale locale
+    ) {
+        redirectAttributes.addFlashAttribute(
+                "scheduleSuccess",
+                messages.get(messageKey, locale)
+        );
+    }
+
+    private void addOccurrenceError(RedirectAttributes redirectAttributes, Locale locale) {
+        redirectAttributes.addFlashAttribute(
+                "scheduleError",
+                messages.get("scheduleCalendar.occurrence.invalid", locale)
+        );
     }
 
     private static String detailRedirect(long lessonId) {
         return "redirect:/admin/schedule/lessons/" + lessonId;
     }
 
+    private static String lessonDetailReturnTo(long lessonId, LocalDate date) {
+        String path = "/admin/schedule/lessons/" + lessonId;
+        return date == null ? path : path + "?date=" + date;
+    }
+
+    private static String calendarReturnTo(LocalDate date) {
+        return date == null ? "/admin/schedule" : "/admin/schedule?date=" + date;
+    }
+
+    private static String occurrenceRedirect(long lessonId, LocalDate lessonDate) {
+        if (lessonDate.getYear() < 1000 || lessonDate.getYear() > 9999) {
+            return detailRedirect(lessonId);
+        }
+        return "redirect:" + lessonDetailReturnTo(lessonId, lessonDate)
+                + "#lesson-occurrence";
+    }
+
     private static String participationRedirect(long lessonId) {
         return detailRedirect(lessonId) + "#participations";
+    }
+
+    public static final class OccurrenceTimeForm {
+
+        @NotNull(message = "{validation.scheduleOccurrence.time.required}")
+        @DateTimeFormat(iso = DateTimeFormat.ISO.TIME)
+        private LocalTime changedStartTime;
+
+        public LocalTime getChangedStartTime() {
+            return changedStartTime;
+        }
+
+        public void setChangedStartTime(LocalTime changedStartTime) {
+            this.changedStartTime = changedStartTime;
+        }
     }
 }

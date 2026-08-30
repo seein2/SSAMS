@@ -21,6 +21,34 @@
 
     bindPanels('targetScope', 'data-target-scope-panel');
 
+    const eventDate = document.querySelector('input[name="eventDate"]');
+    const closureConfirmationPanel = document.querySelector(
+        '[data-closure-confirmation-panel]'
+    );
+    if (eventDate && closureConfirmationPanel) {
+        const clearStaleClosureConfirmation = () => {
+            if (eventDate.value === closureConfirmationPanel.dataset.closureDate) {
+                return;
+            }
+            const confirmation = closureConfirmationPanel.querySelector(
+                '[data-closure-confirmed]'
+            );
+            const confirmedDate = closureConfirmationPanel.querySelector(
+                '[data-closure-confirmed-date]'
+            );
+            if (confirmation) {
+                confirmation.checked = false;
+            }
+            if (confirmedDate) {
+                confirmedDate.value = '';
+            }
+            closureConfirmationPanel.disabled = true;
+            closureConfirmationPanel.hidden = true;
+        };
+        eventDate.addEventListener('change', clearStaleClosureConfirmation);
+        clearStaleClosureConfirmation();
+    }
+
     document.querySelectorAll('[data-event-target-selector]').forEach((selector) => {
         const checkboxes = Array.from(
             selector.querySelectorAll('[data-target-checkbox]')
