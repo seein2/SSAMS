@@ -7,6 +7,7 @@ import com.ssams.child.domain.Child;
 import com.ssams.child.repository.ChildRepository;
 import com.ssams.global.config.JpaAuditingConfig;
 import com.ssams.schedule.domain.RecurringLesson;
+import com.ssams.schedule.domain.RecurringLessonOccurrence;
 import com.ssams.schedule.domain.RecurringLessonParticipation;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,9 @@ class RecurringLessonPersistenceTest {
 
     @Autowired
     RecurringLessonParticipationRepository participationRepository;
+
+    @Autowired
+    RecurringLessonOccurrenceRepository occurrenceRepository;
 
     @Autowired
     AppUserRepository appUserRepository;
@@ -128,6 +132,67 @@ class RecurringLessonPersistenceTest {
         assertThatThrownBy(entityManager::flush)
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("fk_recurring_lesson_participation_child");
+    }
+
+    @Test
+    void occurrencePersistsStatusTimeAndRejectsDuplicateLessonDate() {
+        // given: 월요일 반복수업의 9월 14일 회차를 18시로 변경한 저장 예외
+        RecurringLesson lesson = lessonRepository.save(RecurringLesson.create(
+                LocalDate.of(2026, 9, 1),
+                null,
+                LocalTime.of(17, 0),
+                Set.of(DayOfWeek.MONDAY)
+        ));
+        RecurringLessonOccurrence changed = RecurringLessonOccurrence.create(
+                lesson,
+                LocalDate.of(2026, 9, 14)
+        );
+        changed.changeStartTime(LocalTime.of(18, 0));
+        occurrenceRepository.save(changed);
+        entityManager.flush();
+        entityManager.clear();
+
+        // when: 같은 수업·날짜에 취소 예외를 한 행 더 저장
+        RecurringLessonOccurrence duplicate = RecurringLessonOccurrence.create(
+                lessonRepository.getReferenceById(lesson.getId()),
+                LocalDate.of(2026, 9, 14)
+        );
+        duplicate.cancel();
+
+        // then: 상태·변경시각은 계약대로 저장되고 복합 유일 제약이 중복을 거부
+        RecurringLessonOccurrence stored = occurrenceRepository
+                .findById(changed.getId())
+                .orElseThrow();
+        assertThat(stored.getStatus())
+                .isEqualTo(RecurringLessonOccurrence.Status.TIME_CHANGED);
+        assertThat(stored.getChangedStartTime()).isEqualTo(LocalTime.of(18, 0));
+        assertThatThrownBy(() -> occurrenceRepository.saveAndFlush(duplicate))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uk_recurring_lesson_occurrence_lesson_date");
+    }
+
+    @Test
+    void databaseRejectsTimeChangedOccurrenceWithoutChangedTime() {
+        // given: 저장된 반복수업과 TIME_CHANGED 상태이나 변경시각이 없는 원시 행
+        RecurringLesson lesson = lessonRepository.save(RecurringLesson.create(
+                LocalDate.of(2026, 9, 1),
+                null,
+                LocalTime.of(17, 0),
+                Set.of(DayOfWeek.MONDAY)
+        ));
+        entityManager.flush();
+
+        // when: JPA 도메인 규칙을 우회해 잘못된 상태 조합을 직접 삽입
+        // then: DB CHECK 제약이 변경시각 없는 TIME_CHANGED 행을 거부
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO recurring_lesson_occurrence (
+                    recurring_lesson_id, lesson_date, status, changed_start_time,
+                    created_at, updated_at
+                ) VALUES (?, '2026-09-14', 'TIME_CHANGED', NULL,
+                    UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+                """, lesson.getId()))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("chk_recurring_lesson_occurrence_changed_time");
     }
 
     private Child saveChild() {
