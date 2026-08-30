@@ -508,7 +508,6 @@ class ScheduleEventServiceIntegrationTest {
         setChildCreatedAt(exact.getId(), "2026-09-10 01:00:00.000000");
         setChildCreatedAt(selectedAfter.getId(), "2026-09-10 01:00:00.000001");
         setChildCreatedAt(unselectedAfter.getId(), "2026-09-10 01:00:00.000001");
-        setChildStatus(selectedAfter.getId(), ChildStatus.INACTIVE);
 
         // when: 같은 KST 날짜 범위에서 각 학생에게 보일 일정을 조회
         assertThat(eventRepository.findAllInRange(
@@ -527,7 +526,7 @@ class ScheduleEventServiceIntegrationTest {
                 selectedAfter.getId()
         );
 
-        // then: UTC created_at 경계를 정확히 해석해 시작 정각까지 등록한 ACTIVE 학생을 포함
+        // then: UTC created_at 경계를 정확히 해석하고 선택한 ACTIVE 학생만 별도로 포함
         assertThat(beforeOption.createdAt())
                 .isEqualTo(Instant.parse("2026-09-10T00:59:59.999999Z"));
         assertThat(exactOption.createdAt())
@@ -559,6 +558,29 @@ class ScheduleEventServiceIntegrationTest {
         List<Long> pastIds = eventIdsFor(child);
 
         // then: 미래 조회에서는 제외하지만 시작 후에는 등록 당시 대상 이력을 유지
+        assertThat(futureIds).isEmpty();
+        assertThat(pastIds).containsExactly(eventId);
+    }
+
+    @Test
+    void selectedEventExcludesInactiveChildWhileFutureButKeepsPastHistory() {
+        // given: 선택 일정의 대상으로 저장된 뒤 INACTIVE가 된 학생과 미래 일정
+        Child child = saveChild("선택 이력 보존 학생", ChildStatus.ACTIVE);
+        long eventId = eventService.create(command(
+                "선택 공지",
+                TODAY,
+                LocalTime.of(10, 0),
+                TargetScope.SELECTED,
+                child.getId()
+        ));
+        setChildStatus(child.getId(), ChildStatus.INACTIVE);
+
+        // when: 미래 상태에서 조회한 뒤 일정 시작 시각을 과거로 옮겨 다시 조회
+        List<Long> futureIds = eventIdsFor(child);
+        setEventStartAt(eventId, "2026-09-09 23:30:00.000000");
+        List<Long> pastIds = eventIdsFor(child);
+
+        // then: 미래 일정에서는 제외하고 이미 지난 일정의 선택 대상 이력은 유지
         assertThat(futureIds).isEmpty();
         assertThat(pastIds).containsExactly(eventId);
     }

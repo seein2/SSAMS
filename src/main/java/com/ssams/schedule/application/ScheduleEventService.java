@@ -344,13 +344,15 @@ public class ScheduleEventService {
     private static boolean isVisibleToChild(
             ScheduleEvent event,
             ChildScheduleOption child,
-        Instant now
+            Instant now
     ) {
+        boolean futureEvent = now.isBefore(event.getStartAt());
+        if (futureEvent && child.status() != ChildStatus.ACTIVE) {
+            return false;
+        }
         if (event.getTargetScope() == TargetScope.ALL) {
             boolean registeredByStart = !child.createdAt().isAfter(event.getStartAt());
-            boolean futureEvent = now.isBefore(event.getStartAt());
-            return registeredByStart
-                    && (!futureEvent || child.status() == ChildStatus.ACTIVE);
+            return registeredByStart;
         }
         return event.getSelectedChildIds().contains(child.id());
     }
