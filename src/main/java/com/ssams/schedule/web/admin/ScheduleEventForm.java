@@ -34,6 +34,11 @@ public final class ScheduleEventForm {
             @Positive(message = "{validation.scheduleEvent.target.invalid}") Long>
             selectedChildIds = new ArrayList<>();
 
+    private boolean closureConfirmed;
+
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate closureConfirmedDate;
+
     public String getTitle() {
         return title;
     }
@@ -76,13 +81,31 @@ public final class ScheduleEventForm {
                 : new ArrayList<>(selectedChildIds);
     }
 
+    public boolean isClosureConfirmed() {
+        return closureConfirmed;
+    }
+
+    public void setClosureConfirmed(boolean closureConfirmed) {
+        this.closureConfirmed = closureConfirmed;
+    }
+
+    public LocalDate getClosureConfirmedDate() {
+        return closureConfirmedDate;
+    }
+
+    public void setClosureConfirmedDate(LocalDate closureConfirmedDate) {
+        this.closureConfirmedDate = closureConfirmedDate;
+    }
+
     public ScheduleEventCommand toCommand() {
         return new ScheduleEventCommand(
                 normalizedTitle(),
                 eventDate,
                 startTime,
                 targetScope,
-                selectedChildIds == null ? List.of() : List.copyOf(selectedChildIds)
+                selectedChildIds == null ? List.of() : List.copyOf(selectedChildIds),
+                closureConfirmed,
+                closureConfirmedDate
         );
     }
 

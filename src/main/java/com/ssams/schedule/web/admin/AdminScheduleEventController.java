@@ -4,6 +4,7 @@ import com.ssams.child.application.ChildScheduleOption;
 import com.ssams.child.domain.ChildStatus;
 import com.ssams.global.i18n.LocalizedMessages;
 import com.ssams.global.web.SensitiveResponseHeaders;
+import com.ssams.schedule.application.FacilityClosureService;
 import com.ssams.schedule.application.ScheduleEventService;
 import com.ssams.schedule.application.ScheduleEventService.EventDetail;
 import com.ssams.schedule.application.ScheduleNotFoundException;
@@ -43,13 +44,16 @@ public class AdminScheduleEventController {
     private static final String EDIT_VIEW = "schedule/admin/events/edit";
 
     private final ScheduleEventService eventService;
+    private final FacilityClosureService closureService;
     private final LocalizedMessages messages;
 
     public AdminScheduleEventController(
             ScheduleEventService eventService,
+            FacilityClosureService closureService,
             LocalizedMessages messages
     ) {
         this.eventService = eventService;
+        this.closureService = closureService;
         this.messages = messages;
     }
 
@@ -178,12 +182,12 @@ public class AdminScheduleEventController {
             Locale locale
     ) {
         SensitiveResponseHeaders.preventCaching(response);
-        eventService.hide(eventId);
+        LocalDate eventDate = eventService.hide(eventId);
         redirectAttributes.addFlashAttribute(
-                "scheduleEventSuccess",
+                "scheduleSuccess",
                 messages.get("scheduleEvent.detail.hide.success", locale)
         );
-        return "redirect:/admin/schedule/events";
+        return calendarRedirect(eventDate);
     }
 
     @ExceptionHandler(ScheduleNotFoundException.class)
@@ -205,6 +209,7 @@ public class AdminScheduleEventController {
                 "activeSelectedTargetCount",
                 activeSelectedTargetCount(model, activeTargetOptions)
         );
+        addClosureWarning(model);
     }
 
     private static String createLanguageReturnTo(Model model) {
@@ -216,7 +221,7 @@ public class AdminScheduleEventController {
         return "/admin/schedule/events/new?date=" + form.getEventDate();
     }
 
-    private static void addEditPageModel(Model model, EventDetail event) {
+    private void addEditPageModel(Model model, EventDetail event) {
         model.addAttribute("event", event);
         model.addAttribute(
                 "inactiveSelectedTargets",
@@ -229,6 +234,29 @@ public class AdminScheduleEventController {
                 activeSelectedTargetCount(model, event.activeTargetOptions())
         );
         addEnumOptions(model);
+        addClosureWarning(model);
+    }
+
+    private void addClosureWarning(Model model) {
+        Object formAttribute = model.getAttribute(FORM_ATTRIBUTE);
+        if (!(formAttribute instanceof ScheduleEventForm form)
+                || form.getEventDate() == null
+                || form.getEventDate().getYear() < 1000
+                || form.getEventDate().getYear() > 9999) {
+            model.addAttribute("activeClosures", List.of());
+            return;
+        }
+
+        List<FacilityClosureService.ActiveClosure> activeClosures =
+                closureService.findActiveOn(form.getEventDate());
+        if (activeClosures.isEmpty()) {
+            form.setClosureConfirmed(false);
+            form.setClosureConfirmedDate(null);
+        } else if (!form.getEventDate().equals(form.getClosureConfirmedDate())) {
+            form.setClosureConfirmed(false);
+            form.setClosureConfirmedDate(form.getEventDate());
+        }
+        model.addAttribute("activeClosures", activeClosures);
     }
 
     private static void addEnumOptions(Model model) {
@@ -265,6 +293,8 @@ public class AdminScheduleEventController {
             case EVENT_NOT_IN_FUTURE -> "scheduleEvent.validation.future";
             case INVALID_EVENT_TARGETS -> "scheduleEvent.validation.targetScope";
             case EVENT_ALREADY_STARTED -> "scheduleEvent.validation.started";
+            case CLOSURE_CONFIRMATION_REQUIRED ->
+                    "scheduleEvent.validation.closureConfirmation";
             case INVALID_EVENT -> "scheduleEvent.validation.invalid";
             default -> "scheduleEvent.validation.invalid";
         };
@@ -285,6 +315,10 @@ public class AdminScheduleEventController {
 
     private static String detailRedirect(long eventId) {
         return "redirect:/admin/schedule/events/" + eventId;
+    }
+
+    private static String calendarRedirect(LocalDate eventDate) {
+        return "redirect:/admin/schedule?date=" + eventDate;
     }
 
     private static long activeSelectedTargetCount(

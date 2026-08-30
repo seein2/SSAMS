@@ -26,6 +26,8 @@ public class LanguageController {
             "/invitations/complete/account",
             "/admin",
             "/admin/children/new",
+            "/admin/schedule",
+            "/admin/schedule/closures",
             "/admin/schedule/lessons",
             "/admin/schedule/lessons/new",
             "/admin/schedule/events",
@@ -45,6 +47,12 @@ public class LanguageController {
     );
     private static final Pattern SCHEDULE_EVENT_CREATE_PATH = Pattern.compile(
             "/admin/schedule/events/new\\?date=\\d{4}-\\d{2}-\\d{2}"
+    );
+    private static final Pattern ADMIN_SCHEDULE_PATH = Pattern.compile(
+            "/admin/schedule\\?date=\\d{4}-\\d{2}-\\d{2}"
+    );
+    private static final Pattern ADMIN_SCHEDULE_CLOSURE_PATH = Pattern.compile(
+            "/admin/schedule/closures\\?date=\\d{4}-\\d{2}-\\d{2}"
     );
 
     private final LanguageSession languageSession;
@@ -94,6 +102,8 @@ public class LanguageController {
         if (SAFE_RETURN_PATHS.contains(returnTo)
                 || CHILD_DASHBOARD_PATH.matcher(returnTo).matches()
                 || RECURRING_LESSON_PATH.matcher(returnTo).matches()
+                || ADMIN_SCHEDULE_CLOSURE_PATH.matcher(returnTo).matches()
+                || ADMIN_SCHEDULE_PATH.matcher(returnTo).matches()
                 || SCHEDULE_EVENT_CREATE_PATH.matcher(returnTo).matches()
                 || SCHEDULE_EVENT_PATH.matcher(returnTo).matches()) {
             return returnTo;

@@ -139,9 +139,11 @@ public class ScheduleEventService {
     }
 
     @Transactional
-    public void hide(long eventId) {
+    public LocalDate hide(long eventId) {
         ScheduleEvent event = lockActiveEvent(eventId);
+        LocalDate eventDate = businessStart(event.getStartAt()).toLocalDate();
         event.hide();
+        return eventDate;
     }
 
     @Transactional(readOnly = true)
