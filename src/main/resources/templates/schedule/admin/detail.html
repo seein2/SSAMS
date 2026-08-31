@@ -55,6 +55,9 @@
             <a class="button primary" th:if="${lesson.managementAllowed}"
                th:href="@{/admin/schedule/lessons/{id}/edit(id=${lesson.id})}"
                th:text="#{schedule.detail.edit}">이후 수업 변경</a>
+            <a class="button danger" th:if="${lesson.managementAllowed}"
+               th:href="@{/admin/schedule/lessons/{id}/end(id=${lesson.id})}"
+               th:text="#{schedule.detail.end}">수업 종료</a>
             <a class="button secondary" th:href="${scheduleLessonReturnTo}"
                th:text="${scheduleLessonReturnsToCalendar} ? #{schedule.backToCalendar} : #{schedule.backToList}">수업 관리로 돌아가기</a>
         </div>

@@ -30,24 +30,35 @@
 
         <ul class="schedule-list" th:unless="${#lists.isEmpty(lessons)}">
             <li th:each="lesson : ${lessons}">
-                <a class="schedule-list-link"
-                   th:href="@{/admin/schedule/lessons/{id}(id=${lesson.id})}">
-                    <span class="schedule-list-title">
-                        <span th:each="weekday, state : ${lesson.weekdays}">
-                            <span th:text="#{schedule.weekday.__${weekday}__}">월</span><span
-                                th:unless="${state.last}"> · </span>
+                <article class="schedule-list-item">
+                    <a class="schedule-list-link"
+                       th:href="@{/admin/schedule/lessons/{id}(id=${lesson.id})}">
+                        <span class="schedule-list-title">
+                            <span th:each="weekday, state : ${lesson.weekdays}">
+                                <span th:text="#{schedule.weekday.__${weekday}__}">월</span><span
+                                    th:unless="${state.last}"> · </span>
+                            </span>
+                            <span th:text="${' ' + #temporals.format(lesson.startTime, 'HH:mm')}"> 17:00</span>
                         </span>
-                        <span th:text="${' ' + #temporals.format(lesson.startTime, 'HH:mm')}"> 17:00</span>
-                    </span>
-                    <span class="schedule-list-meta">
-                        <span th:text="${lesson.startDate}">2026-09-01</span>
-                        <span class="visually-hidden" th:text="#{schedule.period.to}">부터</span>
-                        <span aria-hidden="true"> — </span>
-                        <span th:text="${lesson.endDate == null ? #messages.msg('schedule.period.unbounded') : lesson.endDate}">무기한</span>
-                        <span class="status-pill"
-                              th:text="#{schedule.lesson.lifecycle.__${lesson.lifecycle}__}">진행 중</span>
-                    </span>
-                </a>
+                        <span class="schedule-list-meta">
+                            <span th:text="${lesson.startDate}">2026-09-01</span>
+                            <span class="visually-hidden" th:text="#{schedule.period.to}">부터</span>
+                            <span aria-hidden="true"> — </span>
+                            <span th:text="${lesson.endDate == null ? #messages.msg('schedule.period.unbounded') : lesson.endDate}">무기한</span>
+                            <span class="status-pill"
+                                  th:text="#{schedule.lesson.lifecycle.__${lesson.lifecycle}__}">진행 중</span>
+                        </span>
+                    </a>
+                    <div class="schedule-list-actions"
+                         th:if="${lesson.lifecycle.name() != 'ENDED'}">
+                        <a class="button secondary"
+                           th:href="@{/admin/schedule/lessons/{id}/edit(id=${lesson.id})}"
+                           th:text="#{schedule.list.edit}">변경</a>
+                        <a class="button danger"
+                           th:href="@{/admin/schedule/lessons/{id}/end(id=${lesson.id})}"
+                           th:text="#{schedule.list.end}">수업 종료</a>
+                    </div>
+                </article>
             </li>
         </ul>
 

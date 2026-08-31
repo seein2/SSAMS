@@ -17,6 +17,8 @@ import com.ssams.schedule.repository.RecurringLessonParticipationRepository;
 import com.ssams.schedule.repository.RecurringLessonRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -144,6 +146,10 @@ class AdminRecurringLessonWebIntegrationTest {
                         .param("startTime", "17:00")
                         .param("effectiveDate", "2026-09-11"))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(post(LIST_PATH + "/1/end")
+                        .with(admin())
+                        .param("lastOperationDate", "2026-09-11"))
+                .andExpect(status().isForbidden());
         mockMvc.perform(post(LIST_PATH + "/1/participations")
                         .with(admin())
                         .param("childId", "1")
@@ -229,7 +235,11 @@ class AdminRecurringLessonWebIntegrationTest {
         assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .contains(
                         "href=\"" + LIST_PATH + "/" + active.getId() + "\"",
+                        "href=\"" + LIST_PATH + "/" + active.getId() + "/edit\"",
+                        "href=\"" + LIST_PATH + "/" + active.getId() + "/end\"",
                         "href=\"" + LIST_PATH + "/" + upcoming.getId() + "\"",
+                        "href=\"" + LIST_PATH + "/" + upcoming.getId() + "/edit\"",
+                        "href=\"" + LIST_PATH + "/" + upcoming.getId() + "/end\"",
                         "href=\"" + LIST_PATH + "/" + ended.getId() + "\"",
                         ">예정</span>",
                         ">진행 중</span>",
@@ -237,6 +247,8 @@ class AdminRecurringLessonWebIntegrationTest {
                 )
                 .doesNotContain(
                         "href=\"" + LIST_PATH + "/" + superseded.getId() + "\"",
+                        "href=\"" + LIST_PATH + "/" + ended.getId() + "/edit\"",
+                        "href=\"" + LIST_PATH + "/" + ended.getId() + "/end\"",
                         ">변경 전 규칙</span>"
                 );
     }
@@ -300,6 +312,12 @@ class AdminRecurringLessonWebIntegrationTest {
                 .andExpect(content().string(containsString("17:00")))
                 .andExpect(content().string(containsString("2026-09-01")))
                 .andExpect(content().string(containsString("2026-12-31")))
+                .andExpect(content().string(containsString(
+                        "href=\"" + LIST_PATH + "/" + lessonId + "/edit\""
+                )))
+                .andExpect(content().string(containsString(
+                        "href=\"" + LIST_PATH + "/" + lessonId + "/end\""
+                )))
                 .andExpect(content().string(containsString("수업 관리로 돌아가기")))
                 .andExpect(content().string(not(containsString("회차 저장 방식"))))
                 .andExpect(content().string(containsString("name=\"_csrf\"")));
@@ -332,12 +350,152 @@ class AdminRecurringLessonWebIntegrationTest {
                 .containsOnlyOnce("<dt>시간</dt>")
                 .contains(
                         "<dd>17:00</dd>",
+                        "href=\"" + LIST_PATH + "/" + lessonId + "/edit\"",
+                        "href=\"" + LIST_PATH + "/" + lessonId + "/end\"",
                         ">휴강</button>",
                         "id=\"changedStartTime\" type=\"time\"",
                         "step=\"60\"",
                         "value=\"17:00\""
                 )
                 .doesNotContain(">되돌리기</button>", "<select id=\"changedStartTime\"");
+    }
+
+    @Test
+    void lessonEndFormProvidesSafeDateMinimumAndSubmissionProtection() throws Exception {
+        // given: 오늘 진행 중이며 기존 종료일이 2026년 12월 31일인 반복수업
+        long lessonId = createLesson();
+
+        // when: ADMIN이 수업 종료 화면을 조회
+        var result = mockMvc.perform(get(LIST_PATH + "/" + lessonId + "/end")
+                        .locale(Locale.KOREAN)
+                        .with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("schedule/admin/end"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(model().attribute(
+                        "recurringLessonEndForm",
+                        hasProperty("lastOperationDate", is(LocalDate.of(2026, 12, 31)))
+                ))
+                .andReturn();
+
+        // then: 기존 종료일을 기본값으로 두되 연장을 허용하고 KST 오늘을 최솟값으로 제공하며 제출을 보호
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains(
+                        "action=\"" + LIST_PATH + "/" + lessonId + "/end\"",
+                        "id=\"lastOperationDate\" type=\"date\"",
+                        "value=\"2026-12-31\"",
+                        "min=\"2026-09-10\"",
+                        "data-submit-once",
+                        "data-submit-status-target=\"lesson-end-status\"",
+                        "data-confirm-message=\"선택한 날짜를 이 수업의 마지막 운영일로 지정할까요?\"",
+                        "name=\"_csrf\""
+                )
+                .doesNotContain("max=\"");
+    }
+
+    @Test
+    void adminEndsLessonWithPostRedirectGetWithoutDeletingHistory() throws Exception {
+        // given: 종료일이 없는 진행 중 반복수업
+        long lessonId = lessonService.create(new RecurringLessonCommand(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                null
+        ));
+        long lessonCount = lessonRepository.count();
+
+        // when: ADMIN이 9월 30일을 마지막 운영일로 제출
+        var result = mockMvc.perform(post(LIST_PATH + "/" + lessonId + "/end")
+                        .locale(Locale.KOREAN)
+                        .with(admin())
+                        .with(csrf())
+                        .param("lastOperationDate", "2026-09-30"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(LIST_PATH + "/" + lessonId))
+                .andReturn();
+
+        // then: 같은 수업 행에 종료일만 기록하고 PRG 상세에서 성공 메시지를 표시
+        assertThat(lessonRepository.count()).isEqualTo(lessonCount);
+        assertThat(lessonRepository.findById(lessonId).orElseThrow().getEndDate())
+                .isEqualTo(LocalDate.of(2026, 9, 30));
+        mockMvc.perform(get(LIST_PATH + "/" + lessonId)
+                        .with(admin())
+                        .flashAttrs(result.getFlashMap()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("수업의 마지막 운영일을 기록했습니다")))
+                .andExpect(content().string(containsString("2026-09-30")));
+    }
+
+    @ParameterizedTest(name = "[{index}] 잘못된 마지막 운영일 {0}")
+    @CsvSource({
+            "not-a-date, 마지막 운영일을 다시 입력해 주세요",
+            "2026-09-09, 마지막 운영일은 수업 시작일 이상이고 오늘 또는 이후"
+    })
+    void invalidLessonEndDateKeepsInputAndDoesNotChangeLesson(
+            String submittedDate,
+            String expectedMessage
+    ) throws Exception {
+        // given: 종료일이 없는 진행 중 반복수업과 형식 또는 허용 범위를 벗어난 마지막 운영일
+        long lessonId = lessonService.create(new RecurringLessonCommand(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                null
+        ));
+
+        // when: ADMIN이 잘못된 마지막 운영일로 수업 종료를 제출
+        var result = mockMvc.perform(post(LIST_PATH + "/" + lessonId + "/end")
+                        .locale(Locale.KOREAN)
+                        .with(admin())
+                        .with(csrf())
+                        .param("lastOperationDate", submittedDate))
+                .andExpect(status().isOk())
+                .andExpect(view().name("schedule/admin/end"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andReturn();
+
+        // then: 같은 폼에 안전한 현지화 오류와 입력값을 보존하고 수업 종료일은 변경하지 않음
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains(expectedMessage, "value=\"" + submittedDate + "\"")
+                .doesNotContain("ScheduleValidationException", "Failed to convert");
+        assertThat(lessonRepository.findById(lessonId).orElseThrow().getEndDate()).isNull();
+    }
+
+    @Test
+    void participationConflictKeepsLessonEndInputAndHistoryUnchanged() throws Exception {
+        // given: 10월 1일부터 참여하는 학생이 있는 종료일 없는 진행 중 반복수업
+        Child child = saveChild("종료 충돌 학생", ChildStatus.ACTIVE);
+        long lessonId = lessonService.create(new RecurringLessonCommand(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                null
+        ));
+        long participationId = lessonService.enroll(
+                lessonId,
+                child.getId(),
+                LocalDate.of(2026, 10, 1)
+        );
+
+        // when: ADMIN이 참여 시작 전인 9월 30일로 수업 종료를 제출
+        var result = mockMvc.perform(post(LIST_PATH + "/" + lessonId + "/end")
+                        .locale(Locale.KOREAN)
+                        .with(admin())
+                        .with(csrf())
+                        .param("lastOperationDate", "2026-09-30"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("schedule/admin/end"))
+                .andReturn();
+
+        // then: 참여 충돌 안내와 입력 날짜를 보존하며 수업과 참여 이력을 전혀 변경하지 않음
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains(
+                        "마지막 운영일 뒤까지 이어지는 학생 참여기간이 있습니다",
+                        "value=\"2026-09-30\""
+                )
+                .doesNotContain("ScheduleValidationException");
+        assertThat(lessonRepository.findById(lessonId).orElseThrow().getEndDate()).isNull();
+        assertThat(participationRepository.findById(participationId)).isPresent();
     }
 
     @Test
@@ -727,10 +885,17 @@ class AdminRecurringLessonWebIntegrationTest {
                         LIST_PATH + "/" + replacementId
                 )))
                 .andExpect(content().string(not(containsString("이후 수업 변경"))))
+                .andExpect(content().string(not(containsString(
+                        "href=\"" + LIST_PATH + "/" + lessonId + "/end\""
+                ))))
                 .andExpect(content().string(not(containsString("name=\"childId\""))));
         mockMvc.perform(get(LIST_PATH + "/" + lessonId + "/edit").with(admin()))
                 .andExpect(status().isNotFound())
                 .andExpect(view().name("error/404"));
+        mockMvc.perform(get(LIST_PATH + "/" + lessonId + "/end").with(admin()))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("error/404"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
     }
 
     @Test
@@ -747,7 +912,7 @@ class AdminRecurringLessonWebIntegrationTest {
     }
 
     @Test
-    void endedLessonEditRequestsReturnNotFoundInsteadOfImpossibleForm() throws Exception {
+    void endedLessonManagementRequestsReturnNotFoundInsteadOfImpossibleForms() throws Exception {
         // given: KST 오늘보다 전에 종료된 과거 반복수업
         long lessonId = lessonService.create(new RecurringLessonCommand(
                 Set.of(DayOfWeek.MONDAY),
@@ -756,9 +921,21 @@ class AdminRecurringLessonWebIntegrationTest {
                 LocalDate.of(2026, 8, 31)
         ));
 
-        // when: ADMIN이 과거 수업의 수정 화면을 조회하고 잘못된 수정값을 직접 제출
-        // then: GET과 검증 오류 POST 모두 불가능한 수정 폼 대신 공통 404를 반환
+        // when: ADMIN이 과거 수업의 상세·수정·종료 화면을 조회하고 잘못된 수정값을 직접 제출
+        // then: 상세에는 관리 동작이 없고 수정·종료 요청은 불가능한 폼 대신 공통 404를 반환
+        mockMvc.perform(get(LIST_PATH + "/" + lessonId).with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(
+                        "href=\"" + LIST_PATH + "/" + lessonId + "/edit\""
+                ))))
+                .andExpect(content().string(not(containsString(
+                        "href=\"" + LIST_PATH + "/" + lessonId + "/end\""
+                ))));
         mockMvc.perform(get(LIST_PATH + "/" + lessonId + "/edit").with(admin()))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("error/404"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
+        mockMvc.perform(get(LIST_PATH + "/" + lessonId + "/end").with(admin()))
                 .andExpect(status().isNotFound())
                 .andExpect(view().name("error/404"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));

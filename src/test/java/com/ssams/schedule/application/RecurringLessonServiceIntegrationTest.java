@@ -44,8 +44,11 @@ import java.util.concurrent.TimeUnit;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.CHILD_NOT_ACTIVE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.DUPLICATE_LESSON_SLOT;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.ENDED_RULE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_LESSON_END_DATE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_LESSON_END;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_CONFLICTS_WITH_LESSON_END;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_NOT_PLANNED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_OVERLAP;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.TODAY_LESSON_ALREADY_STARTED;
@@ -520,7 +523,7 @@ class RecurringLessonServiceIntegrationTest {
     }
 
     @Test
-    void endedLessonRejectsNewAndExistingParticipationChanges() {
+    void endedLessonRejectsAllManagementChanges() {
         // given: 종료된 반복수업에 개별 종료일 없이 보존된 참여 이력과 새 ACTIVE 학생
         Child existingChild = saveChild("종료 수업 기존 학생", ChildStatus.ACTIVE);
         Child newChild = saveChild("종료 수업 새 학생", ChildStatus.ACTIVE);
@@ -540,8 +543,8 @@ class RecurringLessonServiceIntegrationTest {
                 )
         ).getId();
 
-        // when: 종료된 수업에 새 학생을 추가하고 기존 참여 종료일을 기록하려고 시도
-        // then: 두 변경 모두 종료 규칙 검증으로 거부되고 보존된 참여 이력이 바뀌지 않음
+        // when: 종료된 수업에 학생 추가, 참여 종료, 수업 종료일 재지정을 각각 시도
+        // then: 세 변경 모두 종료 규칙 검증으로 거부되고 보존된 수업과 참여 이력이 바뀌지 않음
         assertThatThrownBy(() -> lessonService.enroll(
                 lessonId,
                 newChild.getId(),
@@ -558,6 +561,15 @@ class RecurringLessonServiceIntegrationTest {
                 ScheduleValidationException.class,
                 exception -> assertThat(exception.getReason()).isEqualTo(ENDED_RULE)
         );
+        assertThatThrownBy(() -> lessonService.endLesson(
+                lessonId,
+                TODAY
+        )).isInstanceOfSatisfying(
+                ScheduleValidationException.class,
+                exception -> assertThat(exception.getReason()).isEqualTo(ENDED_RULE)
+        );
+        assertThat(lessonRepository.findById(lessonId).orElseThrow().getEndDate())
+                .isEqualTo(LocalDate.of(2026, 8, 31));
         assertThat(participationRepository.findAll())
                 .singleElement()
                 .extracting(RecurringLessonParticipation::getEndDate)
@@ -964,7 +976,206 @@ class RecurringLessonServiceIntegrationTest {
     }
 
     @Test
-    void supersededRuleRejectsFurtherParticipationAndRuleChanges() {
+    void endLessonClipsEffectiveParticipationWithoutDeletingStoredHistory() {
+        // given: 열린 참여기간과 종료일 당일의 시간 변경 회차가 있는 무기한 월요일 수업
+        Child child = saveChild("종료 이력 학생", ChildStatus.ACTIVE);
+        long lessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                null
+        );
+        long participationId = lessonService.enroll(
+                lessonId,
+                child.getId(),
+                LocalDate.of(2026, 9, 1)
+        );
+        LocalDate changedOccurrenceDate = LocalDate.of(2026, 9, 21);
+        occurrenceService.changeTime(
+                lessonId,
+                changedOccurrenceDate,
+                LocalTime.of(18, 0)
+        );
+
+        // when: 변경 회차 당일인 9월 21일을 포함 경계인 마지막 운영일로 지정
+        lessonService.endLesson(lessonId, changedOccurrenceDate);
+
+        // then: 수업 유효 종료만 잘리고 열린 참여행과 기존 회차 예외 행은 원형 그대로 보존
+        assertThat(lessonRepository.findById(lessonId).orElseThrow().getEndDate())
+                .isEqualTo(changedOccurrenceDate);
+        RecurringLessonParticipation participation = participationRepository
+                .findById(participationId)
+                .orElseThrow();
+        assertThat(participation.getEndDate()).isNull();
+        assertThat(participation.getRecurringLesson().getId()).isEqualTo(lessonId);
+        assertThat(occurrenceRepository.findAll())
+                .singleElement()
+                .satisfies(occurrence -> {
+                    assertThat(occurrence.getLessonDate()).isEqualTo(changedOccurrenceDate);
+                    assertThat(occurrence.getStatus())
+                            .isEqualTo(RecurringLessonOccurrence.Status.TIME_CHANGED);
+                    assertThat(occurrence.getChangedStartTime()).isEqualTo(LocalTime.of(18, 0));
+                });
+        assertThat(lessonService.findDetail(lessonId).participations())
+                .singleElement()
+                .extracting(RecurringLessonService.ParticipationPeriod::effectiveEndDate)
+                .isEqualTo(changedOccurrenceDate);
+    }
+
+    @Test
+    void endLessonRejectsParticipationStartingAfterLastOperationDate() {
+        // given: 10월 5일부터 시작할 열린 참여 예정이 있는 무기한 월요일 수업
+        Child child = saveChild("미래 참여 학생", ChildStatus.ACTIVE);
+        long lessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                null
+        );
+        long participationId = lessonService.enroll(
+                lessonId,
+                child.getId(),
+                LocalDate.of(2026, 10, 5)
+        );
+
+        // when: 참여 예정일보다 앞선 9월 30일에 수업을 종료
+        // then: 참여 충돌 전용 사유로 전체 요청을 거부하고 수업과 참여 예정 모두 유지
+        assertThatThrownBy(() -> lessonService.endLesson(
+                lessonId,
+                LocalDate.of(2026, 9, 30)
+        )).isInstanceOfSatisfying(
+                ScheduleValidationException.class,
+                exception -> assertThat(exception.getReason())
+                        .isEqualTo(PARTICIPATION_CONFLICTS_WITH_LESSON_END)
+        );
+        assertThat(lessonRepository.findById(lessonId).orElseThrow().getEndDate()).isNull();
+        assertThat(participationRepository.findById(participationId))
+                .get()
+                .extracting(RecurringLessonParticipation::getEndDate)
+                .isNull();
+    }
+
+    @Test
+    void endLessonRejectsParticipationEndingAfterLastOperationDate() {
+        // given: 9월 1일부터 10월 5일까지 참여하도록 명시된 학생이 있는 무기한 월요일 수업
+        Child child = saveChild("종료일 초과 학생", ChildStatus.ACTIVE);
+        long lessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                null
+        );
+        long participationId = lessonService.enroll(
+                lessonId,
+                child.getId(),
+                LocalDate.of(2026, 9, 1)
+        );
+        lessonService.endParticipation(
+                lessonId,
+                participationId,
+                LocalDate.of(2026, 10, 5)
+        );
+
+        // when: 명시된 마지막 수강일보다 앞선 9월 30일에 수업을 종료
+        // then: 참여 종료일 충돌로 전체 요청을 거부하고 수업과 참여기간을 그대로 유지
+        assertThatThrownBy(() -> lessonService.endLesson(
+                lessonId,
+                LocalDate.of(2026, 9, 30)
+        )).isInstanceOfSatisfying(
+                ScheduleValidationException.class,
+                exception -> assertThat(exception.getReason())
+                        .isEqualTo(PARTICIPATION_CONFLICTS_WITH_LESSON_END)
+        );
+        assertThat(lessonRepository.findById(lessonId).orElseThrow().getEndDate()).isNull();
+        assertThat(participationRepository.findById(participationId).orElseThrow().getEndDate())
+                .isEqualTo(LocalDate.of(2026, 10, 5));
+    }
+
+    @Test
+    void endLessonRejectsStoredOccurrenceAfterLastOperationDate() {
+        // given: 종료 후보일 뒤인 10월 5일 회차가 취소된 무기한 월요일 수업
+        long lessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                null
+        );
+        LocalDate conflictDate = LocalDate.of(2026, 10, 5);
+        occurrenceService.cancel(lessonId, conflictDate);
+
+        // when: 취소 회차보다 앞선 9월 30일을 마지막 운영일로 지정
+        // then: 회차 충돌 전용 사유와 날짜로 거부하고 수업과 회차 예외를 그대로 유지
+        assertThatThrownBy(() -> lessonService.endLesson(
+                lessonId,
+                LocalDate.of(2026, 9, 30)
+        )).isInstanceOfSatisfying(
+                ScheduleValidationException.class,
+                exception -> {
+                    assertThat(exception.getReason())
+                            .isEqualTo(OCCURRENCE_CONFLICTS_WITH_LESSON_END);
+                    assertThat(exception.getConflictDate()).isEqualTo(conflictDate);
+                }
+        );
+        assertThat(lessonRepository.findById(lessonId).orElseThrow().getEndDate()).isNull();
+        assertThat(occurrenceRepository.findAll())
+                .singleElement()
+                .extracting(RecurringLessonOccurrence::getLessonDate)
+                .isEqualTo(conflictDate);
+    }
+
+    @Test
+    void endLessonAllowsSafeExtensionButRejectsPastDateAndSlotConflict() {
+        // given: 10월 31일 종료 수업 두 개와 그중 화요일 슬롯을 11월 1일부터 이어 쓰는 다른 수업
+        long extendableLessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 10, 31)
+        );
+        long conflictingLessonId = createLesson(
+                Set.of(DayOfWeek.TUESDAY),
+                LocalTime.of(18, 0),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 10, 31)
+        );
+        createLesson(
+                Set.of(DayOfWeek.TUESDAY),
+                LocalTime.of(18, 0),
+                LocalDate.of(2026, 11, 1),
+                null
+        );
+
+        // when: KST 어제·오늘, 빈 슬롯의 연장일, 다른 수업과 겹치는 연장일을 각각 지정
+        // then: 과거일과 슬롯 충돌만 거부하고 오늘 경계 및 충돌 없는 기존 종료일 연장은 저장
+        assertThatThrownBy(() -> lessonService.endLesson(
+                extendableLessonId,
+                TODAY.minusDays(1)
+        )).isInstanceOfSatisfying(
+                ScheduleValidationException.class,
+                exception -> assertThat(exception.getReason())
+                        .isEqualTo(INVALID_LESSON_END_DATE)
+        );
+        lessonService.endLesson(extendableLessonId, TODAY);
+        lessonService.endLesson(
+                extendableLessonId,
+                LocalDate.of(2026, 11, 1)
+        );
+        assertThatThrownBy(() -> lessonService.endLesson(
+                conflictingLessonId,
+                LocalDate.of(2026, 11, 1)
+        )).isInstanceOfSatisfying(
+                ScheduleValidationException.class,
+                exception -> assertThat(exception.getReason())
+                        .isEqualTo(DUPLICATE_LESSON_SLOT)
+        );
+        assertThat(lessonRepository.findById(extendableLessonId).orElseThrow().getEndDate())
+                .isEqualTo(LocalDate.of(2026, 11, 1));
+        assertThat(lessonRepository.findById(conflictingLessonId).orElseThrow().getEndDate())
+                .isEqualTo(LocalDate.of(2026, 10, 31));
+    }
+
+    @Test
+    void supersededRuleRejectsFurtherManagementChanges() {
         // given: 미래 적용일 분할로 후속 규칙이 연결된 이전 규칙
         Child child = saveChild("봉인 규칙 학생", ChildStatus.ACTIVE);
         long originalLessonId = createLesson(
@@ -983,11 +1194,19 @@ class RecurringLessonServiceIntegrationTest {
                 )
         );
 
-        // when: 이전 규칙에 학생을 추가하거나 종료일을 다시 늘리려고 시도
-        // then: 두 요청 모두 봉인된 규칙 검증으로 거부되어 후속 규칙과 겹치지 않음
+        // when: 이전 규칙에 학생 추가, 규칙 변경, 수업 종료일 재지정을 각각 시도
+        // then: 세 요청 모두 봉인된 규칙 검증으로 거부되어 후속 규칙과 겹치지 않음
         assertThatThrownBy(() -> lessonService.enroll(
                 originalLessonId,
                 child.getId(),
+                TODAY
+        )).isInstanceOfSatisfying(
+                ScheduleValidationException.class,
+                exception -> assertThat(exception.getReason())
+                        .isEqualTo(ScheduleValidationException.Reason.SUPERSEDED_RULE)
+        );
+        assertThatThrownBy(() -> lessonService.endLesson(
+                originalLessonId,
                 TODAY
         )).isInstanceOfSatisfying(
                 ScheduleValidationException.class,

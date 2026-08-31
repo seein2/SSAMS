@@ -30,10 +30,13 @@ import static com.ssams.schedule.application.ScheduleValidationException.Reason.
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.DUPLICATE_LESSON_SLOT;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.ENDED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_EFFECTIVE_DATE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_LESSON_END_DATE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_LESSON_END;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_ALREADY_ENDED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_CONFLICTS_WITH_LESSON_END;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_NOT_PLANNED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_OUTSIDE_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_OVERLAP;
@@ -286,6 +289,35 @@ public class RecurringLessonService {
         return replacement.getId();
     }
 
+    @Transactional
+    public void endLesson(long lessonId, LocalDate lastOperationDate) {
+        if (lastOperationDate == null) {
+            throw new ScheduleValidationException(INVALID_LESSON_END_DATE);
+        }
+        lockConflictGuard();
+        RecurringLesson lesson = lockLesson(lessonId);
+        LocalDate today = businessNow().toLocalDate();
+        requireMutableLesson(lesson, today);
+        requireLessonEndDate(lesson, lastOperationDate, today);
+        rejectSlotConflict(
+                lesson.getId(),
+                lesson.getStartTime(),
+                lesson.getStartDate(),
+                lastOperationDate,
+                lesson.getWeekdays()
+        );
+
+        List<RecurringLessonParticipation> participations = participationRepository
+                .findAllByLessonIdForUpdate(lessonId);
+        validateParticipationsFitLessonEnd(participations, lastOperationDate);
+        rejectOccurrenceAfterLessonEnd(
+                lessonId,
+                lastOperationDate,
+                OCCURRENCE_CONFLICTS_WITH_LESSON_END
+        );
+        lesson.closeOn(lastOperationDate);
+    }
+
     private void rejectOccurrenceConflict(long lessonId, LocalDate effectiveDate) {
         occurrenceRepository
                 .findFirstByRecurringLesson_IdAndLessonDateGreaterThanEqualOrderByLessonDateAsc(
@@ -427,6 +459,17 @@ public class RecurringLessonService {
         }
     }
 
+    private static void requireLessonEndDate(
+            RecurringLesson lesson,
+            LocalDate lastOperationDate,
+            LocalDate today
+    ) {
+        if (lastOperationDate.isBefore(today)
+                || lastOperationDate.isBefore(lesson.getStartDate())) {
+            throw new ScheduleValidationException(INVALID_LESSON_END_DATE);
+        }
+    }
+
     private static void validateParticipationsFitRule(
             Collection<RecurringLessonParticipation> participations,
             LocalDate startDate,
@@ -441,6 +484,20 @@ public class RecurringLessonService {
         );
         if (conflict) {
             throw new ScheduleValidationException(PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE);
+        }
+    }
+
+    private static void validateParticipationsFitLessonEnd(
+            Collection<RecurringLessonParticipation> participations,
+            LocalDate lastOperationDate
+    ) {
+        boolean conflict = participations.stream().anyMatch(period ->
+                period.getStartDate().isAfter(lastOperationDate)
+                        || (period.getEndDate() != null
+                        && period.getEndDate().isAfter(lastOperationDate))
+        );
+        if (conflict) {
+            throw new ScheduleValidationException(PARTICIPATION_CONFLICTS_WITH_LESSON_END);
         }
     }
 
