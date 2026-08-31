@@ -16,19 +16,18 @@
         <div class="section-heading admin-calendar-heading">
             <div>
                 <h1 th:text="#{scheduleCalendar.heading}">일정 관리</h1>
-                <p class="muted" th:text="#{scheduleCalendar.description}">수업, 일정과 휴관일을 한 달력에서 관리합니다.</p>
+                <p class="muted" th:text="#{scheduleCalendar.description}">수업, 특별 일정과 휴관일을 한 달력에서 관리합니다.</p>
             </div>
             <div class="admin-calendar-primary-actions">
                 <a class="button secondary" th:href="@{/admin/schedule/lessons}"
                    th:text="#{scheduleCalendar.manageLessons}">수업 관리</a>
-                <a class="button primary"
-                   th:href="@{/admin/schedule/events/new(date=${calendar.focusDate})}"
-                   data-calendar-event-create-link
-                   th:text="#{scheduleCalendar.addEvent}">일정 등록</a>
+                <a class="button secondary"
+                   th:href="@{/admin/schedule/events}"
+                   th:text="#{scheduleCalendar.manageEvents}">특별 일정 관리</a>
                 <a class="button secondary"
                    th:href="@{/admin/schedule/closures(date=${calendar.focusDate})}"
-                   data-calendar-closure-create-link
-                   th:text="#{scheduleCalendar.closure.add}">휴관일 등록</a>
+                   data-calendar-closure-manage-link
+                   th:text="#{scheduleCalendar.manageClosures}">휴관일 관리</a>
             </div>
         </div>
 
@@ -59,16 +58,22 @@
                 <button type="button" class="calendar-filter-button" aria-pressed="false"
                         data-calendar-filter="LESSON" th:text="#{scheduleCalendar.filter.lesson}">수업</button>
                 <button type="button" class="calendar-filter-button" aria-pressed="false"
-                        data-calendar-filter="EVENT" th:text="#{scheduleCalendar.filter.event}">일정</button>
+                        data-calendar-filter="EVENT" th:text="#{scheduleCalendar.filter.event}">특별 일정</button>
             </div>
             <p class="admin-calendar-focus-date">
                 <span th:text="#{scheduleCalendar.selectedDate}">선택 날짜</span>
                 <strong data-calendar-focus-date
                         th:text="${#temporals.format(calendar.focusDate, #messages.msg('scheduleCalendar.focusDatePattern'))}">8월 30일</strong>
             </p>
-            <a class="button secondary compact-button admin-calendar-today-button"
-               th:href="@{/admin/schedule(date=${calendar.today})}"
-               th:text="#{scheduleCalendar.today}">오늘</a>
+            <div class="admin-calendar-date-actions">
+                <a class="button primary compact-button"
+                   th:href="@{/admin/schedule/events/new(date=${calendar.focusDate})}"
+                   data-calendar-event-create-link
+                   th:text="#{scheduleCalendar.addEvent}">특별 일정 추가</a>
+                <a class="button secondary compact-button admin-calendar-today-button"
+                   th:href="@{/admin/schedule(date=${calendar.today})}"
+                   th:text="#{scheduleCalendar.today}">오늘</a>
+            </div>
         </div>
 
         <div class="admin-calendar-grid" role="region"
@@ -95,7 +100,7 @@
                                   data-calendar-day-label=${#temporals.format(day.date, #messages.msg('scheduleCalendar.dateFullPattern'))},
                                   data-calendar-focus-label=${#temporals.format(day.date, #messages.msg('scheduleCalendar.focusDatePattern'))},
                                   data-calendar-event-create-url=@{/admin/schedule/events/new(date=${day.date})},
-                                  data-calendar-closure-create-url=@{/admin/schedule/closures(date=${day.date})}">
+                                  data-calendar-closure-manage-url=@{/admin/schedule/closures(date=${day.date})}">
                     <header class="admin-calendar-day-header">
                         <a class="admin-calendar-day-link"
                            th:href="@{/admin/schedule(date=${day.date})}"
@@ -119,7 +124,7 @@
                             <span th:if="${entry.kind.name() == 'LESSON'}"
                                   th:text="#{scheduleCalendar.entry.kind.LESSON}">수업</span>
                             <span th:if="${entry.kind.name() == 'EVENT'}"
-                                  th:text="${entry.title}">일정 제목</span>
+                                  th:text="${entry.title}">특별 일정 제목</span>
                             <span th:if="${entry.kind.name() == 'CLOSURE'}"
                                   th:text="#{scheduleCalendar.entry.kind.CLOSURE}">휴관</span>
                         </span>
@@ -152,8 +157,8 @@
                                th:href="@{/admin/schedule/events/{id}(id=${entry.resourceId})}"
                                class="admin-calendar-entry-link">
                                 <span class="calendar-entry-kind"
-                                      th:text="#{scheduleCalendar.entry.kind.EVENT}">일정</span>
-                                <span class="calendar-entry-title" th:text="${entry.title}">일정 제목</span>
+                                      th:text="#{scheduleCalendar.entry.kind.EVENT}">특별 일정</span>
+                                <span class="calendar-entry-title" th:text="${entry.title}">특별 일정 제목</span>
                                 <time th:datetime="${entry.time}"
                                       th:text="${#temporals.format(entry.time, 'HH:mm')}">17:00</time>
                             </a>
@@ -216,8 +221,8 @@
                            th:href="@{/admin/schedule/events/{id}(id=${entry.resourceId})}"
                            class="admin-calendar-entry-link">
                             <span class="calendar-entry-kind"
-                                  th:text="#{scheduleCalendar.entry.kind.EVENT}">일정</span>
-                            <span class="calendar-entry-title" th:text="${entry.title}">일정 제목</span>
+                                  th:text="#{scheduleCalendar.entry.kind.EVENT}">특별 일정</span>
+                            <span class="calendar-entry-title" th:text="${entry.title}">특별 일정 제목</span>
                             <time th:datetime="${entry.time}"
                                   th:text="${#temporals.format(entry.time, 'HH:mm')}">17:00</time>
                         </a>

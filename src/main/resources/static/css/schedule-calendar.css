@@ -80,8 +80,15 @@
     color: #12334b;
 }
 
-.admin-calendar-today-button {
+.admin-calendar-date-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     justify-self: end;
+}
+
+.admin-calendar-today-button {
+    flex: 0 0 auto;
 }
 
 .calendar-filter-button {
@@ -460,8 +467,17 @@
     }
 
     .admin-calendar-today-button {
-        grid-column: 2;
-        grid-row: 1;
+        flex: 1 1 72px;
+    }
+
+    .admin-calendar-date-actions {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        width: 100%;
+    }
+
+    .admin-calendar-date-actions .button {
+        flex: 1 1 150px;
     }
 
     .admin-calendar-focus-date {

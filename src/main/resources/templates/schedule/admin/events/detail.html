@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
-    <title th:text="#{scheduleEvent.detail.title}">일정 상세</title>
+    <title th:text="#{scheduleEvent.detail.title}">특별 일정 상세</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <script defer th:src="@{/js/form-submission.js}"></script>
 </head>
@@ -14,7 +14,7 @@
     <section class="card schedule-card">
         <div class="section-heading">
             <div>
-                <h1 th:text="#{scheduleEvent.detail.heading}">일정 상세</h1>
+                <h1 th:text="#{scheduleEvent.detail.heading}">특별 일정 상세</h1>
                 <p class="schedule-rule-title" th:text="${event.title}">수영 대회</p>
             </div>
             <span class="status-pill" th:text="#{scheduleEvent.status.active}">표시 중</span>
@@ -25,7 +25,7 @@
         <div th:if="${scheduleEventError}" class="alert error" role="alert"
              th:text="${scheduleEventError}"></div>
         <div class="alert warning" role="status" th:unless="${event.editable}"
-             th:text="#{scheduleEvent.detail.startedNotice}">이미 시작된 일정은 내용과 대상을 변경할 수 없지만 숨길 수는 있습니다.</div>
+             th:text="#{scheduleEvent.detail.startedNotice}">이미 시작된 특별 일정은 내용과 대상을 변경할 수 없지만 숨길 수는 있습니다.</div>
 
         <dl class="schedule-facts">
             <div>
@@ -40,14 +40,15 @@
                 <dd>
                     <span th:text="#{scheduleEvent.targetScope.__${event.targetScope}__}">전체 학생</span>
                     <p class="field-help" th:if="${event.targetScope.name() == 'ALL'}"
-                       th:text="#{scheduleEvent.detail.allTargets}">일정 시간까지 등록된 학생이 자동으로 포함됩니다.</p>
+                       th:text="#{scheduleEvent.detail.allTargets}">특별 일정 시간까지 등록된 학생이 자동으로 포함됩니다.</p>
                 </dd>
             </div>
         </dl>
 
-        <section class="schedule-section" aria-labelledby="event-targets-heading"
+        <section class="schedule-section event-targets-section"
+                 aria-labelledby="event-targets-heading"
                  th:if="${event.targetScope.name() == 'SELECTED'}">
-            <h2 id="event-targets-heading" th:text="#{scheduleEvent.detail.targets}">일정 대상</h2>
+            <h2 id="event-targets-heading" th:text="#{scheduleEvent.detail.targets}">특별 일정 대상</h2>
             <p class="empty-state" th:if="${event.targetScope.name() == 'SELECTED' and #lists.isEmpty(event.selectedTargets)}"
                th:text="#{scheduleEvent.detail.noSelectedTargets}">저장된 선택 대상이 없습니다.</p>
             <ul class="event-history-list"
@@ -62,17 +63,17 @@
         <div class="actions">
             <a class="button primary" th:if="${event.editable}"
                th:href="@{/admin/schedule/events/{id}/edit(id=${event.id})}"
-               th:text="#{scheduleEvent.detail.edit}">일정 수정</a>
+               th:text="#{scheduleEvent.detail.edit}">특별 일정 수정</a>
             <form th:action="@{/admin/schedule/events/{id}/hide(id=${event.id})}"
                   method="post" data-submit-once
                   th:attr="data-confirm-message=#{scheduleEvent.detail.hideConfirm}">
                 <button class="button danger" type="submit"
-                        th:text="#{scheduleEvent.detail.hide}">일정 삭제</button>
+                        th:text="#{scheduleEvent.detail.hide}">특별 일정 삭제</button>
             </form>
             <a class="button secondary" th:href="@{/admin/schedule(date=${event.eventDate})}"
                th:text="#{scheduleEvent.backToCalendar}">일정 관리로 돌아가기</a>
         </div>
-        <p class="field-help" th:text="#{scheduleEvent.detail.hideHelp}">삭제하면 일반 일정 화면에서 숨겨지며 복구할 수 없습니다.</p>
+        <p class="field-help" th:text="#{scheduleEvent.detail.hideHelp}">삭제하면 캘린더와 특별 일정 목록에서 숨겨지며 복구할 수 없습니다.</p>
     </section>
 </main>
 </body>

@@ -751,6 +751,10 @@ select:focus-visible {
     border-top: 1px solid #dce9ef;
 }
 
+.schedule-list-actions form {
+    display: flex;
+}
+
 .status-pill {
     display: inline-flex;
     width: fit-content;
@@ -796,6 +800,12 @@ select:focus-visible {
 .schedule-section h2 {
     margin: 0;
     color: #12334b;
+}
+
+.event-targets-section {
+    margin-top: 24px;
+    padding-top: 0;
+    border-top: 0;
 }
 
 .compact-form {
@@ -1033,6 +1043,10 @@ select:focus-visible {
     }
 
     .schedule-list-actions .button {
+        flex: 1;
+    }
+
+    .schedule-list-actions form {
         flex: 1;
     }
 

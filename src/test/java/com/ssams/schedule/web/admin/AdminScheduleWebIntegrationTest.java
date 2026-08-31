@@ -111,9 +111,9 @@ class AdminScheduleWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("월간 달력은 수업·일정·휴관 및 개별 변경 상태를 텍스트로 구분한다")
+    @DisplayName("월간 달력은 수업·특별 일정·휴관 및 개별 변경 상태를 텍스트로 구분한다")
     void calendarRendersAllScheduleKindsAndStates() throws Exception {
-        // given: 정상·시간변경·휴강·휴관제외 수업과 일정, 공식·자체 휴관일
+        // given: 정상·시간변경·휴강·휴관제외 수업과 특별 일정, 공식·자체 휴관일
         LocalDate focusDate = LocalDate.of(2026, 9, 10);
         CalendarMonth calendar = populatedMonth(focusDate);
         when(calendarService.findMonth(focusDate)).thenReturn(calendar);
@@ -134,8 +134,11 @@ class AdminScheduleWebIntegrationTest {
                 .andExpect(content().string(not(containsString(
                         "href=\"/admin/schedule/lessons/new\""
                 ))))
-                .andExpect(content().string(containsString("일정 등록")))
-                .andExpect(content().string(containsString("휴관일 등록")))
+                .andExpect(content().string(containsString("특별 일정 관리")))
+                .andExpect(content().string(containsString("휴관일 관리")))
+                .andExpect(content().string(containsString(
+                        "href=\"/admin/schedule/events\""
+                )))
                 .andExpect(content().string(containsString(
                         "href=\"/admin/schedule/events/new?date=2026-09-10\""
                 )))
@@ -150,7 +153,7 @@ class AdminScheduleWebIntegrationTest {
                         "data-calendar-event-create-url=\"/admin/schedule/events/new?date=2026-09-10\""
                 )))
                 .andExpect(content().string(containsString(
-                        "data-calendar-closure-create-url=\"/admin/schedule/closures?date=2026-09-10\""
+                        "data-calendar-closure-manage-url=\"/admin/schedule/closures?date=2026-09-10\""
                 )))
                 .andExpect(content().string(containsString("data-calendar-mobile-preview")))
                 .andExpect(content().string(containsString("data-calendar-preview-kind=\"LESSON\"")))
@@ -193,12 +196,12 @@ class AdminScheduleWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("날짜가 없으면 집계 서비스의 KST 오늘을 선택 날짜와 등록 날짜로 사용한다")
+    @DisplayName("날짜가 없으면 집계 서비스의 KST 오늘을 선택 날짜와 특별 일정 추가 날짜로 사용한다")
     void missingDateUsesBusinessTodayFromCalendarService() throws Exception {
         // given: KST 오늘이 2026년 9월 10일인 빈 달력 집계 결과
 
         // when: ADMIN이 date 쿼리 없이 통합 일정에 접근
-        // then: 집계 서비스에 null을 전달하고 KST 오늘을 선택·일정 등록 날짜로 표시함
+        // then: 집계 서비스에 null을 전달하고 KST 오늘을 선택 날짜와 특별 일정 추가 링크에 표시함
         mockMvc.perform(get(PATH).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(

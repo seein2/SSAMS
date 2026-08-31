@@ -37,12 +37,14 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -114,7 +116,32 @@ class AdminScheduleEventWebIntegrationTest {
                 .andExpect(forwardedUrl("/access-denied"));
         mockMvc.perform(get(LIST_PATH).with(admin()))
                 .andExpect(status().isOk())
-                .andExpect(view().name("schedule/admin/events/list"));
+                .andExpect(view().name("schedule/admin/events/list"))
+                .andExpect(content().string(containsString("특별 일정 관리")))
+                .andExpect(content().string(containsString("특별 일정 추가")))
+                .andExpect(content().string(containsString(
+                        "<article class=\"schedule-list-item\">"
+                )))
+                .andExpect(content().string(containsString("관리 일정")))
+                .andExpect(content().string(containsString(
+                        "href=\"/admin/schedule/events/" + eventId + "\""
+                )))
+                .andExpect(content().string(containsString(
+                        "href=\"/admin/schedule/events/" + eventId + "/edit\""
+                )))
+                .andExpect(content().string(containsString(
+                        "action=\"/admin/schedule/events/" + eventId + "/hide\""
+                )))
+                .andExpect(content().string(containsString(
+                        "name=\"returnToList\" value=\"true\""
+                )))
+                .andExpect(content().string(containsString(
+                        "data-confirm-message=\"이 특별 일정을 삭제하시겠습니까? "
+                                + "v0.2에서는 복구할 수 없습니다.\""
+                )))
+                .andExpect(content().string(containsString(
+                        "href=\"/admin/schedule/events/new\""
+                )));
         mockMvc.perform(validCreateRequest().with(user("coach").roles("COACH")).with(csrf()))
                 .andExpect(status().isForbidden())
                 .andExpect(forwardedUrl("/access-denied"));
@@ -215,12 +242,12 @@ class AdminScheduleEventWebIntegrationTest {
                 .andExpect(content().string(not(containsString("Asia/Seoul"))))
                 .andExpect(content().string(containsString("전체 학생")))
                 .andExpect(content().string(containsString(
-                        "일정 시간까지 등록된 학생이 자동으로 포함됩니다."
+                        "특별 일정 시간까지 등록된 학생이 자동으로 포함됩니다."
                 )))
                 .andExpect(content().string(not(containsString("id=\"event-targets-heading\""))))
                 .andExpect(content().string(containsString("name=\"_csrf\"")))
                 .andExpect(content().string(containsString(
-                        "data-confirm-message=\"이 일정을 삭제하시겠습니까? "
+                        "data-confirm-message=\"이 특별 일정을 삭제하시겠습니까? "
                                 + "v0.2에서는 복구할 수 없습니다.\""
                 )));
     }
@@ -282,7 +309,7 @@ class AdminScheduleEventWebIntegrationTest {
                         .param("targetScope", "ALL"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/admin/events/new"))
-                .andExpect(content().string(containsString("일정 날짜를 다시 입력")))
+                .andExpect(content().string(containsString("특별 일정 날짜를 다시 입력")))
                 .andExpect(content().string(not(containsString("Failed to convert"))));
         mockMvc.perform(post(LIST_PATH)
                         .with(admin())
@@ -293,7 +320,7 @@ class AdminScheduleEventWebIntegrationTest {
                         .param("targetScope", "ALL"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/admin/events/new"))
-                .andExpect(content().string(containsString("일정 제목을 입력")));
+                .andExpect(content().string(containsString("특별 일정 제목을 입력")));
         mockMvc.perform(post(LIST_PATH)
                         .with(admin())
                         .with(csrf())
@@ -392,6 +419,13 @@ class AdminScheduleEventWebIntegrationTest {
                 .containsExactlyInAnyOrder(inactiveTarget.getId(), activeTarget.getId());
         mockMvc.perform(get(LIST_PATH + "/" + eventId).with(admin()))
                 .andExpect(status().isOk())
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<dt>\\s*대상 범위\\s*</dt>\\s*"
+                                + "<dd>\\s*<span>\\s*선택 학생\\s*</span>\\s*</dd>.*"
+                )))
+                .andExpect(content().string(containsString(
+                        "class=\"schedule-section event-targets-section\""
+                )))
                 .andExpect(content().string(containsString("id=\"event-targets-heading\"")))
                 .andExpect(content().string(containsString("보존할 비활성 대상")))
                 .andExpect(content().string(containsString("새 활성 대상")));
@@ -403,12 +437,20 @@ class AdminScheduleEventWebIntegrationTest {
         long eventId = createAllEvent("이미 시작된 일정");
         setEventStartAt(eventId, "2026-09-10 00:00:00.000000");
 
-        // when: ADMIN이 상세·수정 화면을 조회하고 형식이 잘못된 수정 POST도 직접 요청
-        // then: 상세와 숨김만 허용하고 edit GET·POST는 공통 no-store 404로 거부
+        // when: ADMIN이 목록·상세·수정 화면을 조회하고 형식이 잘못된 수정 POST도 직접 요청
+        // then: 목록과 상세에서는 삭제만 허용하고 edit GET·POST는 공통 no-store 404로 거부
+        mockMvc.perform(get(LIST_PATH).with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(
+                        "href=\"/admin/schedule/events/" + eventId + "/edit\""
+                ))))
+                .andExpect(content().string(containsString(
+                        "action=\"/admin/schedule/events/" + eventId + "/hide\""
+                )));
         mockMvc.perform(get(LIST_PATH + "/" + eventId).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("이미 시작된 일정")))
-                .andExpect(content().string(not(containsString("일정 수정"))));
+                .andExpect(content().string(not(containsString("특별 일정 수정"))));
         mockMvc.perform(get(LIST_PATH + "/" + eventId + "/edit").with(admin()))
                 .andExpect(status().isNotFound())
                 .andExpect(view().name("error/404"))
@@ -422,6 +464,30 @@ class AdminScheduleEventWebIntegrationTest {
                 .andExpect(view().name("error/404"));
         assertThat(eventRepository.findById(eventId).orElseThrow().getTitle())
                 .isEqualTo("이미 시작된 일정");
+    }
+
+    @Test
+    void deletingFromListReturnsToListWithSuccessMessage() throws Exception {
+        // given: 목록에서 삭제할 수 있는 미래 특별 일정
+        long eventId = createAllEvent("목록에서 삭제할 일정");
+
+        // when: ADMIN이 목록 출처 값을 포함해 특별 일정 삭제를 요청
+        mockMvc.perform(post(LIST_PATH + "/" + eventId + "/hide")
+                        .with(admin())
+                        .with(csrf())
+                        .param("returnToList", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(LIST_PATH))
+                .andExpect(flash().attribute(
+                        "scheduleEventSuccess",
+                        "특별 일정을 삭제했습니다."
+                ));
+
+        // then: 행을 HIDDEN으로 보존하고 특별 일정 목록에서는 더 이상 노출하지 않음
+        assertThat(eventStatus(eventId)).isEqualTo("HIDDEN");
+        mockMvc.perform(get(LIST_PATH).with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("목록에서 삭제할 일정"))));
     }
 
     @Test

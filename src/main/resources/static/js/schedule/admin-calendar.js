@@ -15,7 +15,7 @@
         document.querySelectorAll('[data-calendar-fallback-empty]')
     );
     const eventCreateLink = document.querySelector('[data-calendar-event-create-link]');
-    const closureCreateLink = document.querySelector('[data-calendar-closure-create-link]');
+    const closureManageLink = document.querySelector('[data-calendar-closure-manage-link]');
     const focusDate = document.querySelector('[data-calendar-focus-date]');
     const dayDialog = document.querySelector('[data-calendar-day-dialog]');
     const dialogTitle = dayDialog?.querySelector('[data-calendar-dialog-title]');
@@ -115,8 +115,8 @@
         if (eventCreateLink && day.dataset.calendarEventCreateUrl) {
             eventCreateLink.href = day.dataset.calendarEventCreateUrl;
         }
-        if (closureCreateLink && day.dataset.calendarClosureCreateUrl) {
-            closureCreateLink.href = day.dataset.calendarClosureCreateUrl;
+        if (closureManageLink && day.dataset.calendarClosureManageUrl) {
+            closureManageLink.href = day.dataset.calendarClosureManageUrl;
         }
         if (focusDate && day.dataset.calendarFocusLabel) {
             focusDate.textContent = day.dataset.calendarFocusLabel;
