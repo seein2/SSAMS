@@ -22,7 +22,10 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@SpringBootTest(properties = {
+        "spring.jpa.properties.hibernate.generate_statistics=true",
+        "ssams.schedule.official-holiday.service-key="
+})
 @DisplayName("학부모 자녀 대시보드 쿼리 수 통합 테스트")
 class ParentChildDashboardQueryCountIntegrationTest {
 
