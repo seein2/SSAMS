@@ -18,9 +18,6 @@
                 <h1 th:text="#{scheduleCalendar.closure.heading}">휴관일 관리</h1>
                 <p class="muted" th:text="#{scheduleCalendar.closure.description}">시설 사정으로 쉬는 날짜를 직접 등록합니다.</p>
             </div>
-            <a class="button secondary"
-               th:href="@{/admin/schedule(date=${closureMonth.focusDate})}"
-               th:text="#{schedule.backToCalendar}">일정 관리로 돌아가기</a>
         </div>
 
         <div th:if="${scheduleSuccess}" class="alert success" role="status"
@@ -33,10 +30,12 @@
                  th:attr="aria-label=#{scheduleCalendar.monthNavigation}">
                 <a class="button secondary compact-button admin-calendar-month-button"
                    th:href="@{/admin/schedule/closures(date=${closureMonth.previousMonthDate})}"
+                   data-calendar-previous-month
                    th:attr="aria-label=#{scheduleCalendar.previousMonth}">‹</a>
                 <h2 th:text="${#temporals.format(closureMonth.displayMonth.atDay(1), #messages.msg('scheduleCalendar.monthPattern'))}">2026년 8월</h2>
                 <a class="button secondary compact-button admin-calendar-month-button"
                    th:href="@{/admin/schedule/closures(date=${closureMonth.nextMonthDate})}"
+                   data-calendar-next-month
                    th:attr="aria-label=#{scheduleCalendar.nextMonth}">›</a>
             </nav>
         </div>
@@ -73,6 +72,7 @@
                 th:id="${'closure-' + closure.id}">
                 <th:block th:if="${closure.source.name() == 'CUSTOM'}">
                     <form class="calendar-closure-edit-form"
+                          th:id="${'closure-edit-' + closure.id}"
                           th:action="@{/admin/schedule/closures/{id}(id=${closure.id})}"
                           method="post" data-submit-once>
                         <input type="hidden" name="returnDate" th:value="${closureMonth.focusDate}">
@@ -84,16 +84,19 @@
                                class="visually-hidden" th:text="#{scheduleCalendar.closure.name}">휴관 사유</label>
                         <input th:id="${'closure-name-' + closure.id}" name="name" type="text"
                                maxlength="100" required th:value="${closure.name}">
+                    </form>
+                    <div class="calendar-closure-row-actions">
                         <button class="button secondary compact-button" type="submit"
+                                th:attr="form=${'closure-edit-' + closure.id}"
                                 th:text="#{scheduleCalendar.closure.save}">수정</button>
-                    </form>
-                    <form th:action="@{/admin/schedule/closures/{id}/deactivate(id=${closure.id})}"
-                          method="post" data-submit-once
-                          th:attr="data-confirm-message=#{scheduleCalendar.closure.deleteConfirm}">
-                        <input type="hidden" name="returnDate" th:value="${closureMonth.focusDate}">
-                        <button class="button danger compact-button" type="submit"
-                                th:text="#{scheduleCalendar.closure.delete}">삭제</button>
-                    </form>
+                        <form th:action="@{/admin/schedule/closures/{id}/deactivate(id=${closure.id})}"
+                              method="post" data-submit-once
+                              th:attr="data-confirm-message=#{scheduleCalendar.closure.deleteConfirm}">
+                            <input type="hidden" name="returnDate" th:value="${closureMonth.focusDate}">
+                            <button class="button danger compact-button" type="submit"
+                                    th:text="#{scheduleCalendar.closure.delete}">삭제</button>
+                        </form>
+                    </div>
                 </th:block>
                 <div class="calendar-closure-edit-form"
                      th:if="${closure.source.name() == 'OFFICIAL'}">
@@ -105,6 +108,11 @@
                 </div>
             </li>
         </ul>
+        <div class="calendar-closure-return">
+            <a class="button secondary" data-closure-back-link
+               th:href="@{/admin/schedule(date=${closureMonth.focusDate})}"
+               th:text="#{schedule.backToCalendar}">일정 관리로 돌아가기</a>
+        </div>
     </section>
 </main>
 </body>

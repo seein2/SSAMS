@@ -6,10 +6,15 @@
         return targetId ? document.getElementById(targetId) : null;
     };
 
+    const submitters = (form) => Array.from(form.elements).filter((control) => (
+        (control instanceof HTMLButtonElement || control instanceof HTMLInputElement)
+        && control.type === 'submit'
+    ));
+
     const reset = (form) => {
         form.removeAttribute('aria-busy');
         form.dataset.submitting = 'false';
-        form.querySelectorAll('button[type="submit"], input[type="submit"]')
+        submitters(form)
             .forEach((submitter) => submitter.removeAttribute('aria-disabled'));
 
         const status = submitStatus(form);
@@ -34,7 +39,7 @@
 
             form.dataset.submitting = 'true';
             form.setAttribute('aria-busy', 'true');
-            form.querySelectorAll('button[type="submit"], input[type="submit"]')
+            submitters(form)
                 .forEach((submitter) => submitter.setAttribute('aria-disabled', 'true'));
 
             const status = submitStatus(form);

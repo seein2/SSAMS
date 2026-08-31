@@ -37,6 +37,7 @@ import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
@@ -119,7 +120,7 @@ class AdminScheduleWebIntegrationTest {
         when(calendarService.findMonth(focusDate)).thenReturn(calendar);
 
         // when: ADMIN이 2026년 9월 달력을 조회
-        // then: 모든 항목을 상세 화면에 연결하고 모바일 미리보기·모달을 제공하되 하단 상세 목록은 중복하지 않음
+        // then: 관리 링크와 오늘·필터, 모든 일정 종류 및 모바일 모달을 제공하되 빠른 추가와 빈 문구는 노출하지 않음
         mockMvc.perform(get(PATH)
                         .queryParam("date", focusDate.toString())
                         .locale(Locale.KOREAN)
@@ -140,17 +141,27 @@ class AdminScheduleWebIntegrationTest {
                         "href=\"/admin/schedule/events\""
                 )))
                 .andExpect(content().string(containsString(
-                        "href=\"/admin/schedule/events/new?date=2026-09-10\""
+                        "href=\"/admin/schedule/closures?date=2026-09-10\""
+                )))
+                .andExpect(content().string(containsString("data-calendar-manage-lessons")))
+                .andExpect(content().string(containsString("data-calendar-manage-events")))
+                .andExpect(content().string(containsString("data-calendar-manage-closures")))
+                .andExpect(content().string(stringContainsInOrder(
+                        "data-calendar-previous-month",
+                        "id=\"calendar-month-heading\"",
+                        "data-calendar-next-month"
+                )))
+                .andExpect(content().string(stringContainsInOrder(
+                        "data-calendar-filter-group",
+                        "class=\"admin-calendar-focus-date\"",
+                        "data-calendar-today"
                 )))
                 .andExpect(content().string(containsString(
-                        "href=\"/admin/schedule/closures?date=2026-09-10\""
+                        "href=\"/admin/schedule?date=2026-09-10\""
                 )))
                 .andExpect(content().string(containsString("data-calendar-filter=\"ALL\"")))
                 .andExpect(content().string(containsString(
                         "data-calendar-day-url=\"/admin/schedule?date=2026-09-10\""
-                )))
-                .andExpect(content().string(containsString(
-                        "data-calendar-event-create-url=\"/admin/schedule/events/new?date=2026-09-10\""
                 )))
                 .andExpect(content().string(containsString(
                         "data-calendar-closure-manage-url=\"/admin/schedule/closures?date=2026-09-10\""
@@ -164,6 +175,7 @@ class AdminScheduleWebIntegrationTest {
                 .andExpect(content().string(containsString("aria-labelledby=\"calendar-dialog-title\"")))
                 .andExpect(content().string(containsString("data-calendar-dialog-close")))
                 .andExpect(content().string(containsString("data-calendar-mobile-fallback")))
+                .andExpect(content().string(containsString("aria-label=\"2026년 9월 10일 목요일 일정 목록\"")))
                 .andExpect(content().string(containsString("시간 변경")))
                 .andExpect(content().string(containsString("휴강")))
                 .andExpect(content().string(containsString("휴관 제외")))
@@ -192,22 +204,33 @@ class AdminScheduleWebIntegrationTest {
                 .andExpect(content().string(not(containsString("id=\"lesson-occurrence\""))))
                 .andExpect(content().string(not(containsString("/occurrences/"))))
                 .andExpect(content().string(not(containsString("data-calendar-entry-count"))))
-                .andExpect(content().string(not(containsString("data-calendar-mobile-agenda"))));
+                .andExpect(content().string(not(containsString("data-calendar-mobile-agenda"))))
+                .andExpect(content().string(not(containsString("href=\"/admin/schedule/events/new"))))
+                .andExpect(content().string(not(containsString("data-calendar-event-create"))))
+                .andExpect(content().string(not(containsString("특별 일정 추가"))))
+                .andExpect(content().string(not(containsString("등록된 항목 없음"))))
+                .andExpect(content().string(not(containsString("data-calendar-empty-day"))))
+                .andExpect(content().string(not(containsString("data-calendar-fallback-empty"))))
+                .andExpect(content().string(not(containsString("admin-calendar-today-label"))))
+                .andExpect(content().string(not(containsString("??scheduleCalendar.mobileAgendaLabel"))));
     }
 
     @Test
-    @DisplayName("날짜가 없으면 집계 서비스의 KST 오늘을 선택 날짜와 특별 일정 추가 날짜로 사용한다")
-    void missingDateUsesBusinessTodayFromCalendarService() throws Exception {
+    @DisplayName("날짜가 없으면 집계 서비스의 KST 오늘을 선택 날짜와 오늘 링크로 사용한다")
+    void missingDateUsesBusinessTodayForSelectionAndTodayLink() throws Exception {
         // given: KST 오늘이 2026년 9월 10일인 빈 달력 집계 결과
 
         // when: ADMIN이 date 쿼리 없이 통합 일정에 접근
-        // then: 집계 서비스에 null을 전달하고 KST 오늘을 선택 날짜와 특별 일정 추가 링크에 표시함
+        // then: 집계 서비스에 null을 전달하고 KST 오늘을 선택 날짜와 오늘 이동 링크에 표시함
         mockMvc.perform(get(PATH).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(
-                        "href=\"/admin/schedule/events/new?date=2026-09-10\""
+                        "href=\"/admin/schedule?date=2026-09-10\""
                 )))
-                .andExpect(content().string(containsString("2026-09-10")));
+                .andExpect(content().string(containsString("2026-09-10")))
+                .andExpect(content().string(not(containsString(
+                        "href=\"/admin/schedule/events/new"
+                ))));
         verify(calendarService).findMonth(null);
     }
 
