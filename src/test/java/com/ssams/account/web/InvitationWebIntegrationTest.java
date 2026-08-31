@@ -819,6 +819,95 @@ class InvitationWebIntegrationTest {
     }
 
     @Test
+    void childDetailReissueReturnsToTheChildAndShowsOneRawCodeOnlyOnce() throws Exception {
+        // given: 초대 대기 학부모와 연결된 학생 상세에서 발급된 기존 초대
+        IssuedInvitation initial = issueParent("학생 상세 재발급 학부모");
+        AppUser parent = appUserRepository.findById(initial.getParentId()).orElseThrow();
+        Child child = childRepository.saveAndFlush(Child.create(parent, "초대 복귀 학생"));
+
+        // when: 관리자가 학생 ID를 안전한 복귀 문맥으로 보내 초대를 재발급
+        MvcResult result = mockMvc.perform(
+                        post("/admin/parents/{parentId}/invitations/reissue", parent.getId())
+                                .with(user("admin").roles("ADMIN"))
+                                .with(csrf())
+                                .param("returnChildId", child.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/invitation/issued"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andReturn();
+
+        // then: 새 원문 코드는 1회만 보이고 언어 전환·복귀 링크는 같은 학생 상세를 가리킴
+        String responseBody = result.getResponse().getContentAsString();
+        Matcher matcher = ISSUED_CODE.matcher(responseBody);
+        assertThat(matcher.find()).isTrue();
+        String reissuedCode = matcher.group(1);
+        assertThat(matcher.find()).isFalse();
+        assertThat(responseBody)
+                .contains(
+                        "href=\"/admin/children/" + child.getId() + "\"",
+                        "value=\"/admin/children/" + child.getId() + "\""
+                )
+                .doesNotContain(initial.getInvitationCode(), tokenService.hash(reissuedCode));
+        assertThat(Pattern.compile(Pattern.quote(reissuedCode))
+                .matcher(responseBody)
+                .results())
+                .hasSize(1);
+    }
+
+    @Test
+    void invalidChildDetailReissueReturnsSafelyWithoutExposingCredentials() throws Exception {
+        // given: 학생과 연결되었지만 이미 ACTIVE로 전환되어 재발급할 수 없는 학부모
+        IssuedInvitation initial = issueParent("재발급 오류 학부모");
+        AppUser parent = appUserRepository.findById(initial.getParentId()).orElseThrow();
+        Child child = childRepository.saveAndFlush(Child.create(parent, "재발급 오류 학생"));
+        parent.completeInvitation("activated.parent", "{noop}activated-password");
+        appUserRepository.saveAndFlush(parent);
+
+        // when: 관리자가 이 학부모의 초대를 학생 상세 문맥에서 재발급 요청
+        MvcResult result = mockMvc.perform(
+                        post("/admin/parents/{parentId}/invitations/reissue", parent.getId())
+                                .with(user("admin").roles("ADMIN"))
+                                .with(csrf())
+                                .param("returnChildId", child.getId().toString()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/children/" + child.getId()))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andReturn();
+
+        // then: 고정된 학생 상세 경로와 일반 오류만 남고 코드·해시·자격증명은 응답에 없음
+        assertThat(result.getFlashMap().get("invitationError")).isNotNull();
+        assertThat(result.getResponse().getContentAsString())
+                .doesNotContain(
+                        initial.getInvitationCode(),
+                        tokenService.hash(initial.getInvitationCode()),
+                        "activated.parent",
+                        "activated-password"
+                );
+        assertThat(invitationRepository.findAll()).hasSize(1);
+    }
+
+    @Test
+    void nonPositiveChildReturnContextFallsBackToAdmin() throws Exception {
+        // given: 초대를 재발급할 수 있는 학부모와 양수가 아닌 학생 복귀 값
+        IssuedInvitation initial = issueParent("안전한 복귀 학부모");
+
+        // when: 관리자가 0을 학생 복귀 ID로 전송해 초대를 재발급
+        MvcResult result = mockMvc.perform(
+                        post("/admin/parents/{parentId}/invitations/reissue", initial.getParentId())
+                                .with(user("admin").roles("ADMIN"))
+                                .with(csrf())
+                                .param("returnChildId", "0"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andReturn();
+
+        // then: 임의 학생 URL을 만들지 않고 관리자 홈만 복귀 링크로 제공됨
+        assertThat(result.getResponse().getContentAsString())
+                .contains("href=\"/admin\"")
+                .doesNotContain("/admin/children/0");
+    }
+
+    @Test
     void adminManagementRequiresAuthenticationAndCsrf() throws Exception {
         IssuedInvitation issued = issueParent("관리 보안 학부모");
 

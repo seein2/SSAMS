@@ -12,6 +12,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.Locale;
@@ -29,6 +30,7 @@ public class AdminInvitationController {
             "invitation.code",
             "invitation.issued.expiresAt",
             "invitation.issued.notice",
+            "child.management.backToDetail",
             "common.backToAdmin"
     };
 
@@ -46,15 +48,23 @@ public class AdminInvitationController {
     @PostMapping("/reissue")
     String reissueInvitation(
             @PathVariable long parentId,
+            @RequestParam(required = false) Long returnChildId,
             Model model,
             RedirectAttributes redirectAttributes,
             HttpServletResponse response,
             Locale locale
     ) {
+        SensitiveResponseHeaders.preventCaching(response);
+        Long safeReturnChildId = safeReturnChildId(returnChildId);
         try {
             IssuedInvitation issuedInvitation = parentInvitationService.reissueInvitation(parentId);
-            SensitiveResponseHeaders.preventCaching(response);
             model.addAttribute("issuedInvitation", issuedInvitation);
+            model.addAttribute("returnChildId", safeReturnChildId);
+            model.addAttribute("invitationReturnPath", returnPath(safeReturnChildId));
+            model.addAttribute(
+                    "invitationActiveNav",
+                    safeReturnChildId == null ? "admin-home" : "child-management"
+            );
             addInPlaceMessages(model, ISSUED_VIEW_MESSAGE_KEYS);
             return "account/invitation/issued";
         } catch (InvalidInvitationTargetException exception) {
@@ -62,7 +72,7 @@ public class AdminInvitationController {
                     "invitationError",
                     message(GENERIC_MANAGEMENT_ERROR, locale)
             );
-            return "redirect:/admin";
+            return "redirect:" + returnPath(safeReturnChildId);
         }
     }
 
@@ -89,6 +99,14 @@ public class AdminInvitationController {
 
     private String message(String code, Locale locale) {
         return localizedMessages.get(code, locale);
+    }
+
+    private static Long safeReturnChildId(Long returnChildId) {
+        return returnChildId != null && returnChildId > 0 ? returnChildId : null;
+    }
+
+    private static String returnPath(Long childId) {
+        return childId == null ? "/admin" : "/admin/children/" + childId;
     }
 
     private void addInPlaceMessages(Model model, String... keys) {
