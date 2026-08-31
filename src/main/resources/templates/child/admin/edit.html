@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title th:text="#{child.management.edit.title}">학생 정보 수정</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script defer th:src="@{/js/form-submission.js}"></script>
+</head>
+<body class="app-layout">
+<div th:replace="~{fragments/app-header :: appHeader(${childLanguageReturnTo}, false, 'child-management', null)}"></div>
+<main class="page-shell">
+    <section class="card form-card child-detail-card">
+        <h1 th:text="#{child.management.edit.heading}">학생 정보 수정</h1>
+        <p class="muted" th:text="#{child.management.edit.description}">
+            학생 기본정보만 수정합니다. 대표 학부모 계정은 변경되지 않습니다.
+        </p>
+
+        <form id="childEditForm" class="stack"
+              th:action="@{/admin/children/{childId}(childId=${child.id})}"
+              method="post" th:object="${childEditForm}" autocomplete="off" novalidate
+              data-submit-once data-submit-status-target="child-edit-submit-status"
+              th:attr="aria-describedby=${#fields.hasAnyErrors()} ? 'child-edit-error-summary' : null">
+            <div id="child-edit-error-summary" class="alert error" role="alert"
+                 th:if="${#fields.hasAnyErrors()}">
+                <p th:text="#{child.management.update.errorSummary}">
+                    입력 내용을 확인한 뒤 다시 저장해 주세요.
+                </p>
+                <p th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
+            </div>
+
+            <label for="name" th:text="#{child.management.field.name}">학생 이름</label>
+            <input id="name" type="text" th:field="*{name}" maxlength="100" required
+                   th:attr="aria-invalid=${#fields.hasErrors('name')} ? 'true' : null,
+                            aria-describedby=${#fields.hasErrors('name')} ? 'name-error' : null">
+            <p id="name-error" class="field-error" th:if="${#fields.hasErrors('name')}"
+               th:errors="*{name}"></p>
+
+            <label for="status" th:text="#{child.management.field.status}">학생 상태</label>
+            <select id="status" th:field="*{status}" required
+                    th:attr="aria-invalid=${#fields.hasErrors('status')} ? 'true' : null,
+                             aria-describedby=${#fields.hasErrors('status')} ? 'status-error status-help' : 'status-help'">
+                <option th:each="childStatus : ${childStatuses}" th:value="${childStatus}"
+                        th:text="#{child.status.__${childStatus}__}"></option>
+            </select>
+            <p id="status-help" class="field-help" th:text="#{child.management.edit.statusHelp}">
+                비활성으로 바꿔도 기존 수강 정보는 변경되지 않습니다.
+            </p>
+            <p id="status-error" class="field-error" th:if="${#fields.hasErrors('status')}"
+               th:errors="*{status}"></p>
+
+            <label for="swimLevel" th:text="#{child.management.field.swimLevel}">수영 단계</label>
+            <select id="swimLevel" th:field="*{swimLevel}" required
+                    th:attr="aria-invalid=${#fields.hasErrors('swimLevel')} ? 'true' : null,
+                             aria-describedby=${#fields.hasErrors('swimLevel')} ? 'swimLevel-error' : null">
+                <option th:each="level : ${swimLevels}" th:value="${level}"
+                        th:text="#{swim.level.__${level}__}"></option>
+            </select>
+            <p id="swimLevel-error" class="field-error" th:if="${#fields.hasErrors('swimLevel')}"
+               th:errors="*{swimLevel}"></p>
+
+            <button class="button primary full" type="submit"
+                    th:text="#{child.management.edit.submit}">변경사항 저장</button>
+        </form>
+        <p id="child-edit-submit-status" class="field-help submit-status" role="status"
+           aria-live="polite" aria-atomic="true" data-submit-status
+           th:attr="data-message=#{common.submitting}"></p>
+
+        <section class="schedule-section" aria-labelledby="child-edit-parent-heading">
+            <h2 id="child-edit-parent-heading" th:text="#{child.management.parent.heading}">대표 학부모</h2>
+            <p class="field-help" th:text="#{child.management.parent.readOnlyHelp}">
+                대표 학부모 정보는 이 화면에서 변경할 수 없습니다.
+            </p>
+            <dl class="schedule-facts child-profile-facts">
+                <div>
+                    <dt th:text="#{child.management.parent.name}">이름</dt>
+                    <dd th:text="${child.representativeParentName}">학부모 이름</dd>
+                </div>
+                <div>
+                    <dt th:text="#{child.management.parent.status}">계정 상태</dt>
+                    <dd th:text="#{user.status.__${child.representativeParentStatus}__}">활성</dd>
+                </div>
+                <div>
+                    <dt th:text="#{child.management.parent.phone}">전화번호</dt>
+                    <dd th:text="${#strings.isEmpty(child.representativeParentPhone)}
+                            ? #{common.notProvided} : ${child.representativeParentPhone}">없음</dd>
+                </div>
+                <div>
+                    <dt th:text="#{child.management.parent.email}">이메일</dt>
+                    <dd th:text="${#strings.isEmpty(child.representativeParentEmail)}
+                            ? #{common.notProvided} : ${child.representativeParentEmail}">없음</dd>
+                </div>
+            </dl>
+        </section>
+
+        <div class="actions">
+            <a class="button secondary" th:href="@{/admin/children/{childId}(childId=${child.id})}"
+               th:text="#{child.management.edit.cancel}">수정 취소</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>
