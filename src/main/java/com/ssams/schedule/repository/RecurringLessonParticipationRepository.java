@@ -7,8 +7,9 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.List;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface RecurringLessonParticipationRepository
@@ -65,5 +66,39 @@ public interface RecurringLessonParticipationRepository
             @Param("childId") Long childId,
             @Param("fromDate") LocalDate fromDate,
             @Param("toDate") LocalDate toDate
+    );
+
+    @Query("""
+            SELECT DISTINCT participation
+            FROM RecurringLessonParticipation participation
+            JOIN FETCH participation.recurringLesson lesson
+            JOIN FETCH lesson.weekdays
+            WHERE participation.childId IN :childIds
+              AND (
+                    participation.startDate > :today
+                    OR (
+                        participation.startDate <= :today
+                        AND (participation.endDate IS NULL OR participation.endDate >= :today)
+                        AND (lesson.endDate IS NULL OR lesson.endDate >= :today)
+                    )
+              )
+            ORDER BY participation.childId, participation.startDate,
+                     lesson.startTime, participation.id
+            """)
+    List<RecurringLessonParticipation> findCurrentAndPlannedForChildren(
+            @Param("childIds") Collection<Long> childIds,
+            @Param("today") LocalDate today
+    );
+
+    @Query("""
+            SELECT DISTINCT participation
+            FROM RecurringLessonParticipation participation
+            JOIN FETCH participation.recurringLesson lesson
+            JOIN FETCH lesson.weekdays
+            WHERE participation.childId = :childId
+            ORDER BY participation.startDate, lesson.startTime, participation.id
+            """)
+    List<RecurringLessonParticipation> findAllForChildWithLesson(
+            @Param("childId") Long childId
     );
 }
