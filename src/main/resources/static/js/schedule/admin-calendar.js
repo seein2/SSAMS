@@ -11,10 +11,6 @@
     const fallbackEntries = Array.from(
         document.querySelectorAll('[data-calendar-fallback-kind]')
     );
-    const fallbackEmptyMessages = Array.from(
-        document.querySelectorAll('[data-calendar-fallback-empty]')
-    );
-    const eventCreateLink = document.querySelector('[data-calendar-event-create-link]');
     const closureManageLink = document.querySelector('[data-calendar-closure-manage-link]');
     const focusDate = document.querySelector('[data-calendar-focus-date]');
     const dayDialog = document.querySelector('[data-calendar-day-dialog]');
@@ -84,18 +80,7 @@
             const kind = entry.dataset.calendarFallbackKind;
             entry.hidden = !isVisibleForFilter(kind, filter);
         });
-        const visibleFallbackCount = fallbackEntries.filter((entry) => !entry.hidden).length;
-        fallbackEmptyMessages.forEach((message) => {
-            message.hidden = visibleFallbackCount > 0;
-        });
         calendarDays.forEach((day) => {
-            const emptyMessage = day.querySelector('[data-calendar-empty-day]');
-            const visibleEntryCount = Array.from(
-                day.querySelectorAll('[data-calendar-entry-kind]')
-            ).filter((entry) => !entry.hidden).length;
-            if (emptyMessage) {
-                emptyMessage.hidden = visibleEntryCount > 0;
-            }
             updateMobilePreview(day, filter);
         });
         if (dayDialog?.open && selectedDay) {
@@ -112,9 +97,6 @@
         calendarDays.forEach((calendarDay) => {
             calendarDay.classList.toggle('is-focused', calendarDay === day);
         });
-        if (eventCreateLink && day.dataset.calendarEventCreateUrl) {
-            eventCreateLink.href = day.dataset.calendarEventCreateUrl;
-        }
         if (closureManageLink && day.dataset.calendarClosureManageUrl) {
             closureManageLink.href = day.dataset.calendarClosureManageUrl;
         }

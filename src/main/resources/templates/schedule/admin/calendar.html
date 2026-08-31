@@ -18,17 +18,20 @@
                 <h1 th:text="#{scheduleCalendar.heading}">일정 관리</h1>
                 <p class="muted" th:text="#{scheduleCalendar.description}">수업, 특별 일정과 휴관일을 한 달력에서 관리합니다.</p>
             </div>
-            <div class="admin-calendar-primary-actions">
+            <nav class="admin-calendar-primary-actions" data-calendar-management-actions
+                 th:attr="aria-label=#{scheduleCalendar.managementNavigation}">
                 <a class="button secondary" th:href="@{/admin/schedule/lessons}"
+                   data-calendar-manage-lessons
                    th:text="#{scheduleCalendar.manageLessons}">수업 관리</a>
                 <a class="button secondary"
                    th:href="@{/admin/schedule/events}"
+                   data-calendar-manage-events
                    th:text="#{scheduleCalendar.manageEvents}">특별 일정 관리</a>
                 <a class="button secondary"
                    th:href="@{/admin/schedule/closures(date=${calendar.focusDate})}"
-                   data-calendar-closure-manage-link
+                   data-calendar-manage-closures data-calendar-closure-manage-link
                    th:text="#{scheduleCalendar.manageClosures}">휴관일 관리</a>
-            </div>
+            </nav>
         </div>
 
         <div th:if="${scheduleSuccess}" class="alert success" role="status"
@@ -41,17 +44,20 @@
                  th:attr="aria-label=#{scheduleCalendar.monthNavigation}">
                 <a class="button secondary compact-button admin-calendar-month-button"
                    th:href="@{/admin/schedule(date=${calendar.previousMonthDate})}"
+                   data-calendar-previous-month
                    th:attr="aria-label=#{scheduleCalendar.previousMonth}">‹</a>
                 <h2 id="calendar-month-heading"
                     th:text="${#temporals.format(calendar.displayMonth.atDay(1), #messages.msg('scheduleCalendar.monthPattern'))}">2026년 8월</h2>
                 <a class="button secondary compact-button admin-calendar-month-button"
                    th:href="@{/admin/schedule(date=${calendar.nextMonthDate})}"
+                   data-calendar-next-month
                    th:attr="aria-label=#{scheduleCalendar.nextMonth}">›</a>
             </nav>
         </div>
 
-        <div class="admin-calendar-controls">
+        <div class="admin-calendar-controls" data-calendar-view-controls>
             <div class="admin-calendar-filter" role="group"
+                 data-calendar-filter-group
                  th:attr="aria-label=#{scheduleCalendar.filter.label}">
                 <button type="button" class="calendar-filter-button is-active" aria-pressed="true"
                         data-calendar-filter="ALL" th:text="#{scheduleCalendar.filter.all}">전체</button>
@@ -65,15 +71,10 @@
                 <strong data-calendar-focus-date
                         th:text="${#temporals.format(calendar.focusDate, #messages.msg('scheduleCalendar.focusDatePattern'))}">8월 30일</strong>
             </p>
-            <div class="admin-calendar-date-actions">
-                <a class="button primary compact-button"
-                   th:href="@{/admin/schedule/events/new(date=${calendar.focusDate})}"
-                   data-calendar-event-create-link
-                   th:text="#{scheduleCalendar.addEvent}">특별 일정 추가</a>
-                <a class="button secondary compact-button admin-calendar-today-button"
-                   th:href="@{/admin/schedule(date=${calendar.today})}"
-                   th:text="#{scheduleCalendar.today}">오늘</a>
-            </div>
+            <a class="button secondary compact-button admin-calendar-today-button"
+               th:href="@{/admin/schedule(date=${calendar.today})}"
+               data-calendar-today
+               th:text="#{scheduleCalendar.today}">오늘</a>
         </div>
 
         <div class="admin-calendar-grid" role="region"
@@ -99,7 +100,6 @@
                                   data-calendar-day-url=@{/admin/schedule(date=${day.date})},
                                   data-calendar-day-label=${#temporals.format(day.date, #messages.msg('scheduleCalendar.dateFullPattern'))},
                                   data-calendar-focus-label=${#temporals.format(day.date, #messages.msg('scheduleCalendar.focusDatePattern'))},
-                                  data-calendar-event-create-url=@{/admin/schedule/events/new(date=${day.date})},
                                   data-calendar-closure-manage-url=@{/admin/schedule/closures(date=${day.date})}">
                     <header class="admin-calendar-day-header">
                         <a class="admin-calendar-day-link"
@@ -110,8 +110,6 @@
                             <span class="admin-calendar-mobile-date"
                                   th:text="${#temporals.format(day.date, #messages.msg('scheduleCalendar.mobileDatePattern'))}">8월 30일 일요일</span>
                         </a>
-                        <span class="admin-calendar-today-label" th:if="${day.today}"
-                              th:text="#{scheduleCalendar.today}">오늘</span>
                     </header>
 
                     <div class="admin-calendar-mobile-preview" aria-hidden="true"
@@ -170,9 +168,6 @@
                                 <span class="calendar-entry-title" th:text="${entry.title}">광복절</span>
                             </a>
                         </div>
-                        <p class="admin-calendar-empty-day" data-calendar-empty-day
-                           th:hidden="${!#lists.isEmpty(day.entries)}"
-                           th:text="#{scheduleCalendar.emptyDay}">등록된 항목 없음</p>
                     </div>
                 </article>
             </div>
@@ -234,10 +229,6 @@
                             <span class="calendar-entry-title" th:text="${entry.title}">광복절</span>
                         </a>
                     </div>
-                    <p class="empty-state compact-empty"
-                       data-calendar-fallback-empty
-                       th:hidden="${!#lists.isEmpty(day.entries)}"
-                       th:text="#{scheduleCalendar.emptyDay}">등록된 항목 없음</p>
                 </div>
             </section>
         </th:block>

@@ -2,3 +2,5 @@ spring:
   docker:
     compose:
       enabled: true
+  thymeleaf:
+    cache: false

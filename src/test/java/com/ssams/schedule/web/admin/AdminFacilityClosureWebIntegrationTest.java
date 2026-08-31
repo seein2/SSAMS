@@ -39,6 +39,7 @@ import java.util.Locale;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doThrow;
@@ -171,12 +172,19 @@ class AdminFacilityClosureWebIntegrationTest {
                 .andExpect(content().string(containsString(
                         "href=\"/admin/schedule/closures?date=2026-10-01\""
                 )))
+                .andExpect(content().string(stringContainsInOrder(
+                        "data-calendar-previous-month",
+                        "2026년 9월",
+                        "data-calendar-next-month"
+                )))
                 .andExpect(content().string(containsString(
                         "href=\"/admin/schedule?date=2026-09-10\""
                 )))
                 .andExpect(content().string(containsString("시설 보수")))
                 .andExpect(content().string(containsString("value=\"2026-09-12\"")))
                 .andExpect(content().string(containsString("action=\"/admin/schedule/closures/4\"")))
+                .andExpect(content().string(containsString("id=\"closure-edit-4\"")))
+                .andExpect(content().string(containsString("form=\"closure-edit-4\"")))
                 .andExpect(content().string(containsString(
                         "action=\"/admin/schedule/closures/4/deactivate\""
                 )))
@@ -191,7 +199,11 @@ class AdminFacilityClosureWebIntegrationTest {
                         "action=\"/admin/schedule/closures/5"
                 ))))
                 .andExpect(content().string(not(containsString("대한민국 공휴일 동기화"))))
-                .andExpect(content().string(not(containsString("/holidays/sync"))));
+                .andExpect(content().string(not(containsString("/holidays/sync"))))
+                .andExpect(content().string(stringContainsInOrder(
+                        "class=\"calendar-closure-list\"",
+                        "data-closure-back-link"
+                )));
         verify(closureService).findActiveBetween(
                 LocalDate.of(2026, 9, 1),
                 LocalDate.of(2026, 9, 30)
