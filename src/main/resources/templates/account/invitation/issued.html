@@ -11,7 +11,7 @@
     <script defer th:src="@{/js/language-switch.js}"></script>
 </head>
 <body class="app-layout">
-<div th:replace="~{fragments/app-header :: appHeader('/admin', true, 'admin-home', null)}"></div>
+<div th:replace="~{fragments/app-header :: appHeader(${invitationReturnPath}, true, ${invitationActiveNav}, null)}"></div>
 <main class="page-shell">
     <section class="card">
         <h1 th:text="#{invitation.issued.heading}"
@@ -40,7 +40,13 @@
            th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.notice']},
                     data-i18n-en=${inPlaceMessagesEn['invitation.issued.notice']}">다시 재발급하면 이 코드를 포함한 기존 미사용 초대는 취소됩니다.</p>
         <div class="actions">
-            <a class="button primary" th:href="@{/admin}" th:text="#{common.backToAdmin}"
+            <a class="button primary" th:if="${returnChildId != null}"
+               th:href="@{/admin/children/{childId}(childId=${returnChildId})}"
+               th:text="#{child.management.backToDetail}"
+               th:attr="data-i18n-ko=${inPlaceMessagesKo['child.management.backToDetail']},
+                        data-i18n-en=${inPlaceMessagesEn['child.management.backToDetail']}">학생 상세로 돌아가기</a>
+            <a class="button primary" th:if="${returnChildId == null}"
+               th:href="@{/admin}" th:text="#{common.backToAdmin}"
                th:attr="data-i18n-ko=${inPlaceMessagesKo['common.backToAdmin']},
                         data-i18n-en=${inPlaceMessagesEn['common.backToAdmin']}">관리자 화면으로 돌아가기</a>
         </div>

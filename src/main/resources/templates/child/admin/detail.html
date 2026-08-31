@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title th:text="#{child.management.detail.title}">학생 상세</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script defer th:src="@{/js/form-submission.js}"></script>
+</head>
+<body class="app-layout">
+<div th:replace="~{fragments/app-header :: appHeader(${childLanguageReturnTo}, false, 'child-management', null)}"></div>
+<main class="page-shell">
+    <section class="card child-detail-card">
+        <div class="section-heading">
+            <div>
+                <h1 th:text="${child.name}">학생 이름</h1>
+                <p class="muted" th:text="#{child.management.detail.description}">
+                    기본정보와 현재 수강 중인 반복수업을 확인합니다.
+                </p>
+            </div>
+            <a class="button primary" th:href="@{/admin/children/{childId}/edit(childId=${child.id})}"
+               th:text="#{child.management.detail.edit}">학생 정보 수정</a>
+        </div>
+
+        <div class="alert success" role="status" th:if="${childManagementSuccess}"
+             th:text="${childManagementSuccess}"></div>
+        <div class="alert error" role="alert" th:if="${invitationError}"
+             th:text="${invitationError}"></div>
+
+        <section class="child-profile-section" aria-labelledby="child-basic-heading">
+            <h2 id="child-basic-heading" th:text="#{child.management.basic.heading}">학생 기본정보</h2>
+            <dl class="schedule-facts child-profile-facts">
+                <div>
+                    <dt th:text="#{child.management.field.status}">학생 상태</dt>
+                    <dd><span class="status-pill"
+                              th:classappend="${child.status.name() == 'INACTIVE'} ? ' status-pill--inactive' : ''"
+                              th:text="#{child.status.__${child.status}__}">활성</span></dd>
+                </div>
+                <div>
+                    <dt th:text="#{child.management.field.swimLevel}">수영 단계</dt>
+                    <dd th:text="#{swim.level.__${child.swimLevel}__}">미정</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="schedule-section" aria-labelledby="child-parent-heading">
+            <h2 id="child-parent-heading" th:text="#{child.management.parent.heading}">대표 학부모</h2>
+            <dl class="schedule-facts child-profile-facts">
+                <div>
+                    <dt th:text="#{child.management.parent.name}">이름</dt>
+                    <dd th:text="${child.representativeParentName}">학부모 이름</dd>
+                </div>
+                <div>
+                    <dt th:text="#{child.management.parent.status}">계정 상태</dt>
+                    <dd th:text="#{user.status.__${child.representativeParentStatus}__}">활성</dd>
+                </div>
+                <div>
+                    <dt th:text="#{child.management.parent.phone}">전화번호</dt>
+                    <dd th:text="${#strings.isEmpty(child.representativeParentPhone)}
+                            ? #{common.notProvided} : ${child.representativeParentPhone}">없음</dd>
+                </div>
+                <div>
+                    <dt th:text="#{child.management.parent.email}">이메일</dt>
+                    <dd th:text="${#strings.isEmpty(child.representativeParentEmail)}
+                            ? #{common.notProvided} : ${child.representativeParentEmail}">없음</dd>
+                </div>
+            </dl>
+            <form class="invitation-reissue-form"
+                  th:if="${child.representativeParentStatus.name() == 'INVITED'}"
+                  th:action="@{/admin/parents/{parentId}/invitations/reissue(parentId=${child.representativeParentId})}"
+                  method="post" data-submit-once
+                  th:attr="data-confirm-message=#{child.management.parent.reissueConfirm}">
+                <input type="hidden" name="returnChildId" th:value="${child.id}">
+                <p class="field-help" th:text="#{child.management.parent.reissueHelp}">
+                    초대 코드는 재발급 결과 화면에서 한 번만 표시됩니다.
+                </p>
+                <button class="button secondary" type="submit"
+                        th:text="#{child.management.parent.reissue}">초대 코드 재발급</button>
+            </form>
+        </section>
+
+        <section class="schedule-section" aria-labelledby="child-active-lessons-heading">
+            <h2 id="child-active-lessons-heading"
+                th:text="#{child.management.lessons.active}">수강 중</h2>
+            <p class="empty-state compact-empty" th:if="${#lists.isEmpty(activeLessons)}"
+               th:text="#{child.management.lessons.activeEmpty}">수강 중인 수업이 없습니다.</p>
+            <ul class="child-participation-list" th:unless="${#lists.isEmpty(activeLessons)}">
+                <li th:each="participation : ${activeLessons}">
+                    <a class="child-participation-link"
+                       th:href="@{/admin/schedule/lessons/{lessonId}(lessonId=${participation.lessonId})}">
+                        <span class="child-lesson-rule">
+                            <span th:each="weekday, state : ${participation.weekdays}">
+                                <span th:text="#{schedule.weekday.__${weekday}__}">월</span><span
+                                    th:if="${!state.last}">·</span>
+                            </span>
+                            <time th:datetime="${#temporals.format(participation.startTime, 'HH:mm')}"
+                                  th:text="${#temporals.format(participation.startTime, 'HH:mm')}">17:00</time>
+                        </span>
+                        <span class="schedule-list-meta">
+                            <span th:text="#{child.management.lessons.started}">참여 시작</span>
+                            <time th:datetime="${#temporals.format(participation.startDate, 'yyyy-MM-dd')}"
+                                  th:text="${#temporals.format(participation.startDate, 'yyyy-MM-dd')}">2026-09-01</time>
+                            <span th:if="${participation.effectiveEndDate != null}" aria-hidden="true">·</span>
+                            <span th:if="${participation.effectiveEndDate != null}"
+                                  th:text="#{child.management.lessons.effectiveEnd}">유효 종료</span>
+                            <time th:if="${participation.effectiveEndDate != null}"
+                                  th:datetime="${#temporals.format(participation.effectiveEndDate, 'yyyy-MM-dd')}"
+                                  th:text="${#temporals.format(participation.effectiveEndDate, 'yyyy-MM-dd')}">2026-12-31</time>
+                        </span>
+                    </a>
+                </li>
+            </ul>
+        </section>
+
+        <div class="actions">
+            <a class="button secondary" th:href="@{/admin/children}"
+               th:text="#{child.management.backToList}">학생 관리로 돌아가기</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title th:text="#{child.management.list.title}">학생 관리</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="app-layout">
+<div th:replace="~{fragments/app-header :: appHeader('/admin/children', false, 'child-management', null)}"></div>
+<main class="page-shell">
+    <section class="card child-management-card">
+        <div class="section-heading">
+            <div>
+                <h1 th:text="#{child.management.list.heading}">학생 관리</h1>
+                <p class="muted" th:text="#{child.management.list.description}">
+                    학생 이름·상태·현재 수영 단계를 확인합니다.
+                </p>
+            </div>
+            <a class="button primary" th:href="@{/admin/children/new}"
+               th:text="#{child.management.list.add}">학생 추가</a>
+        </div>
+
+        <form class="child-management-search" role="search"
+              th:action="@{/admin/children}" method="get"
+              th:attr="aria-label=#{child.management.search.label}">
+            <div class="child-management-search-field">
+                <label for="childNameQuery"
+                       th:text="#{child.management.search.name}">학생 이름</label>
+                <input id="childNameQuery" type="search" name="name" maxlength="100"
+                       autocomplete="off" th:value="${childNameQuery}"
+                       th:placeholder="#{child.management.search.namePlaceholder}">
+            </div>
+            <div class="child-management-search-field">
+                <label for="childStatusQuery"
+                       th:text="#{child.management.search.status}">학생 상태</label>
+                <select id="childStatusQuery" name="status">
+                    <option value="" th:text="#{child.management.search.allStatuses}">전체</option>
+                    <option th:each="childStatus : ${childStatuses}"
+                            th:value="${childStatus}"
+                            th:selected="${childStatus == selectedChildStatus}"
+                            th:text="#{child.status.__${childStatus}__}">활성</option>
+                </select>
+            </div>
+            <div class="child-management-search-actions">
+                <button class="button primary" type="submit"
+                        th:text="#{child.management.search.submit}">검색</button>
+                <a class="button secondary" th:if="${searchActive}"
+                   th:href="@{/admin/children}"
+                   th:text="#{child.management.search.clear}">초기화</a>
+            </div>
+        </form>
+
+        <p class="empty-state" th:if="${#lists.isEmpty(children) and !searchActive}"
+           th:text="#{child.management.list.empty}">등록된 학생이 없습니다.</p>
+        <p class="empty-state" th:if="${#lists.isEmpty(children) and searchActive}"
+           th:text="#{child.management.search.empty}">검색 조건에 맞는 학생이 없습니다.</p>
+
+        <div class="child-management-columns" aria-hidden="true"
+             th:unless="${#lists.isEmpty(children)}">
+            <span th:text="#{child.management.field.name}">학생 이름</span>
+            <span th:text="#{child.management.field.status}">학생 상태</span>
+            <span th:text="#{child.management.field.swimLevel}">현재 수영 단계</span>
+        </div>
+        <ul class="child-management-list" th:unless="${#lists.isEmpty(children)}">
+            <li class="child-management-item" th:each="child : ${children}"
+                th:classappend="${child.status.name() == 'INACTIVE'} ? ' child-management-item--inactive' : ''">
+                <a class="child-management-link" th:href="@{/admin/children/{childId}(childId=${child.id})}">
+                    <strong class="child-summary-name">
+                        <span class="visually-hidden" th:text="#{child.management.field.name}">학생 이름</span>
+                        <span th:text="${child.name}">학생 이름</span>
+                    </strong>
+                    <span class="child-summary-status">
+                        <span class="visually-hidden" th:text="#{child.management.field.status}">학생 상태</span>
+                        <span class="status-pill"
+                              th:classappend="${child.status.name() == 'INACTIVE'} ? ' status-pill--inactive' : ''"
+                              th:text="#{child.status.__${child.status}__}">활성</span>
+                    </span>
+                    <span class="child-summary-level">
+                        <span class="visually-hidden" th:text="#{child.management.field.swimLevel}">현재 수영 단계</span>
+                        <span th:text="#{swim.level.__${child.swimLevel}__}">미정</span>
+                    </span>
+                </a>
+            </li>
+        </ul>
+    </section>
+</main>
+</body>
+</html>

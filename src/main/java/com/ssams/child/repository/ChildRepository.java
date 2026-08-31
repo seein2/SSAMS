@@ -26,6 +26,27 @@ public interface ChildRepository extends JpaRepository<Child, Long> {
 
     List<Child> findAllByIdInOrderByNameAscIdAsc(Collection<Long> childIds);
 
+    @Query("""
+            SELECT child
+            FROM Child child
+            JOIN FETCH child.parent
+            WHERE (:namePattern IS NULL OR child.name LIKE :namePattern ESCAPE '!')
+              AND (:status IS NULL OR child.status = :status)
+            ORDER BY child.name, child.id
+            """)
+    List<Child> findAllWithParentBySearch(
+            @Param("namePattern") String namePattern,
+            @Param("status") ChildStatus status
+    );
+
+    @Query("""
+            SELECT child
+            FROM Child child
+            JOIN FETCH child.parent
+            WHERE child.id = :childId
+            """)
+    Optional<Child> findByIdWithParent(@Param("childId") Long childId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT child FROM Child child WHERE child.id = :childId")
     Optional<Child> findByIdForUpdate(@Param("childId") Long childId);

@@ -10,7 +10,7 @@
     <script defer th:src="@{/js/child/registration.js}"></script>
 </head>
 <body class="app-layout">
-<div th:replace="~{fragments/app-header :: appHeader('/admin/children/new', false, 'child-register', null)}"></div>
+<div th:replace="~{fragments/app-header :: appHeader('/admin/children/new', false, 'child-management', null)}"></div>
 <main class="page-shell">
     <section class="card form-card">
         <h1 th:text="#{child.register.heading}">학생 등록</h1>
@@ -161,7 +161,8 @@
            th:attr="data-message=#{common.submitting}"></p>
 
         <div class="actions">
-            <a class="button secondary full" th:href="@{/admin}" th:text="#{common.backToAdmin}">관리자 화면으로 돌아가기</a>
+            <a class="button secondary full" th:href="@{/admin/children}"
+               th:text="#{child.management.backToList}">학생 관리로 돌아가기</a>
         </div>
     </section>
 </main>

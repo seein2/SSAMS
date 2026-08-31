@@ -52,7 +52,8 @@ public class AdminChildRegistrationController {
             "invitation.issued.expiresAt",
             "child.registered.existingParent",
             "child.registered.registerAnother",
-            "common.adminHome"
+            "child.registered.openDetail",
+            "child.registered.manageChildren"
     };
     private static final String[] STALE_VIEW_MESSAGE_KEYS = {
             "child.stale.title",
