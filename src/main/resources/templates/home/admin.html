@@ -17,8 +17,8 @@
         <div th:if="${invitationError}" class="alert error" role="alert"
              th:text="${invitationError}"></div>
         <div class="actions">
-            <a class="button primary" th:href="@{/admin/children/new}"
-               th:text="#{admin.home.registerChild}">학생 등록</a>
+            <a class="button primary" th:href="@{/admin/children}"
+               th:text="#{admin.home.manageChildren}">학생 관리</a>
             <a class="button secondary" th:href="@{/admin/schedule}"
                th:text="#{admin.home.manageSchedule}">일정 관리</a>
         </div>

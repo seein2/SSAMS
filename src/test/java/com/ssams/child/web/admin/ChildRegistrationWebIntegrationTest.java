@@ -349,6 +349,7 @@ class ChildRegistrationWebIntegrationTest {
     @Test
     void existingParentRegistrationCreatesChildWithoutIssuingAnotherInvitation()
             throws Exception {
+        // given: 초대 코드가 이미 발급된 기존 학부모와 관리자 학생 등록 흐름
         IssuedInvitation existingInvitation = transactionTemplate.execute(status ->
                 parentInvitationService.createInvitedParentAndIssue(
                         "기존 초대 학부모",
@@ -365,6 +366,7 @@ class ChildRegistrationWebIntegrationTest {
         String existingHash = tokenService.hash(existingInvitation.getInvitationCode());
         RegistrationFlow flow = openAdminForm();
 
+        // when: 기존 학부모를 선택해 새 학생을 등록
         MvcResult result = mockMvc.perform(basePost(flow)
                         .param("childName", "기존 연결 학생")
                         .param("childStatus", "INACTIVE")
@@ -383,6 +385,7 @@ class ChildRegistrationWebIntegrationTest {
                 .andExpect(content().string(not(containsString(existingHash))))
                 .andReturn();
 
+        // then: 추가 초대 발급 없이 학생이 저장되고 관리 목록·생성 상세 링크가 표시됨
         ChildRegistrationResult registrationResult = (ChildRegistrationResult) result
                 .getModelAndView()
                 .getModel()
@@ -393,6 +396,11 @@ class ChildRegistrationWebIntegrationTest {
         );
         assertThat(registrationResult.isInvitationIssued()).isFalse();
         assertThat(registrationResult.getParentId()).isEqualTo(existingParent.getId());
+        assertThat(result.getResponse().getContentAsString())
+                .contains(
+                        "href=\"/admin/children\"",
+                        "href=\"/admin/children/" + registrationResult.getChildId() + "\""
+                );
         assertThat(appUserRepository.count()).isEqualTo(userCountBefore);
         assertThat(invitationRepository.count()).isEqualTo(invitationCountBefore);
         assertThat(childRepository.findAllByParent_Id(existingParent.getId()))
