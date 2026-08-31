@@ -69,22 +69,24 @@ public class ScheduleEventService {
 
     @Transactional(readOnly = true)
     public List<EventSummary> findAll() {
+        Instant now = clock.instant();
         return eventRepository.findAllByStatusOrderByStartAtDescIdDesc(Status.ACTIVE)
                 .stream()
-                .map(ScheduleEventService::toSummary)
+                .map(event -> toSummary(event, now))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<EventSummary> findInRange(LocalDate fromDate, LocalDate toDate) {
         BusinessRange range = businessRange(fromDate, toDate);
+        Instant now = clock.instant();
         return eventRepository.findAllInRange(
                         range.fromInclusive(),
                         range.toExclusive(),
                         Status.ACTIVE
                 )
                 .stream()
-                .map(ScheduleEventService::toSummary)
+                .map(event -> toSummary(event, now))
                 .toList();
     }
 
@@ -165,7 +167,7 @@ public class ScheduleEventService {
                 )
                 .stream()
                 .filter(event -> isVisibleToChild(event, child, now))
-                .map(ScheduleEventService::toSummary)
+                .map(event -> toSummary(event, now))
                 .toList();
     }
 
@@ -354,14 +356,15 @@ public class ScheduleEventService {
         }
     }
 
-    private static EventSummary toSummary(ScheduleEvent event) {
+    private static EventSummary toSummary(ScheduleEvent event, Instant now) {
         ZonedDateTime businessStart = businessStart(event.getStartAt());
         return new EventSummary(
                 event.getId(),
                 event.getTitle(),
                 businessStart.toLocalDate(),
                 businessStart.toLocalTime(),
-                event.getTargetScope()
+                event.getTargetScope(),
+                event.isEditableAt(now)
         );
     }
 
@@ -423,13 +426,14 @@ public class ScheduleEventService {
             String title,
             LocalDate eventDate,
             LocalTime startTime,
-            TargetScope targetScope
+            TargetScope targetScope,
+            boolean editable
     ) {
         @Override
         public String toString() {
             return "EventSummary{id=" + id
                     + ", title=[REDACTED], dateTime=[REDACTED], targetScope="
-                    + targetScope + '}';
+                    + targetScope + ", editable=" + editable + '}';
         }
     }
 

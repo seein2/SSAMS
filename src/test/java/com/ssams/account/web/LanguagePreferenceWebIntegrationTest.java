@@ -231,6 +231,7 @@ class LanguagePreferenceWebIntegrationTest {
             "/admin/schedule/lessons/42",
             "/admin/schedule/lessons/42?date=2026-09-15",
             "/admin/schedule/lessons/42/edit",
+            "/admin/schedule/lessons/42/end",
             "/admin/schedule/events",
             "/admin/schedule/events/new",
             "/admin/schedule/events/new?date=2026-09-15",

@@ -33,6 +33,7 @@ public final class ScheduleValidationException extends RuntimeException {
 
     public enum Reason {
         INVALID_RULE,
+        DUPLICATE_LESSON_SLOT,
         CHILD_NOT_ACTIVE,
         PARTICIPATION_OUTSIDE_RULE,
         PARTICIPATION_OVERLAP,
@@ -43,6 +44,9 @@ public final class ScheduleValidationException extends RuntimeException {
         SUPERSEDED_RULE,
         TODAY_LESSON_ALREADY_STARTED,
         PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE,
+        INVALID_LESSON_END_DATE,
+        PARTICIPATION_CONFLICTS_WITH_LESSON_END,
+        OCCURRENCE_CONFLICTS_WITH_LESSON_END,
         INVALID_OCCURRENCE,
         OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE,
         INVALID_EVENT,

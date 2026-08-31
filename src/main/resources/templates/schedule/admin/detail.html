@@ -55,6 +55,9 @@
             <a class="button primary" th:if="${lesson.managementAllowed}"
                th:href="@{/admin/schedule/lessons/{id}/edit(id=${lesson.id})}"
                th:text="#{schedule.detail.edit}">이후 수업 변경</a>
+            <a class="button danger" th:if="${lesson.managementAllowed}"
+               th:href="@{/admin/schedule/lessons/{id}/end(id=${lesson.id})}"
+               th:text="#{schedule.detail.end}">수업 종료</a>
             <a class="button secondary" th:href="${scheduleLessonReturnTo}"
                th:text="${scheduleLessonReturnsToCalendar} ? #{schedule.backToCalendar} : #{schedule.backToList}">수업 관리로 돌아가기</a>
         </div>
@@ -97,11 +100,12 @@
                       th:if="${managedOccurrence.state.name() != 'CANCELLED'}"
                       th:action="@{/admin/schedule/lessons/{id}/occurrences/{date}/time(id=${managedOccurrence.resourceId},date=${managedOccurrence.date})}"
                       method="post" data-submit-once>
-                    <label for="changedStartTime" th:text="#{scheduleCalendar.occurrence.changeTime}">시간 변경</label>
+                    <label class="visually-hidden" for="changedStartTime"
+                           th:text="#{scheduleCalendar.occurrence.changeTime}">시간 변경</label>
                     <input id="changedStartTime" type="time" name="changedStartTime"
                            step="60" required th:value="${managedOccurrence.time}">
                     <button class="button secondary" type="submit"
-                            th:text="#{scheduleCalendar.occurrence.saveTime}">시간 저장</button>
+                            th:text="#{scheduleCalendar.occurrence.changeTime}">시간 변경</button>
                 </form>
                 <form th:if="${managedOccurrence.state.name() == 'CANCELLED' or managedOccurrence.state.name() == 'TIME_CHANGED'}"
                       th:action="@{/admin/schedule/lessons/{id}/occurrences/{date}/restore(id=${managedOccurrence.resourceId},date=${managedOccurrence.date})}"

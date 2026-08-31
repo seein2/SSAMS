@@ -39,6 +39,7 @@ public class AdminRecurringLessonController {
 
     private static final String CREATE_FORM_ATTRIBUTE = "recurringLessonCreateForm";
     private static final String CHANGE_FORM_ATTRIBUTE = "recurringLessonChangeForm";
+    private static final String LESSON_END_FORM_ATTRIBUTE = "recurringLessonEndForm";
     private static final String START_FORM_ATTRIBUTE = "participationStartForm";
     private static final String END_ERROR_ID_ATTRIBUTE = "participationEndErrorId";
     private static final String END_DATE_ATTRIBUTE = "participationEndDate";
@@ -140,7 +141,7 @@ public class AdminRecurringLessonController {
     String editLesson(
             @PathVariable long lessonId,
             Model model,
-        HttpServletResponse response
+            HttpServletResponse response
     ) {
         SensitiveResponseHeaders.preventCaching(response);
         RecurringLessonDetail lesson = findManageableDetail(lessonId);
@@ -190,6 +191,72 @@ public class AdminRecurringLessonController {
             model.addAttribute("lesson", lesson);
             addWeekdays(model);
             return "schedule/admin/edit";
+        }
+    }
+
+    @GetMapping("/{lessonId}/end")
+    String endLessonForm(
+            @PathVariable long lessonId,
+            Model model,
+            HttpServletResponse response
+    ) {
+        SensitiveResponseHeaders.preventCaching(response);
+        RecurringLessonDetail lesson = findManageableDetail(lessonId);
+        if (!model.containsAttribute(LESSON_END_FORM_ATTRIBUTE)) {
+            RecurringLessonEndForm form = new RecurringLessonEndForm();
+            form.setLastOperationDate(
+                    lesson.endDate() == null
+                            ? lesson.defaultEffectiveDate()
+                            : lesson.endDate()
+            );
+            model.addAttribute(LESSON_END_FORM_ATTRIBUTE, form);
+        }
+        model.addAttribute("lesson", lesson);
+        return "schedule/admin/end";
+    }
+
+    @PostMapping("/{lessonId}/end")
+    String endLesson(
+            @PathVariable long lessonId,
+            @Valid @ModelAttribute(LESSON_END_FORM_ATTRIBUTE) RecurringLessonEndForm form,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes,
+            HttpServletResponse response,
+            Locale locale
+    ) {
+        SensitiveResponseHeaders.preventCaching(response);
+        RecurringLessonDetail lesson = findManageableDetail(lessonId);
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("lesson", lesson);
+            return "schedule/admin/end";
+        }
+        try {
+            lessonService.endLesson(lessonId, form.getLastOperationDate());
+            redirectAttributes.addFlashAttribute(
+                    "scheduleSuccess",
+                    messages.get("schedule.end.success", locale)
+            );
+            return detailRedirect(lessonId);
+        } catch (ScheduleValidationException exception) {
+            if (exception.getReason() == ScheduleValidationException.Reason.ENDED_RULE
+                    || exception.getReason()
+                    == ScheduleValidationException.Reason.SUPERSEDED_RULE) {
+                throw new ScheduleNotFoundException();
+            }
+            String message = validationMessage(exception, locale);
+            if (exception.getReason()
+                    == ScheduleValidationException.Reason.INVALID_LESSON_END_DATE) {
+                bindingResult.rejectValue(
+                        "lastOperationDate",
+                        "schedule.invalid",
+                        message
+                );
+            } else {
+                bindingResult.reject("schedule.invalid", message);
+            }
+            model.addAttribute("lesson", lesson);
+            return "schedule/admin/end";
         }
     }
 
@@ -406,6 +473,7 @@ public class AdminRecurringLessonController {
 
     private String validationMessage(ScheduleValidationException exception, Locale locale) {
         String key = switch (exception.getReason()) {
+            case DUPLICATE_LESSON_SLOT -> "schedule.validation.duplicateSlot";
             case CHILD_NOT_ACTIVE -> "schedule.validation.childNotActive";
             case PARTICIPATION_OUTSIDE_RULE -> "schedule.validation.participationOutsideRule";
             case PARTICIPATION_OVERLAP -> "schedule.validation.participationOverlap";
@@ -417,13 +485,20 @@ public class AdminRecurringLessonController {
             case TODAY_LESSON_ALREADY_STARTED -> "schedule.validation.todayAlreadyStarted";
             case PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE ->
                     "schedule.validation.changeParticipationConflict";
+            case INVALID_LESSON_END_DATE -> "schedule.validation.lessonEndDate";
+            case PARTICIPATION_CONFLICTS_WITH_LESSON_END ->
+                    "schedule.validation.endParticipationConflict";
+            case OCCURRENCE_CONFLICTS_WITH_LESSON_END ->
+                    "schedule.validation.endOccurrenceConflict";
             case OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE ->
                     "schedule.validation.changeOccurrenceConflict";
             case INVALID_OCCURRENCE -> "scheduleCalendar.occurrence.invalid";
             default -> "schedule.validation.invalid";
         };
-        if (exception.getReason()
+        if ((exception.getReason()
                 == ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE
+                || exception.getReason()
+                == ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_LESSON_END)
                 && exception.getConflictDate() != null) {
             return messages.get(key, locale, exception.getConflictDate());
         }

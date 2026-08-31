@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
-    <title th:text="#{scheduleEvent.list.title}">일정 관리</title>
+    <title th:text="#{scheduleEvent.list.title}">특별 일정 관리</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script defer th:src="@{/js/form-submission.js}"></script>
 </head>
 <body class="app-layout">
 <div th:replace="~{fragments/app-header :: appHeader('/admin/schedule/events', false, 'lesson-management', null)}"></div>
@@ -13,11 +14,11 @@
     <section class="card schedule-card">
         <div class="section-heading">
             <div>
-                <h1 th:text="#{scheduleEvent.list.heading}">일정 관리</h1>
-                <p class="muted" th:text="#{scheduleEvent.list.description}">등록한 일정을 관리합니다.</p>
+                <h1 th:text="#{scheduleEvent.list.heading}">특별 일정 관리</h1>
+                <p class="muted" th:text="#{scheduleEvent.list.description}">등록한 특별 일정의 제목, 날짜, 시간과 대상을 관리합니다.</p>
             </div>
             <a class="button primary" th:href="@{/admin/schedule/events/new}"
-               th:text="#{scheduleEvent.list.add}">일정 등록</a>
+               th:text="#{scheduleEvent.list.add}">특별 일정 추가</a>
         </div>
 
         <div th:if="${scheduleEventSuccess}" class="alert success" role="status"
@@ -26,20 +27,34 @@
              th:text="${scheduleEventError}"></div>
 
         <p class="empty-state" th:if="${#lists.isEmpty(events)}"
-           th:text="#{scheduleEvent.list.empty}">표시할 일정이 없습니다.</p>
+           th:text="#{scheduleEvent.list.empty}">표시할 특별 일정이 없습니다.</p>
 
         <ul class="schedule-list" th:unless="${#lists.isEmpty(events)}">
             <li th:each="event : ${events}">
-                <a class="schedule-list-link"
-                   th:href="@{/admin/schedule/events/{id}(id=${event.id})}">
-                    <span class="schedule-list-title" th:text="${event.title}">수영 대회</span>
-                    <span class="schedule-list-meta">
-                        <time th:datetime="${#temporals.format(event.eventDate, 'yyyy-MM-dd') + 'T' + #temporals.format(event.startTime, 'HH:mm')}"
-                              th:text="${#temporals.format(event.eventDate, 'yyyy-MM-dd') + ' · ' + #temporals.format(event.startTime, 'HH:mm')}">2026-09-30 · 17:00</time>
-                        <span class="status-pill"
-                              th:text="#{scheduleEvent.targetScope.__${event.targetScope}__}">전체 학생</span>
-                    </span>
-                </a>
+                <article class="schedule-list-item">
+                    <a class="schedule-list-link"
+                       th:href="@{/admin/schedule/events/{id}(id=${event.id})}">
+                        <span class="schedule-list-title" th:text="${event.title}">수영 대회</span>
+                        <span class="schedule-list-meta">
+                            <time th:datetime="${#temporals.format(event.eventDate, 'yyyy-MM-dd') + 'T' + #temporals.format(event.startTime, 'HH:mm')}"
+                                  th:text="${#temporals.format(event.eventDate, 'yyyy-MM-dd') + ' · ' + #temporals.format(event.startTime, 'HH:mm')}">2026-09-30 · 17:00</time>
+                            <span class="status-pill"
+                                  th:text="#{scheduleEvent.targetScope.__${event.targetScope}__}">전체 학생</span>
+                        </span>
+                    </a>
+                    <div class="schedule-list-actions">
+                        <a class="button secondary" th:if="${event.editable}"
+                           th:href="@{/admin/schedule/events/{id}/edit(id=${event.id})}"
+                           th:text="#{scheduleEvent.list.edit}">수정</a>
+                        <form th:action="@{/admin/schedule/events/{id}/hide(id=${event.id})}"
+                              method="post" data-submit-once
+                              th:attr="data-confirm-message=#{scheduleEvent.detail.hideConfirm}">
+                            <input type="hidden" name="returnToList" value="true">
+                            <button class="button danger" type="submit"
+                                    th:text="#{scheduleEvent.list.delete}">삭제</button>
+                        </form>
+                    </div>
+                </article>
             </li>
         </ul>
 

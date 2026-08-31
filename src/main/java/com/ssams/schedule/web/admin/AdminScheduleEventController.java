@@ -177,6 +177,7 @@ public class AdminScheduleEventController {
     @PostMapping("/{eventId}/hide")
     String hideEvent(
             @PathVariable long eventId,
+            @RequestParam(defaultValue = "false") boolean returnToList,
             RedirectAttributes redirectAttributes,
             HttpServletResponse response,
             Locale locale
@@ -184,9 +185,12 @@ public class AdminScheduleEventController {
         SensitiveResponseHeaders.preventCaching(response);
         LocalDate eventDate = eventService.hide(eventId);
         redirectAttributes.addFlashAttribute(
-                "scheduleSuccess",
+                returnToList ? "scheduleEventSuccess" : "scheduleSuccess",
                 messages.get("scheduleEvent.detail.hide.success", locale)
         );
+        if (returnToList) {
+            return "redirect:/admin/schedule/events";
+        }
         return calendarRedirect(eventDate);
     }
 

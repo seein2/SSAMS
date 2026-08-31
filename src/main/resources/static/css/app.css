@@ -702,7 +702,7 @@ select:focus-visible {
     list-style: none;
 }
 
-.schedule-list-link,
+.schedule-list-item,
 .participation-list article {
     display: grid;
     gap: 10px;
@@ -713,11 +713,13 @@ select:focus-visible {
 }
 
 .schedule-list-link {
+    display: grid;
+    gap: 10px;
     color: inherit;
     text-decoration: none;
 }
 
-.schedule-list-link:hover {
+.schedule-list-item:hover {
     border-color: #7baabd;
     background: #f2fafd;
 }
@@ -739,6 +741,18 @@ select:focus-visible {
     align-items: center;
     gap: 6px;
     color: #526b7e;
+}
+
+.schedule-list-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid #dce9ef;
+}
+
+.schedule-list-actions form {
+    display: flex;
 }
 
 .status-pill {
@@ -786,6 +800,12 @@ select:focus-visible {
 .schedule-section h2 {
     margin: 0;
     color: #12334b;
+}
+
+.event-targets-section {
+    margin-top: 24px;
+    padding-top: 0;
+    border-top: 0;
 }
 
 .compact-form {
@@ -1020,6 +1040,14 @@ select:focus-visible {
     .actions .button,
     .actions form {
         width: 100%;
+    }
+
+    .schedule-list-actions .button {
+        flex: 1;
+    }
+
+    .schedule-list-actions form {
+        flex: 1;
     }
 
     .choice-grid {

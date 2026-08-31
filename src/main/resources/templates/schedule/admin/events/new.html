@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
-    <title th:text="#{scheduleEvent.create.title}">일정 등록</title>
+    <title th:text="#{scheduleEvent.create.title}">특별 일정 추가</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <script defer th:src="@{/js/form-submission.js}"></script>
     <script defer th:src="@{/js/schedule/event-form.js}"></script>
@@ -13,8 +13,8 @@
 <div th:replace="~{fragments/app-header :: appHeader(${scheduleEventLanguageReturnTo}, false, 'lesson-management', null)}"></div>
 <main class="page-shell">
     <section class="card form-card">
-        <h1 th:text="#{scheduleEvent.create.heading}">일정 등록</h1>
-        <p class="muted" th:text="#{scheduleEvent.create.description}">특정 날짜와 시간에 일정을 등록합니다.</p>
+        <h1 th:text="#{scheduleEvent.create.heading}">특별 일정 추가</h1>
+        <p class="muted" th:text="#{scheduleEvent.create.description}">대회·특강 등 한 번만 진행하는 특별 일정을 등록합니다.</p>
         <noscript>
             <p class="alert warning" th:text="#{scheduleEvent.javascriptRequired}">대상 범위를 변경하려면 JavaScript를 활성화해 주세요.</p>
         </noscript>
@@ -30,8 +30,8 @@
             </div>
 
             <fieldset class="form-section">
-                <legend th:text="#{scheduleEvent.field.title}">일정 제목</legend>
-                <label for="title" th:text="#{scheduleEvent.field.title}">일정 제목</label>
+                <legend th:text="#{scheduleEvent.field.title}">특별 일정 제목</legend>
+                <label for="title" th:text="#{scheduleEvent.field.title}">특별 일정 제목</label>
                 <input id="title" type="text" th:field="*{title}" maxlength="100" required
                        autocomplete="off"
                        th:attr="aria-invalid=${#fields.hasErrors('title')} ? 'true' : null,
@@ -61,9 +61,9 @@
             <fieldset class="form-section" th:unless="${#lists.isEmpty(activeClosures)}"
                       data-closure-confirmation-panel
                       th:attr="data-closure-date=${scheduleEventForm.eventDate}">
-                <legend th:text="#{scheduleEvent.closure.confirm}">휴관일에도 이 일정을 등록합니다.</legend>
+                <legend th:text="#{scheduleEvent.closure.confirm}">휴관일에도 이 특별 일정을 등록합니다.</legend>
                 <div class="alert warning" role="status">
-                    <p th:text="#{scheduleEvent.closure.warning}">선택한 날짜는 휴관일입니다. 필요한 일정은 확인 후 등록할 수 있습니다.</p>
+                    <p th:text="#{scheduleEvent.closure.warning}">선택한 날짜는 휴관일입니다. 필요한 특별 일정은 확인 후 등록할 수 있습니다.</p>
                     <ul>
                         <li th:each="closure : ${activeClosures}">
                             <span th:text="#{scheduleCalendar.entry.source.__${closure.source}__}">자체 휴관</span>
@@ -77,7 +77,7 @@
                 <label for="closureConfirmed" class="choice-card">
                     <input id="closureConfirmed" type="checkbox"
                            th:field="*{closureConfirmed}" data-closure-confirmed>
-                    <span th:text="#{scheduleEvent.closure.confirm}">휴관일에도 이 일정을 등록합니다.</span>
+                    <span th:text="#{scheduleEvent.closure.confirm}">휴관일에도 이 특별 일정을 등록합니다.</span>
                 </label>
             </fieldset>
 
@@ -138,7 +138,7 @@
             </fieldset>
 
             <button class="button primary full" type="submit"
-                    th:text="#{scheduleEvent.create.submit}">일정 저장</button>
+                    th:text="#{scheduleEvent.create.submit}">특별 일정 저장</button>
         </form>
         <p id="schedule-event-create-status" class="field-help submit-status" role="status"
            aria-live="polite" aria-atomic="true" data-submit-status
