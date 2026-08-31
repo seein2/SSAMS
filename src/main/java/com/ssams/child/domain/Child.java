@@ -108,6 +108,26 @@ public class Child extends BaseTimeEntity {
         return status;
     }
 
+    public void changeBasicInformation(
+            String name,
+            ChildStatus status,
+            SwimLevel swimLevel
+    ) {
+        String requiredName = requireName(name);
+        ChildStatus requiredStatus = Objects.requireNonNull(
+                status,
+                "status must not be null"
+        );
+        SwimLevel requiredSwimLevel = Objects.requireNonNull(
+                swimLevel,
+                "swimLevel must not be null"
+        );
+
+        this.name = requiredName;
+        this.status = requiredStatus;
+        this.swimLevel = requiredSwimLevel;
+    }
+
     private static AppUser requireEligibleParent(AppUser parent) {
         AppUser requiredParent = Objects.requireNonNull(parent, "parent must not be null");
         if (!requiredParent.isEligibleRepresentativeParent()) {
