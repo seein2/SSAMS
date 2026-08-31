@@ -406,6 +406,7 @@ public class AdminRecurringLessonController {
 
     private String validationMessage(ScheduleValidationException exception, Locale locale) {
         String key = switch (exception.getReason()) {
+            case DUPLICATE_LESSON_SLOT -> "schedule.validation.duplicateSlot";
             case CHILD_NOT_ACTIVE -> "schedule.validation.childNotActive";
             case PARTICIPATION_OUTSIDE_RULE -> "schedule.validation.participationOutsideRule";
             case PARTICIPATION_OVERLAP -> "schedule.validation.participationOverlap";

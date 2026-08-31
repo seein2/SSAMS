@@ -39,8 +39,10 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.CHILD_NOT_ACTIVE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.DUPLICATE_LESSON_SLOT;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.ENDED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE;
@@ -119,6 +121,71 @@ class RecurringLessonServiceIntegrationTest {
     }
 
     @Test
+    void createRejectsInclusivePeriodBoundaryWithSameTimeAndCommonWeekday() {
+        // given: 9월 30일을 포함해 월·수 17시에 운영하는 기존 반복수업
+        long existingLessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 9, 30)
+        );
+
+        // when: 같은 9월 30일부터 수·금 17시에 시작하는 수업을 등록
+        // then: 포함 기간 경계와 수요일 슬롯이 겹치므로 전용 사유로 거부하고 기존 수업만 유지
+        assertThatThrownBy(() -> createLesson(
+                Set.of(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 30),
+                LocalDate.of(2026, 10, 31)
+        )).isInstanceOfSatisfying(
+                ScheduleValidationException.class,
+                exception -> assertThat(exception.getReason())
+                        .isEqualTo(DUPLICATE_LESSON_SLOT)
+        );
+        assertThat(lessonRepository.findAll())
+                .singleElement()
+                .extracting(RecurringLesson::getId)
+                .isEqualTo(existingLessonId);
+    }
+
+    @Test
+    void createAllowsNonOverlappingPeriodDisjointWeekdaysOrDifferentTime() {
+        // given: 9월 동안 월·수 17시에 운영하는 기존 반복수업
+        createLesson(
+                Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 9, 30)
+        );
+
+        // when: 기간, 요일 교집합, 시작 시각 중 하나씩 겹치지 않는 세 수업을 등록
+        long nonOverlappingPeriodId = createLesson(
+                Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 10, 1),
+                LocalDate.of(2026, 10, 31)
+        );
+        long disjointWeekdaysId = createLesson(
+                Set.of(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 9, 30)
+        );
+        long differentTimeId = createLesson(
+                Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY),
+                LocalTime.of(17, 1),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 9, 30)
+        );
+
+        // then: 세 충돌 조건이 모두 성립하지 않는 수업은 각각 저장
+        assertThat(lessonRepository.findAll())
+                .extracting(RecurringLesson::getId)
+                .contains(nonOverlappingPeriodId, disjointWeekdaysId, differentTimeId)
+                .hasSize(4);
+    }
+
+    @Test
     void changeAcceptsMinutePrecisionStartTime() {
         // given: 17시 정각으로 저장된 진행 중인 월요일 반복수업
         long lessonId = createLesson(
@@ -142,6 +209,47 @@ class RecurringLessonServiceIntegrationTest {
         // then: 변경된 규칙은 17시 15분을 그대로 사용
         assertThat(lessonRepository.findById(resultingLessonId).orElseThrow().getStartTime())
                 .isEqualTo(LocalTime.of(17, 15));
+    }
+
+    @Test
+    void changeRejectsAnotherLessonSlotWithoutMutatingOriginalRule() {
+        // given: 월요일 17시 원본 수업과 10월부터 목요일 18시에 운영하는 다른 수업
+        long originalLessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 12, 31)
+        );
+        createLesson(
+                Set.of(DayOfWeek.THURSDAY),
+                LocalTime.of(18, 0),
+                LocalDate.of(2026, 10, 1),
+                null
+        );
+
+        // when: 원본을 10월 1일부터 화·목 18시 수업으로 변경
+        // then: 다른 수업의 목요일 슬롯과 겹쳐 거부하고 원본 규칙과 이력을 전혀 변경하지 않음
+        assertThatThrownBy(() -> lessonService.changeRule(
+                originalLessonId,
+                new RecurringLessonChangeCommand(
+                        Set.of(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY),
+                        LocalTime.of(18, 0),
+                        LocalDate.of(2026, 12, 31),
+                        LocalDate.of(2026, 10, 1)
+                )
+        )).isInstanceOfSatisfying(
+                ScheduleValidationException.class,
+                exception -> assertThat(exception.getReason())
+                        .isEqualTo(DUPLICATE_LESSON_SLOT)
+        );
+        RecurringLesson unchanged = lessonRepository.findByIdWithWeekdays(originalLessonId)
+                .orElseThrow();
+        assertThat(unchanged.getWeekdays()).containsExactly(DayOfWeek.MONDAY);
+        assertThat(unchanged.getStartTime()).isEqualTo(LocalTime.of(17, 0));
+        assertThat(unchanged.getStartDate()).isEqualTo(LocalDate.of(2026, 9, 1));
+        assertThat(unchanged.getEndDate()).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(unchanged.getSuccessorId()).isNull();
+        assertThat(lessonRepository.count()).isEqualTo(2);
     }
 
     @Test
@@ -658,6 +766,44 @@ class RecurringLessonServiceIntegrationTest {
     }
 
     @Test
+    void changeRuleRejectsStoredOccurrenceAfterShortenedEndDate() {
+        // given: 10월 5일 취소 회차가 저장된 연말까지의 월요일 17시 반복수업
+        long lessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 12, 31)
+        );
+        LocalDate conflictDate = LocalDate.of(2026, 10, 5);
+        occurrenceService.cancel(lessonId, conflictDate);
+
+        // when: 요일·시각은 그대로 두고 저장 회차 전인 9월 30일로 종료일만 단축
+        // then: 동일 패턴 변경도 미래 회차 예외를 우회하지 못하고 원래 종료일과 예외를 보존
+        assertThatThrownBy(() -> lessonService.changeRule(
+                lessonId,
+                new RecurringLessonChangeCommand(
+                        Set.of(DayOfWeek.MONDAY),
+                        LocalTime.of(17, 0),
+                        LocalDate.of(2026, 9, 30),
+                        TODAY
+                )
+        )).isInstanceOfSatisfying(
+                ScheduleValidationException.class,
+                exception -> {
+                    assertThat(exception.getReason())
+                            .isEqualTo(OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE);
+                    assertThat(exception.getConflictDate()).isEqualTo(conflictDate);
+                }
+        );
+        assertThat(lessonRepository.findById(lessonId).orElseThrow().getEndDate())
+                .isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(occurrenceRepository.findAll())
+                .singleElement()
+                .extracting(RecurringLessonOccurrence::getLessonDate)
+                .isEqualTo(conflictDate);
+    }
+
+    @Test
     void changeRulePreservesStoredOccurrenceBeforeEffectiveDate() {
         // given: 적용일 전인 9월 28일 회차만 취소된 월요일 반복수업
         long lessonId = createLesson(
@@ -897,6 +1043,106 @@ class RecurringLessonServiceIntegrationTest {
     }
 
     @Test
+    void concurrentCreationOfSameSlotLeavesExactlyOneLesson() throws Exception {
+        // given: 같은 기간의 월·수 17시 슬롯을 등록하려는 두 독립 트랜잭션
+        RecurringLessonCommand command = new RecurringLessonCommand(
+                Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 14),
+                null
+        );
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        // when: 두 요청이 모두 준비된 뒤 같은 슬롯 생성을 동시에 시작
+        Future<Integer> first = executor.submit(
+                () -> createAfterSignal(ready, start, command)
+        );
+        Future<Integer> second = executor.submit(
+                () -> createAfterSignal(ready, start, command)
+        );
+        assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+        start.countDown();
+        List<Integer> results;
+        try {
+            results = List.of(
+                    first.get(10, TimeUnit.SECONDS),
+                    second.get(10, TimeUnit.SECONDS)
+            );
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+
+        // then: DB 가드 잠금 뒤 한 요청만 성공하고 다른 요청은 중복 사유로 거부
+        assertThat(results).containsExactlyInAnyOrder(1, 0);
+        assertThat(lessonRepository.findAll())
+                .singleElement()
+                .satisfies(lesson -> {
+                    assertThat(lesson.getStartTime()).isEqualTo(LocalTime.of(17, 0));
+                    assertThat(lesson.getStartDate()).isEqualTo(LocalDate.of(2026, 9, 14));
+                    assertThat(lesson.getEndDate()).isNull();
+                });
+    }
+
+    @Test
+    void concurrentChangesToSameSlotLeaveExactlyOneCurrentRule() throws Exception {
+        // given: 서로 다른 슬롯의 두 수업과 둘 다 10월부터 금요일 19시로 바꾸는 요청
+        long firstLessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 12, 31)
+        );
+        long secondLessonId = createLesson(
+                Set.of(DayOfWeek.WEDNESDAY),
+                LocalTime.of(18, 0),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 12, 31)
+        );
+        RecurringLessonChangeCommand command = new RecurringLessonChangeCommand(
+                Set.of(DayOfWeek.FRIDAY),
+                LocalTime.of(19, 0),
+                LocalDate.of(2026, 12, 31),
+                LocalDate.of(2026, 10, 1)
+        );
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        // when: 서로 다른 원본 행을 잠그는 두 규칙 변경을 같은 시점에 시작
+        Future<Integer> first = executor.submit(
+                () -> changeAfterSignal(ready, start, firstLessonId, command)
+        );
+        Future<Integer> second = executor.submit(
+                () -> changeAfterSignal(ready, start, secondLessonId, command)
+        );
+        assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+        start.countDown();
+        List<Integer> results;
+        try {
+            results = List.of(
+                    first.get(10, TimeUnit.SECONDS),
+                    second.get(10, TimeUnit.SECONDS)
+            );
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+
+        // then: 전역 가드로 한 변경만 성공하고 금요일 19시의 현재 규칙도 하나만 남음
+        assertThat(results).containsExactlyInAnyOrder(1, 0);
+        assertThat(lessonRepository.findAllBySuccessorIdIsNullOrderByStartDateDescIdDesc())
+                .filteredOn(lesson -> lesson.getStartTime().equals(LocalTime.of(19, 0)))
+                .filteredOn(lesson -> lesson.getWeekdays().contains(DayOfWeek.FRIDAY))
+                .singleElement();
+        assertThat(lessonRepository.count()).isEqualTo(3);
+    }
+
+    @Test
     void concurrentEnrollmentCreatesOnlyOneOpenParticipation() throws Exception {
         // given: 같은 ACTIVE 학생과 수업에 대한 두 동시 참여 요청
         Child child = saveChild("동시 요청 학생", ChildStatus.ACTIVE);
@@ -941,6 +1187,43 @@ class RecurringLessonServiceIntegrationTest {
             return 1;
         } catch (ScheduleValidationException exception) {
             assertThat(exception.getReason()).isEqualTo(PARTICIPATION_OVERLAP);
+            return 0;
+        }
+    }
+
+    private int createAfterSignal(
+            CountDownLatch ready,
+            CountDownLatch start,
+            RecurringLessonCommand command
+    ) throws InterruptedException {
+        ready.countDown();
+        if (!start.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("concurrent lesson creation did not start in time");
+        }
+        try {
+            lessonService.create(command);
+            return 1;
+        } catch (ScheduleValidationException exception) {
+            assertThat(exception.getReason()).isEqualTo(DUPLICATE_LESSON_SLOT);
+            return 0;
+        }
+    }
+
+    private int changeAfterSignal(
+            CountDownLatch ready,
+            CountDownLatch start,
+            long lessonId,
+            RecurringLessonChangeCommand command
+    ) throws InterruptedException {
+        ready.countDown();
+        if (!start.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("concurrent lesson change did not start in time");
+        }
+        try {
+            lessonService.changeRule(lessonId, command);
+            return 1;
+        } catch (ScheduleValidationException exception) {
+            assertThat(exception.getReason()).isEqualTo(DUPLICATE_LESSON_SLOT);
             return 0;
         }
     }

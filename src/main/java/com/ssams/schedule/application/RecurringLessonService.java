@@ -27,6 +27,7 @@ import java.util.Objects;
 import java.util.Set;
 
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.CHILD_NOT_ACTIVE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.DUPLICATE_LESSON_SLOT;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.ENDED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_EFFECTIVE_DATE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_RULE;
@@ -43,6 +44,7 @@ import static com.ssams.schedule.application.ScheduleValidationException.Reason.
 public class RecurringLessonService {
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Seoul");
+    private static final long NO_EXCLUDED_LESSON_ID = 0L;
 
     private final RecurringLessonRepository lessonRepository;
     private final RecurringLessonParticipationRepository participationRepository;
@@ -67,6 +69,14 @@ public class RecurringLessonService {
     @Transactional
     public long create(RecurringLessonCommand command) {
         RecurringLesson lesson = createLesson(command);
+        lockConflictGuard();
+        rejectSlotConflict(
+                NO_EXCLUDED_LESSON_ID,
+                lesson.getStartTime(),
+                lesson.getStartDate(),
+                lesson.getEndDate(),
+                lesson.getWeekdays()
+        );
         return lessonRepository.save(lesson).getId();
     }
 
@@ -178,11 +188,12 @@ public class RecurringLessonService {
 
     @Transactional
     public long changeRule(long lessonId, RecurringLessonChangeCommand command) {
+        requireChangeCommand(command);
+        lockConflictGuard();
         RecurringLesson current = lockLesson(lessonId);
         ZonedDateTime now = businessNow();
         LocalDate today = now.toLocalDate();
         requireMutableLesson(current, today);
-        requireChangeCommand(command);
         requireEffectiveDate(current, command, today);
         boolean patternUnchanged = samePattern(current, command);
         if (patternUnchanged
@@ -190,7 +201,13 @@ public class RecurringLessonService {
                 && command.endDate().isBefore(today)) {
             throw new ScheduleValidationException(INVALID_EFFECTIVE_DATE);
         }
-        rejectOccurrenceConflict(lessonId, command.effectiveDate());
+        rejectSlotConflict(
+                current.getId(),
+                command.startTime(),
+                patternUnchanged ? current.getStartDate() : command.effectiveDate(),
+                command.endDate(),
+                command.weekdays()
+        );
 
         List<RecurringLessonParticipation> participations = participationRepository
                 .findAllByLessonIdForUpdate(lessonId);
@@ -200,6 +217,13 @@ public class RecurringLessonService {
                     current.getStartDate(),
                     command.endDate()
             );
+            if (shortensPeriod(current, command.endDate())) {
+                rejectOccurrenceAfterLessonEnd(
+                        lessonId,
+                        command.endDate(),
+                        OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE
+                );
+            }
             changeRule(
                     current,
                     current.getStartDate(),
@@ -211,6 +235,7 @@ public class RecurringLessonService {
         }
 
         LocalDate effectiveDate = command.effectiveDate();
+        rejectOccurrenceConflict(lessonId, effectiveDate);
         rejectStartedOccurrenceToday(current, command, effectiveDate, now);
         validateMigratedParticipations(participations, effectiveDate, command.endDate());
 
@@ -273,6 +298,49 @@ public class RecurringLessonService {
                             occurrence.getLessonDate()
                     );
                 });
+    }
+
+    private void rejectOccurrenceAfterLessonEnd(
+            long lessonId,
+            LocalDate lastOperationDate,
+            ScheduleValidationException.Reason reason
+    ) {
+        occurrenceRepository
+                .findFirstByRecurringLesson_IdAndLessonDateGreaterThanOrderByLessonDateAsc(
+                        lessonId,
+                        lastOperationDate
+                )
+                .ifPresent(occurrence -> {
+                    throw new ScheduleValidationException(
+                            reason,
+                            occurrence.getLessonDate()
+                    );
+                });
+    }
+
+    private void lockConflictGuard() {
+        Integer guardId = lessonRepository.lockConflictGuard();
+        if (!Integer.valueOf(1).equals(guardId)) {
+            throw new IllegalStateException("recurring lesson conflict guard is missing");
+        }
+    }
+
+    private void rejectSlotConflict(
+            long excludedLessonId,
+            LocalTime startTime,
+            LocalDate startDate,
+            LocalDate endDate,
+            Set<DayOfWeek> weekdays
+    ) {
+        if (lessonRepository.countSlotConflicts(
+                excludedLessonId,
+                startTime,
+                startDate,
+                endDate,
+                weekdays
+        ) > 0) {
+            throw new ScheduleValidationException(DUPLICATE_LESSON_SLOT);
+        }
     }
 
     private RecurringLesson lockLesson(long lessonId) {
@@ -438,6 +506,16 @@ public class RecurringLessonService {
     ) {
         return lesson.getStartTime().equals(command.startTime())
                 && lesson.getWeekdays().equals(command.weekdays());
+    }
+
+    private static boolean shortensPeriod(
+            RecurringLesson lesson,
+            LocalDate newEndDate
+    ) {
+        if (newEndDate == null) {
+            return false;
+        }
+        return lesson.getEndDate() == null || newEndDate.isBefore(lesson.getEndDate());
     }
 
     private static void changeRule(

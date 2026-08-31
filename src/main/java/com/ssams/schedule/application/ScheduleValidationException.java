@@ -33,6 +33,7 @@ public final class ScheduleValidationException extends RuntimeException {
 
     public enum Reason {
         INVALID_RULE,
+        DUPLICATE_LESSON_SLOT,
         CHILD_NOT_ACTIVE,
         PARTICIPATION_OUTSIDE_RULE,
         PARTICIPATION_OVERLAP,

@@ -33,10 +33,16 @@ import java.util.Set;
                 name = "uk_recurring_lesson_successor",
                 columnNames = "successor_id"
         ),
-        indexes = @Index(
-                name = "idx_recurring_lesson_period",
-                columnList = "start_date, end_date, id"
-        )
+        indexes = {
+                @Index(
+                        name = "idx_recurring_lesson_period",
+                        columnList = "start_date, end_date, id"
+                ),
+                @Index(
+                        name = "idx_recurring_lesson_time_period",
+                        columnList = "start_time, start_date, end_date, id"
+                )
+        }
 )
 public class RecurringLesson extends BaseTimeEntity {
 
@@ -63,6 +69,10 @@ public class RecurringLesson extends BaseTimeEntity {
                     name = "recurring_lesson_id",
                     nullable = false,
                     foreignKey = @ForeignKey(name = "fk_recurring_lesson_weekday_lesson")
+            ),
+            indexes = @Index(
+                    name = "idx_recurring_lesson_weekday_lookup",
+                    columnList = "weekday, recurring_lesson_id"
             )
     )
     @Enumerated(EnumType.STRING)
