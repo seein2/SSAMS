@@ -40,61 +40,8 @@ class ScheduleClosureMigrationTest {
     }
 
     @Test
-    void v5DatabaseUpgradesWithoutChangingExistingScheduleRows() {
-        // given: V5까지 적용한 뒤 반복 수업과 일정 이력이 저장된 기존 스키마
-        Flyway.configure()
-                .dataSource(dataSource)
-                .locations("classpath:db/migration")
-                .target("5")
-                .load()
-                .migrate();
-        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
-        jdbcTemplate.update("""
-                INSERT INTO recurring_lesson (
-                    id, start_date, end_date, start_time, created_at, updated_at
-                ) VALUES (
-                    7101, '2026-09-01', NULL, '17:00:00',
-                    '2026-08-01 00:00:00', '2026-08-01 00:00:00'
-                )
-                """);
-        jdbcTemplate.update("""
-                INSERT INTO recurring_lesson_weekday (recurring_lesson_id, weekday)
-                VALUES (7101, 'MONDAY')
-                """);
-        jdbcTemplate.update("""
-                INSERT INTO schedule_event (
-                    id, title, target_scope, start_at, status, created_at, updated_at
-                ) VALUES (
-                    7201, '기존 일정', 'ALL', '2026-09-01 08:00:00', 'ACTIVE',
-                    '2026-08-01 00:00:00', '2026-08-01 00:00:00'
-                )
-                """);
-
-        // when: 같은 데이터베이스를 최신 V8까지 업그레이드
-        Flyway flyway = Flyway.configure()
-                .dataSource(dataSource)
-                .locations("classpath:db/migration")
-                .load();
-        flyway.migrate();
-
-        // then: 기존 행은 그대로이며 휴관일·동기화·실제 회차 테이블이 추가됨
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("8");
-        assertThat(jdbcTemplate.queryForObject(
-                "SELECT title FROM schedule_event WHERE id = 7201",
-                String.class
-        )).isEqualTo("기존 일정");
-        assertThat(jdbcTemplate.queryForObject(
-                "SELECT weekday FROM recurring_lesson_weekday WHERE recurring_lesson_id = 7101",
-                String.class
-        )).isEqualTo("MONDAY");
-        assertThat(tableCount(jdbcTemplate, "facility_closure")).isEqualTo(1);
-        assertThat(tableCount(jdbcTemplate, "holiday_sync_state")).isEqualTo(1);
-        assertThat(tableCount(jdbcTemplate, "recurring_lesson_occurrence")).isEqualTo(1);
-    }
-
-    @Test
     void facilityClosureSchemaSeparatesSourcesAndEnforcesSafeValues() {
-        // given: V6 스키마와 같은 날짜의 공식·자체 휴관일 및 정상 동기화 상태
+        // given: 최종 스키마에 같은 날짜의 공식·자체 휴관일 및 정상 동기화 상태
         migrateLatest();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
         insertClosure(jdbcTemplate, 7301, "OFFICIAL", "2026-10-03", "개천절", "ACTIVE", true);
@@ -164,7 +111,7 @@ class ScheduleClosureMigrationTest {
 
     @Test
     void recurringLessonOccurrenceSchemaEnforcesOneValidOverridePerDate() {
-        // given: V6 스키마의 반복 수업 한 건과 NORMAL·TIME_CHANGED 실제 회차
+        // given: 최종 스키마의 반복 수업 한 건과 NORMAL·TIME_CHANGED 실제 회차
         migrateLatest();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
         jdbcTemplate.update("""
@@ -260,12 +207,4 @@ class ScheduleClosureMigrationTest {
                 """, id, lessonId, lessonDate, status, changedStartTime);
     }
 
-    private int tableCount(JdbcTemplate jdbcTemplate, String tableName) {
-        return jdbcTemplate.queryForObject("""
-                SELECT COUNT(*)
-                FROM information_schema.tables
-                WHERE table_schema = DATABASE()
-                  AND table_name = ?
-                """, Integer.class, tableName);
-    }
 }

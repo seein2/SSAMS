@@ -1,18 +1,14 @@
 CREATE TABLE schedule_event (
-    id           BIGINT       NOT NULL AUTO_INCREMENT,
-    version      BIGINT       NOT NULL DEFAULT 0,
-    event_type   VARCHAR(30)  NOT NULL,
-    title        VARCHAR(100) NULL,
-    target_scope VARCHAR(30)  NOT NULL,
-    start_at     DATETIME(6)  NOT NULL COMMENT 'UTC instant',
-    status       VARCHAR(30)  NOT NULL DEFAULT 'ACTIVE',
-    created_at   DATETIME(6)  NOT NULL,
-    updated_at   DATETIME(6)  NOT NULL,
+    id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '단일 일정 식별자',
+    version      BIGINT       NOT NULL DEFAULT 0 COMMENT '낙관적 잠금을 위한 버전',
+    title        VARCHAR(100) NOT NULL COMMENT '일정 제목, 앞뒤 공백 없이 1자 이상 100자 이하',
+    target_scope VARCHAR(30)  NOT NULL COMMENT '일정 대상 범위, ALL 또는 SELECTED',
+    start_at     DATETIME(6)  NOT NULL COMMENT '일정 시작 시각, UTC',
+    status       VARCHAR(30)  NOT NULL DEFAULT 'ACTIVE' COMMENT '일정 상태, ACTIVE·HIDDEN 중 하나',
+    created_at   DATETIME(6)  NOT NULL COMMENT '생성 시각, UTC',
+    updated_at   DATETIME(6)  NOT NULL COMMENT '마지막 수정 시각, UTC',
 
     PRIMARY KEY (id),
-    CONSTRAINT chk_schedule_event_type CHECK (
-        event_type IN ('COMPETITION', 'MAKEUP', 'OTHER')
-    ),
     CONSTRAINT chk_schedule_event_target_scope CHECK (
         target_scope IN ('ALL', 'SELECTED')
     ),
@@ -20,29 +16,19 @@ CREATE TABLE schedule_event (
         status IN ('ACTIVE', 'HIDDEN')
     ),
     CONSTRAINT chk_schedule_event_title CHECK (
-        event_type NOT IN ('COMPETITION', 'MAKEUP', 'OTHER')
-        OR
-        (
-            event_type = 'OTHER'
-            AND title IS NOT NULL
-            AND title = TRIM(title)
-            AND CHAR_LENGTH(TRIM(title)) BETWEEN 1 AND 100
-        )
-        OR
-        (
-            event_type IN ('COMPETITION', 'MAKEUP')
-            AND title IS NULL
-        )
+        title = TRIM(title)
+        AND CHAR_LENGTH(TRIM(title)) BETWEEN 1 AND 100
     ),
 
     INDEX idx_schedule_event_status_start_at (status, start_at, id)
 ) ENGINE = InnoDB
     DEFAULT CHARSET = utf8mb4
-    COLLATE = utf8mb4_0900_ai_ci;
+    COLLATE = utf8mb4_0900_ai_ci
+    COMMENT = '지정 시각에 열리는 단일 일정';
 
 CREATE TABLE schedule_event_target (
-    event_id BIGINT NOT NULL,
-    child_id BIGINT NOT NULL,
+    event_id BIGINT NOT NULL COMMENT '단일 일정 식별자',
+    child_id BIGINT NOT NULL COMMENT '일정 대상 학생 식별자',
 
     PRIMARY KEY (event_id, child_id),
     CONSTRAINT fk_schedule_event_target_event
@@ -53,4 +39,5 @@ CREATE TABLE schedule_event_target (
     INDEX idx_schedule_event_target_child (child_id, event_id)
 ) ENGINE = InnoDB
     DEFAULT CHARSET = utf8mb4
-    COLLATE = utf8mb4_0900_ai_ci;
+    COLLATE = utf8mb4_0900_ai_ci
+    COMMENT = '선택 대상 단일 일정에 포함된 학생';
