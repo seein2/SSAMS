@@ -344,9 +344,10 @@ class AdminChildManagementWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("학생 상세는 현재 수강만 표시하고 예정·종료 수업은 표시하지 않는다")
-    void detailShowsOnlyActiveLessonsWithoutPlannedOrEndedSections() throws Exception {
-        // given: 진행 중 수업과 시작된 열린 수업의 미래 참여 및 종료 이력이 있는 학생
+    @DisplayName("학생 상세는 배정 후보와 수강 중만 표시하고 예정·종료 이력은 숨긴다")
+    void detailShowsCandidatesAndActiveLessonsWithoutPlannedOrEndedHistory()
+            throws Exception {
+        // given: 배정 후보와 수강 중·미래 참여·종료 이력이 각각 있는 ACTIVE 학생
         AppUser parent = saveActiveParent(
                 "detail.lesson.parent",
                 "상세 수업 학부모",
@@ -372,8 +373,24 @@ class AdminChildManagementWebIntegrationTest {
                 TODAY.minusDays(1),
                 DayOfWeek.WEDNESDAY
         );
-        saveParticipation(child, activeLesson, TODAY.minusDays(5), null);
-        saveParticipation(child, plannedLesson, TODAY.plusDays(2), null);
+        RecurringLesson candidateLesson = saveLesson(
+                LocalTime.of(19, 40),
+                TODAY.minusWeeks(1),
+                null,
+                DayOfWeek.THURSDAY
+        );
+        RecurringLessonParticipation activeParticipation = saveParticipation(
+                child,
+                activeLesson,
+                TODAY.minusDays(5),
+                null
+        );
+        saveParticipation(
+                child,
+                plannedLesson,
+                TODAY.plusDays(2),
+                null
+        );
         saveParticipation(child, endedLesson, TODAY.minusMonths(2), null);
 
         // when: 관리자가 해당 학생 상세를 조회
@@ -385,13 +402,24 @@ class AdminChildManagementWebIntegrationTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andReturn();
 
-        // then: 현재 수강 섹션과 수업만 보이고 예정·종료 섹션과 각 수업 내용은 보이지 않음
+        // then: 배정 후보와 수강 중 상태·즉시 종료 동작만 표시하고 예정·종료 이력은 숨김
         assertThat(result.getResponse().getContentAsString())
                 .contains(
+                        "id=\"lessons\"",
+                        "action=\"/admin/children/" + child.getId()
+                                + "/lesson-participations\"",
+                        "value=\"" + candidateLesson.getId() + "\"",
                         "id=\"child-active-lessons-heading\"",
                         "수강 중",
                         "16:10",
-                        "href=\"/admin/schedule/lessons/" + activeLesson.getId() + "\""
+                        "19:40",
+                        "href=\"/admin/schedule/lessons/" + activeLesson.getId() + "\"",
+                        "/participations/" + activeParticipation.getId() + "/end",
+                        "aria-describedby=\"child-participation-label-"
+                                + activeParticipation.getId() + "\"",
+                        "오늘 날짜로 이 학생의 수강을 종료할까요?",
+                        "name=\"_csrf\"",
+                        "data-submit-once"
                 )
                 .doesNotContain(
                         "id=\"child-planned-lessons-heading\"",
@@ -401,7 +429,8 @@ class AdminChildManagementWebIntegrationTest {
                         "17:20",
                         "18:30",
                         "href=\"/admin/schedule/lessons/" + plannedLesson.getId() + "\"",
-                        "href=\"/admin/schedule/lessons/" + endedLesson.getId() + "\""
+                        "href=\"/admin/schedule/lessons/" + endedLesson.getId() + "\"",
+                        "name=\"lastLessonDate\""
                 );
     }
 
@@ -728,13 +757,13 @@ class AdminChildManagementWebIntegrationTest {
         return lessonRepository.saveAndFlush(lesson);
     }
 
-    private void saveParticipation(
+    private RecurringLessonParticipation saveParticipation(
             Child child,
             RecurringLesson lesson,
             LocalDate startDate,
             LocalDate endDate
     ) {
-        participationRepository.saveAndFlush(
+        return participationRepository.saveAndFlush(
                 RecurringLessonParticipation.create(
                         lesson,
                         child.getId(),

@@ -495,27 +495,209 @@
     grid-column: 1 / -1;
 }
 
+.child-lessons-heading h2,
+.child-lesson-group-heading h3 {
+    margin: 0;
+}
+
+.child-lessons-heading .muted {
+    margin: 6px 0 0;
+    color: var(--admin-muted);
+    font-size: var(--font-size-label);
+}
+
+.child-lesson-assignment-form {
+    min-width: 0;
+    min-inline-size: 0;
+    width: 100%;
+    max-width: 100%;
+    max-inline-size: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(220px, 0.75fr);
+    align-items: end;
+    gap: 18px;
+    margin-top: 18px;
+    padding: 20px;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-control);
+    background: var(--admin-surface-soft);
+}
+
+.child-lesson-form-error {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+.child-lesson-form-error p {
+    margin: 0;
+}
+
+.child-lesson-options {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.child-lesson-options legend,
+.child-lesson-assignment-date > label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--admin-text);
+    font-size: var(--font-size-label);
+    font-weight: 700;
+}
+
+.child-lesson-option-list {
+    max-height: 238px;
+    display: grid;
+    gap: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 2px;
+}
+
+.child-lesson-option {
+    min-width: 0;
+    min-height: var(--control-target-size);
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 12px;
+    border: 1px solid var(--admin-control-border);
+    border-radius: var(--radius-control);
+    background: var(--admin-surface);
+    cursor: pointer;
+}
+
+.child-lesson-option:focus-within {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: 2px;
+}
+
+.child-lesson-option input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    margin: 2px 0 0;
+}
+
+.child-lesson-option-content {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+}
+
+.child-lesson-rejoin {
+    color: var(--admin-primary-strong);
+    font-weight: 700;
+}
+
+.child-lesson-assignment-date {
+    min-width: 0;
+    min-inline-size: 0;
+    max-width: 100%;
+    max-inline-size: 100%;
+}
+
+.admin-app-page .child-lesson-assignment-date input {
+    display: block;
+    width: 100%;
+    inline-size: 100%;
+    min-width: 0;
+    min-inline-size: 0;
+    max-width: 100%;
+    max-inline-size: 100%;
+}
+
+.child-lesson-assignment-date .field-help,
+.child-lesson-assignment-date .field-error,
+.child-lesson-options .field-error {
+    margin-bottom: 0;
+}
+
+.child-lesson-assignment-submit {
+    justify-self: start;
+}
+
+.child-lessons-assignment-empty,
+.child-lessons-inactive-help {
+    margin-top: 18px;
+    margin-bottom: 0;
+}
+
+.child-lesson-groups {
+    display: grid;
+    gap: 22px;
+    margin-top: 24px;
+}
+
+.child-lesson-group {
+    min-width: 0;
+    padding-top: 20px;
+    border-top: 1px solid var(--admin-border);
+}
+
+.child-lesson-group-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.child-lesson-group-heading h3 {
+    color: var(--admin-text);
+    font-size: var(--font-size-body);
+}
+
+.child-lesson-count {
+    min-width: 24px;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 7px;
+    border-radius: 999px;
+    color: var(--admin-muted);
+    background: var(--admin-surface-soft);
+    font-size: var(--font-size-caption);
+    font-weight: 700;
+}
+
 .admin-app-page .child-detail-lessons .child-participation-list {
     display: grid;
     gap: 8px;
-    margin-top: 0;
+    margin: 12px 0 0;
     padding: 0;
     list-style: none;
 }
 
 .admin-app-page .child-detail-lessons .child-participation-list li {
     min-width: 0;
+}
+
+.child-participation-card {
+    min-width: 0;
+    display: grid;
+    gap: 12px;
+    padding: 14px;
     border: 1px solid var(--admin-border);
     border-radius: var(--radius-control);
     background: var(--admin-surface-soft);
 }
 
+.child-participation-summary {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+}
+
 .admin-app-page .child-detail-lessons .child-participation-link {
     min-width: 0;
-    min-height: 52px;
+    flex: 1 1 auto;
     display: grid;
-    gap: 12px;
-    padding: 12px 14px;
+    gap: 6px;
     color: inherit;
     text-decoration: none;
 }
@@ -532,6 +714,24 @@
 .admin-app-page .child-detail-lessons .child-participation-link:focus-visible {
     outline: 3px solid var(--focus-ring-color);
     outline-offset: 3px;
+}
+
+.admin-app-page .child-detail-lessons .child-participation-link:hover .child-lesson-rule {
+    color: var(--admin-primary-strong);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.child-participation-row-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+.child-participation-end-action {
+    margin: 0;
 }
 
 .child-lesson-rule {
@@ -832,6 +1032,21 @@
         grid-column: auto;
     }
 
+    .child-lesson-assignment-form {
+        grid-template-columns: minmax(0, 1fr);
+        align-items: stretch;
+        padding: 18px 16px;
+    }
+
+    .child-lesson-assignment-submit {
+        width: 100%;
+        justify-self: stretch;
+    }
+
+    .admin-app-page .child-lesson-assignment-date input {
+        font-size: 16px;
+    }
+
     .child-admin-panel {
         padding: 18px 16px;
     }
@@ -857,4 +1072,10 @@
     .child-registration-form .submit-status {
         text-align: left;
     }
+
+    .child-lesson-assignment-form,
+    .child-participation-card {
+        padding-inline: 12px;
+    }
+
 }

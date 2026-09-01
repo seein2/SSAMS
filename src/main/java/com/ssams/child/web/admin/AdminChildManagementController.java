@@ -30,6 +30,8 @@ import java.util.Locale;
 public class AdminChildManagementController {
 
     private static final String EDIT_FORM_ATTRIBUTE = "childEditForm";
+    private static final String LESSON_ASSIGNMENT_FORM_ATTRIBUTE =
+            "childLessonAssignmentForm";
     private static final String LIST_VIEW = "child/admin/list";
     private static final String DETAIL_VIEW = "child/admin/detail";
     private static final String EDIT_VIEW = "child/admin/edit";
@@ -73,7 +75,16 @@ public class AdminChildManagementController {
     ) {
         SensitiveResponseHeaders.preventCaching(response);
         model.addAttribute("child", childManagementService.find(childId));
-        model.addAttribute("activeLessons", childLessonQueryService.findActiveLessons(childId));
+        model.addAttribute(
+                "lessonManagement",
+                childLessonQueryService.findLessonManagement(childId)
+        );
+        if (!model.containsAttribute(LESSON_ASSIGNMENT_FORM_ATTRIBUTE)) {
+            model.addAttribute(
+                    LESSON_ASSIGNMENT_FORM_ATTRIBUTE,
+                    new ChildLessonAssignmentForm()
+            );
+        }
         model.addAttribute("childLanguageReturnTo", "/admin/children/" + childId);
         return DETAIL_VIEW;
     }

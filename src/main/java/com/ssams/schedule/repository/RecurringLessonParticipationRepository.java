@@ -24,9 +24,16 @@ public interface RecurringLessonParticipationRepository
                     Long childId
             );
 
-    Optional<RecurringLessonParticipation> findByIdAndRecurringLesson_Id(
-            Long participationId,
-            Long lessonId
+    @Query("""
+            SELECT DISTINCT participation
+            FROM RecurringLessonParticipation participation
+            JOIN FETCH participation.recurringLesson lesson
+            JOIN FETCH lesson.weekdays
+            WHERE participation.childId = :childId
+            ORDER BY participation.startDate DESC, participation.id DESC
+            """)
+    List<RecurringLessonParticipation> findAllForChild(
+            @Param("childId") Long childId
     );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -67,20 +74,4 @@ public interface RecurringLessonParticipationRepository
             @Param("toDate") LocalDate toDate
     );
 
-    @Query("""
-            SELECT DISTINCT participation
-            FROM RecurringLessonParticipation participation
-            JOIN FETCH participation.recurringLesson lesson
-            JOIN FETCH lesson.weekdays
-            WHERE participation.childId = :childId
-              AND participation.startDate <= :today
-              AND (participation.endDate IS NULL OR participation.endDate >= :today)
-              AND lesson.startDate <= :today
-              AND (lesson.endDate IS NULL OR lesson.endDate >= :today)
-            ORDER BY participation.startDate, lesson.startTime, participation.id
-            """)
-    List<RecurringLessonParticipation> findActiveForChild(
-            @Param("childId") Long childId,
-            @Param("today") LocalDate today
-    );
 }

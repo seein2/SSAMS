@@ -32,6 +32,7 @@ import static com.ssams.schedule.application.ScheduleValidationException.Reason.
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_LESSON_END;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_ALREADY_ENDED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_CONFLICTS_WITH_LESSON_END;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_NOT_STARTED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_NOT_PLANNED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_OUTSIDE_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_OVERLAP;
@@ -142,19 +143,40 @@ public class RecurringLessonService {
     @Transactional
     public void endParticipation(
             long lessonId,
+            long participationId
+    ) {
+        endParticipation(lessonId, participationId, null);
+    }
+
+    @Transactional
+    public void endParticipationForChild(
+            long childId,
+            long lessonId,
+            long participationId
+    ) {
+        endParticipation(lessonId, participationId, childId);
+    }
+
+    private void endParticipation(
+            long lessonId,
             long participationId,
-            LocalDate lastLessonDate
+            Long expectedChildId
     ) {
         RecurringLesson lesson = lockMutableLesson(lessonId);
         RecurringLessonParticipation participation = participationRepository
-                .findByIdAndRecurringLesson_Id(participationId, lessonId)
+                .findByIdAndLessonIdForUpdate(participationId, lessonId)
                 .orElseThrow(ScheduleNotFoundException::new);
+        requireParticipationChild(participation, expectedChildId);
         if (participation.getEndDate() != null) {
             throw new ScheduleValidationException(PARTICIPATION_ALREADY_ENDED);
         }
-        requireDateInsideRule(lesson, participation.getStartDate(), lastLessonDate);
+        LocalDate today = businessToday();
+        if (participation.getStartDate().isAfter(today)) {
+            throw new ScheduleValidationException(PARTICIPATION_NOT_STARTED);
+        }
+        requireDateInsideRule(lesson, participation.getStartDate(), today);
         try {
-            participation.endOn(lastLessonDate);
+            participation.endOn(today);
         } catch (IllegalArgumentException | NullPointerException exception) {
             throw new ScheduleValidationException(PARTICIPATION_OUTSIDE_RULE);
         }
@@ -172,6 +194,16 @@ public class RecurringLessonService {
         }
         requireMutableLesson(lesson);
         participationRepository.delete(participation);
+    }
+
+    private static void requireParticipationChild(
+            RecurringLessonParticipation participation,
+            Long expectedChildId
+    ) {
+        if (expectedChildId != null
+                && !expectedChildId.equals(participation.getChildId())) {
+            throw new ScheduleNotFoundException();
+        }
     }
 
     @Transactional
@@ -350,14 +382,11 @@ public class RecurringLessonService {
             LocalDate today
     ) {
         LocalDate effectiveEnd = earlier(participation.getEndDate(), lesson.getEndDate());
-        ParticipationLifecycle lifecycle;
-        if (participation.getStartDate().isAfter(today)) {
-            lifecycle = ParticipationLifecycle.PLANNED;
-        } else if (effectiveEnd != null && effectiveEnd.isBefore(today)) {
-            lifecycle = ParticipationLifecycle.ENDED;
-        } else {
-            lifecycle = ParticipationLifecycle.ACTIVE;
-        }
+        ParticipationLifecycle lifecycle = ParticipationLifecycle.resolve(
+                participation.getStartDate(),
+                effectiveEnd,
+                today
+        );
         LocalDate defaultEndDate = today.isAfter(participation.getStartDate())
                 ? today
                 : participation.getStartDate();
@@ -366,6 +395,7 @@ public class RecurringLessonService {
         }
         return new ParticipationPeriod(
                 participation.getId(),
+                participation.getChildId(),
                 child == null ? "-" : child.name(),
                 participation.getStartDate(),
                 participation.getEndDate(),
@@ -405,12 +435,6 @@ public class RecurringLessonService {
         ENDED
     }
 
-    public enum ParticipationLifecycle {
-        PLANNED,
-        ACTIVE,
-        ENDED
-    }
-
     public record RecurringLessonSummary(
             long id,
             List<DayOfWeek> weekdays,
@@ -438,6 +462,7 @@ public class RecurringLessonService {
 
     public record ParticipationPeriod(
             long id,
+            long childId,
             String childName,
             LocalDate startDate,
             LocalDate endDate,
