@@ -93,6 +93,9 @@ class ChildManagementServiceIntegrationTest {
         Child beta = childRepository.saveAndFlush(
                 Child.create(invitedParent, "Beta", ChildStatus.ACTIVE, SwimLevel.BLUE)
         );
+        Child gamma = childRepository.saveAndFlush(
+                Child.create(invitedParent, "Gamma", ChildStatus.ACTIVE, SwimLevel.YELLOW)
+        );
         AppUser suspendedParent = saveActiveParent(
                 "suspended.parent",
                 "정지 학부모",
@@ -102,16 +105,19 @@ class ChildManagementServiceIntegrationTest {
         Child alpha = childRepository.saveAndFlush(
                 Child.create(suspendedParent, "Alpha", ChildStatus.INACTIVE, SwimLevel.RED)
         );
+        Child delta = childRepository.saveAndFlush(
+                Child.create(suspendedParent, "Delta", ChildStatus.INACTIVE, SwimLevel.BLACK)
+        );
         suspendedParent.suspend();
         appUserRepository.saveAndFlush(suspendedParent);
 
         // when: 관리자 학생 관리용 전체 프로필을 조회
         List<ChildProfile> profiles = childManagementService.findAll();
 
-        // then: 학생 상태와 무관하게 이름·ID 순이며 대표 학부모의 최신 계정 정보도 반환
+        // then: ACTIVE를 먼저 두고 이름·ID 순으로 정렬하며 대표 학부모의 최신 계정 정보도 반환
         assertThat(profiles).extracting(ChildProfile::id)
-                .containsExactly(alpha.getId(), beta.getId());
-        assertThat(profiles.getFirst()).satisfies(profile -> {
+                .containsExactly(beta.getId(), gamma.getId(), alpha.getId(), delta.getId());
+        assertThat(profiles.get(2)).satisfies(profile -> {
             assertThat(profile.name()).isEqualTo("Alpha");
             assertThat(profile.status()).isEqualTo(ChildStatus.INACTIVE);
             assertThat(profile.swimLevel()).isEqualTo(SwimLevel.RED);
@@ -122,9 +128,9 @@ class ChildManagementServiceIntegrationTest {
             assertThat(profile.representativeParentEmail())
                     .isEqualTo("suspended@example.com");
         });
-        assertThat(profiles.get(1).representativeParentStatus())
+        assertThat(profiles.getFirst().representativeParentStatus())
                 .isEqualTo(UserStatus.INVITED);
-        assertThat(profiles.getFirst().toString())
+        assertThat(profiles.get(2).toString())
                 .doesNotContain(
                         alpha.getId().toString(),
                         "Alpha",

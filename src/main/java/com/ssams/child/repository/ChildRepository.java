@@ -32,7 +32,13 @@ public interface ChildRepository extends JpaRepository<Child, Long> {
             JOIN FETCH child.parent
             WHERE (:namePattern IS NULL OR child.name LIKE :namePattern ESCAPE '!')
               AND (:status IS NULL OR child.status = :status)
-            ORDER BY child.name, child.id
+            ORDER BY
+                CASE
+                    WHEN child.status = com.ssams.child.domain.ChildStatus.ACTIVE THEN 0
+                    ELSE 1
+                END,
+                child.name,
+                child.id
             """)
     List<Child> findAllWithParentBySearch(
             @Param("namePattern") String namePattern,

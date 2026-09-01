@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<dl class="child-fact-list" th:fragment="facts(child, singleColumn)"
+    th:classappend="${singleColumn} ? ' child-fact-list--single' : ''">
+    <div>
+        <dt th:text="#{child.management.parent.name}">이름</dt>
+        <dd th:text="${child.representativeParentName}">학부모 이름</dd>
+    </div>
+    <div>
+        <dt th:text="#{child.management.parent.status}">계정 상태</dt>
+        <dd th:text="#{user.status.__${child.representativeParentStatus}__}">활성</dd>
+    </div>
+    <div>
+        <dt th:text="#{child.management.parent.phone}">전화번호</dt>
+        <dd th:text="${#strings.isEmpty(child.representativeParentPhone)}
+                ? #{common.notProvided} : ${child.representativeParentPhone}">없음</dd>
+    </div>
+    <div>
+        <dt th:text="#{child.management.parent.email}">이메일</dt>
+        <dd th:text="${#strings.isEmpty(child.representativeParentEmail)}
+                ? #{common.notProvided} : ${child.representativeParentEmail}">없음</dd>
+    </div>
+</dl>
+</body>
+</html>

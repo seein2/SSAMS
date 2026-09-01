@@ -1,26 +1,80 @@
 <!DOCTYPE html>
 <html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{admin.home.title}">관리자 홈</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
-<body class="app-layout">
+<body class="app-layout admin-app-page">
 <div th:replace="~{fragments/app-header :: appHeader('/admin', false, 'admin-home', null)}"></div>
 <main class="page-shell">
-    <section class="card">
-        <h1 th:text="#{admin.home.heading}">관리자 화면</h1>
-        <p class="lead" th:text="#{admin.home.description}">관리자 권한으로 로그인했습니다.</p>
+    <section class="admin-dashboard-page">
+        <div class="admin-page-heading">
+            <h1 th:text="#{admin.home.heading}">관리자</h1>
+        </div>
+
         <div th:if="${invitationSuccess}" class="alert success" role="status"
              th:text="${invitationSuccess}"></div>
-        <div th:if="${invitationError}" class="alert error" role="alert"
+        <div th:if="${invitationError}" class="alert error" role="alert" tabindex="-1"
              th:text="${invitationError}"></div>
-        <div class="actions">
-            <a class="button primary" th:href="@{/admin/children}"
-               th:text="#{admin.home.manageChildren}">학생 관리</a>
-            <a class="button secondary" th:href="@{/admin/schedule}"
-               th:text="#{admin.home.manageSchedule}">일정 관리</a>
+
+        <div class="admin-dashboard-grid">
+            <section class="admin-dashboard-card admin-today-card"
+                     aria-labelledby="admin-today-heading">
+                <div class="admin-today-header">
+                    <div>
+                        <h2 id="admin-today-heading" th:text="#{admin.home.today.heading}">오늘의 일정</h2>
+                        <p class="admin-today-date">
+                            <time th:datetime="${adminToday.date}"
+                                  th:text="${#temporals.format(adminToday.date, #messages.msg('admin.home.today.datePattern'))}">
+                                2026년 9월 1일 화요일
+                            </time>
+                        </p>
+                    </div>
+                    <a class="button secondary compact-button" th:href="@{/admin/schedule(date=${adminToday.date})}"
+                       th:text="#{admin.home.today.viewAll}">전체 일정 보기</a>
+                </div>
+
+                <p class="empty-state compact-empty" th:if="${#lists.isEmpty(adminToday.entries)}"
+                   th:text="#{admin.home.today.empty}">오늘 예정된 일정이 없습니다.</p>
+
+                <ul class="admin-today-list" th:unless="${#lists.isEmpty(adminToday.entries)}">
+                    <li class="admin-today-item" th:each="entry : ${adminToday.entries}"
+                        th:classappend="${' admin-today-item--' + #strings.toLowerCase(entry.kind.name())
+                            + (entry.state.name() == 'CANCELLED' ? ' admin-today-item--cancelled' : '')
+                            + (entry.state.name() == 'TIME_CHANGED' ? ' admin-today-item--time-changed' : '')}">
+                        <div class="admin-today-time">
+                            <time th:if="${entry.time != null}" th:datetime="${entry.time}"
+                                  th:text="${#temporals.format(entry.time, 'HH:mm')}">17:00</time>
+                            <span th:if="${entry.time == null}" aria-hidden="true">—</span>
+                        </div>
+                        <div class="admin-today-content">
+                            <span class="admin-today-kind"
+                                  th:text="#{scheduleCalendar.entry.kind.__${entry.kind}__}">수업</span>
+                            <a class="admin-today-title" th:if="${entry.kind.name() == 'LESSON'}"
+                               th:href="@{/admin/schedule/lessons/{id}(id=${entry.resourceId},date=${adminToday.date})} + '#lesson-occurrence'"
+                               th:text="#{scheduleCalendar.entry.kind.LESSON}">수업</a>
+                            <a class="admin-today-title" th:if="${entry.kind.name() == 'EVENT'}"
+                               th:href="@{/admin/schedule/events/{id}(id=${entry.resourceId})}"
+                               th:text="${entry.title}">특별 일정</a>
+                            <a class="admin-today-title" th:if="${entry.kind.name() == 'CLOSURE'}"
+                               th:href="@{/admin/schedule/closures(date=${adminToday.date})} + '#closure-' + ${entry.resourceId}"
+                               th:text="${entry.title}">휴관</a>
+                            <span class="admin-today-meta"
+                                  th:if="${entry.kind.name() == 'CLOSURE'}"
+                                  th:text="#{scheduleCalendar.entry.source.__${entry.source}__}">휴관</span>
+                            <span class="status-pill" th:if="${entry.state.name() != 'NORMAL'}"
+                                  th:text="#{scheduleCalendar.entry.state.__${entry.state}__}">시간 변경</span>
+                            <span class="status-pill status-pill--inactive" th:if="${entry.closureExcluded}"
+                                  th:text="#{scheduleCalendar.entry.state.CLOSURE_EXCLUDED}">휴관 제외</span>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+
+            <section class="admin-dashboard-card" aria-labelledby="admin-attendance-heading">
+                <h2 id="admin-attendance-heading"
+                    th:text="#{admin.home.attendanceManagement}">출석관리</h2>
+            </section>
         </div>
     </section>
 </main>

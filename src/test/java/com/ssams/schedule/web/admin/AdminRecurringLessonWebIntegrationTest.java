@@ -174,7 +174,7 @@ class AdminRecurringLessonWebIntegrationTest {
         // given: 수업 관리 목록에서 수업 추가 화면으로 이동한 ADMIN
 
         // when: 수업 추가 화면을 조회
-        // then: 시간과 KST 오늘 시작일만 입력받고 수업 관리 복귀 링크와 no-store 헤더를 제공
+        // then: 시간과 KST 오늘 시작일만 입력받고 공통 관리자 디자인의 취소 링크와 no-store 헤더를 제공
         var result = mockMvc.perform(get(LIST_PATH + "/new").with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/admin/new"))
@@ -186,7 +186,9 @@ class AdminRecurringLessonWebIntegrationTest {
                 .andExpect(content().string(containsString(
                         "href=\"/admin/schedule/lessons\""
                 )))
-                .andExpect(content().string(containsString("수업 관리로 돌아가기")))
+                .andExpect(content().string(containsString("href=\"/css/admin-app.css\"")))
+                .andExpect(content().string(containsString("href=\"/css/admin-schedule.css\"")))
+                .andExpect(content().string(containsString("취소")))
                 .andReturn();
         assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .contains(

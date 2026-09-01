@@ -181,7 +181,12 @@ class InvitationWebIntegrationTest {
         // then: 입력은 label, 도움말, 필드 오류를 참조하고 오류 상태를 보조 기술에 알림
         String html = result.getResponse().getContentAsString();
         assertThat(html)
-                .contains("<label for=\"invitationCode\"", "id=\"invitationCodeHelp\"")
+                .contains(
+                        "href=\"/css/auth-app.css\"",
+                        "auth-app-page auth-invitation-verify-page",
+                        "<label for=\"invitationCode\"",
+                        "id=\"invitationCodeHelp\""
+                )
                 .contains("id=\"invitationCodeError\"");
         assertThat(extractInputTag(html, "invitationCode"))
                 .contains("aria-describedby=\"invitationCodeHelp invitationCodeError\"")
@@ -338,6 +343,8 @@ class InvitationWebIntegrationTest {
         // then: 각 입력은 고유 도움말·오류 ID를 참조하고 오류 상태를 보조 기술에 알림
         String html = result.getResponse().getContentAsString();
         assertThat(html).contains(
+                "href=\"/css/auth-app.css\"",
+                "auth-app-page auth-invitation-account-page",
                 "<label for=\"loginId\"",
                 "id=\"loginIdHelp\"",
                 "id=\"loginIdError\"",
@@ -352,7 +359,7 @@ class InvitationWebIntegrationTest {
                 "aria-live=\"polite\" aria-atomic=\"true\"",
                 "data-match-message=\"비밀번호 확인이 일치합니다.\"",
                 "data-mismatch-message=\"비밀번호 확인이 일치하지 않습니다.\""
-        );
+        ).doesNotContain("초대 코드를 확인했습니다. 앞으로 사용할 로그인 정보를 입력해 주세요.");
         assertThat(extractInputTag(html, "loginId"))
                 .contains("aria-describedby=\"loginIdHelp loginIdError\"")
                 .contains("aria-invalid=\"true\"");
@@ -844,10 +851,17 @@ class InvitationWebIntegrationTest {
         assertThat(matcher.find()).isFalse();
         assertThat(responseBody)
                 .contains(
+                        "href=\"/css/admin-app.css\"",
+                        "href=\"/css/admin-child.css\"",
+                        "child-result-surface",
                         "href=\"/admin/children/" + child.getId() + "\"",
                         "value=\"/admin/children/" + child.getId() + "\""
                 )
-                .doesNotContain(initial.getInvitationCode(), tokenService.hash(reissuedCode));
+                .doesNotContain(
+                        initial.getInvitationCode(),
+                        tokenService.hash(reissuedCode),
+                        "다시 재발급하면 이 코드를 포함한 기존 미사용 초대는 취소됩니다."
+                );
         assertThat(Pattern.compile(Pattern.quote(reissuedCode))
                 .matcher(responseBody)
                 .results())

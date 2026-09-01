@@ -28,7 +28,7 @@
                 <span class="app-navigation-label" data-i18n-ko="관리자" data-i18n-en="Admin"
                       th:text="#{navigation.admin}">관리자</span>
             </a>
-            <a sec:authorize="hasAnyRole('ADMIN', 'COACH')" th:href="@{/coach}"
+            <a sec:authorize="hasRole('COACH')" th:href="@{/coach}"
                th:classappend="${activeNav == 'coach-home'} ? 'is-active' : ''"
                th:attr="aria-current=${activeNav == 'coach-home'} ? 'page' : null">
                 <svg class="app-navigation-icon app-navigation-icon--coach" aria-hidden="true"

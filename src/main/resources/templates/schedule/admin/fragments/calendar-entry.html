@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="content(entry)">
+    <a th:if="${entry.kind.name() == 'LESSON'}"
+       th:href="@{/admin/schedule/lessons/{id}(id=${entry.resourceId},date=${entry.date})} + '#lesson-occurrence'"
+       class="admin-calendar-entry-link">
+        <span class="calendar-entry-kind"
+              th:text="#{scheduleCalendar.entry.kind.__${entry.kind}__}">수업</span>
+        <time th:if="${entry.time != null}" th:datetime="${entry.time}"
+              th:text="${#temporals.format(entry.time, 'HH:mm')}">17:00</time>
+        <span class="calendar-entry-state" th:if="${entry.state.name() != 'NORMAL'}"
+              th:text="#{scheduleCalendar.entry.state.__${entry.state}__}">휴강</span>
+        <span class="calendar-entry-state" th:if="${entry.closureExcluded}"
+              th:text="#{scheduleCalendar.entry.state.CLOSURE_EXCLUDED}">휴관 제외</span>
+    </a>
+    <a th:if="${entry.kind.name() == 'EVENT'}"
+       th:href="@{/admin/schedule/events/{id}(id=${entry.resourceId})}"
+       class="admin-calendar-entry-link">
+        <span class="calendar-entry-kind"
+              th:text="#{scheduleCalendar.entry.kind.EVENT}">특별 일정</span>
+        <span class="calendar-entry-title" th:text="${entry.title}">특별 일정 제목</span>
+        <time th:datetime="${entry.time}"
+              th:text="${#temporals.format(entry.time, 'HH:mm')}">17:00</time>
+    </a>
+    <a th:if="${entry.kind.name() == 'CLOSURE'}"
+       th:href="@{/admin/schedule/closures(date=${entry.date})} + '#closure-' + ${entry.resourceId}"
+       class="admin-calendar-entry-link">
+        <span class="calendar-entry-kind"
+              th:text="#{scheduleCalendar.entry.source.__${entry.source}__}">공휴일</span>
+        <span class="calendar-entry-title" th:text="${entry.title}">광복절</span>
+    </a>
+</th:block>
+</body>
+</html>

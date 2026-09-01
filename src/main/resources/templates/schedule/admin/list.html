@@ -1,29 +1,23 @@
 <!DOCTYPE html>
 <html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="referrer" content="no-referrer">
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{schedule.list.title}">수업 관리</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/admin-schedule.css}">
 </head>
-<body class="app-layout">
+<body class="app-layout admin-app-page admin-schedule-page">
 <div th:replace="~{fragments/app-header :: appHeader('/admin/schedule/lessons', false, 'lesson-management', null)}"></div>
 <main class="page-shell">
-    <section class="card schedule-card">
-        <div class="section-heading">
+    <section class="card schedule-card schedule-page-content">
+        <div class="admin-page-heading">
             <div>
                 <h1 th:text="#{schedule.list.heading}">수업 관리</h1>
-                <p class="muted" th:text="#{schedule.list.description}">등록된 반복 수업과 종료 상태를 확인하고 관리합니다.</p>
             </div>
-            <a class="button primary" th:href="@{/admin/schedule/lessons/new}"
+            <a class="button primary schedule-add-button" th:href="@{/admin/schedule/lessons/new}"
                th:text="#{schedule.list.add}">수업 추가</a>
         </div>
 
-        <div th:if="${scheduleSuccess}" class="alert success" role="status"
-             th:text="${scheduleSuccess}"></div>
-        <div th:if="${scheduleError}" class="alert error" role="alert"
-             th:text="${scheduleError}"></div>
+        <th:block th:replace="~{fragments/admin-feedback :: messages(${scheduleSuccess}, ${scheduleError})}"></th:block>
 
         <p class="empty-state" th:if="${#lists.isEmpty(lessons)}"
            th:text="#{schedule.list.empty}">등록된 수업이 없습니다.</p>
@@ -53,13 +47,14 @@
                          th:if="${lesson.lifecycle.name() == 'ACTIVE'}">
                         <a class="button danger"
                            th:href="@{/admin/schedule/lessons/{id}/end(id=${lesson.id})}"
+                           th:attr="aria-label=${#messages.msg('schedule.list.end') + ' · ' + lesson.startDate + ' · ' + #temporals.format(lesson.startTime, 'HH:mm')}"
                            th:text="#{schedule.list.end}">수업 종료</a>
                     </div>
                 </article>
             </li>
         </ul>
 
-        <div class="actions">
+        <div class="admin-page-actions schedule-page-actions">
             <a class="button secondary" th:href="@{/admin/schedule}"
                th:text="#{schedule.backToCalendar}">일정 관리로 돌아가기</a>
         </div>

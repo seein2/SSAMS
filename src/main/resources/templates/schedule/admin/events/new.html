@@ -1,154 +1,40 @@
 <!DOCTYPE html>
 <html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="referrer" content="no-referrer">
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{scheduleEvent.create.title}">특별 일정 추가</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/admin-schedule.css}">
     <script defer th:src="@{/js/form-submission.js}"></script>
     <script defer th:src="@{/js/schedule/event-form.js}"></script>
 </head>
-<body class="app-layout">
+<body class="app-layout admin-app-page admin-schedule-page">
 <div th:replace="~{fragments/app-header :: appHeader(${scheduleEventLanguageReturnTo}, false, 'lesson-management', null)}"></div>
 <main class="page-shell">
-    <section class="card form-card">
-        <h1 th:text="#{scheduleEvent.create.heading}">특별 일정 추가</h1>
-        <p class="muted" th:text="#{scheduleEvent.create.description}">대회·특강 등 한 번만 진행하는 특별 일정을 등록합니다.</p>
+    <section class="card form-card schedule-form-card schedule-page-content">
+        <div class="admin-page-heading schedule-page-heading">
+            <h1 th:text="#{scheduleEvent.create.heading}">특별 일정 추가</h1>
+        </div>
         <noscript>
             <p class="alert warning" th:text="#{scheduleEvent.javascriptRequired}">대상 범위를 변경하려면 JavaScript를 활성화해 주세요.</p>
         </noscript>
 
-        <form id="scheduleEventForm" class="stack" th:action="@{/admin/schedule/events}"
+        <form id="scheduleEventForm" class="stack schedule-form" th:action="@{/admin/schedule/events}"
               method="post" th:object="${scheduleEventForm}" autocomplete="off" novalidate
               data-submit-once data-submit-status-target="schedule-event-create-status"
               th:attr="aria-describedby=${#fields.hasAnyErrors()} ? 'schedule-event-error-summary' : null">
-            <div id="schedule-event-error-summary" class="alert error" role="alert"
-                 th:if="${#fields.hasAnyErrors()}">
-                <p th:text="#{scheduleEvent.validation.summary}">입력 내용을 확인해 주세요.</p>
-                <p th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
+            <th:block th:replace="~{schedule/admin/events/fragments/form-fields :: fields(${activeTargetOptions}, false)}"></th:block>
+
+            <div class="admin-form-actions schedule-form-actions">
+                <button class="button primary" type="submit"
+                        th:text="#{scheduleEvent.create.submit}">특별 일정 저장</button>
+                <a class="button secondary"
+                   th:href="@{/admin/schedule(date=${scheduleEventForm.eventDate})}"
+                   th:text="#{common.cancel}">취소</a>
             </div>
-
-            <fieldset class="form-section">
-                <legend th:text="#{scheduleEvent.field.title}">특별 일정 제목</legend>
-                <label for="title" th:text="#{scheduleEvent.field.title}">특별 일정 제목</label>
-                <input id="title" type="text" th:field="*{title}" maxlength="100" required
-                       autocomplete="off"
-                       th:attr="aria-invalid=${#fields.hasErrors('title')} ? 'true' : null,
-                                aria-describedby=${#fields.hasErrors('title')} ? 'title-error' : null">
-                <p id="title-error" class="field-error" th:if="${#fields.hasErrors('title')}"
-                   th:errors="*{title}"></p>
-            </fieldset>
-
-            <fieldset class="form-section">
-                <legend th:text="#{scheduleEvent.field.dateTime}">날짜·시간</legend>
-                <label for="eventDate" th:text="#{scheduleEvent.field.eventDate}">날짜</label>
-                <input id="eventDate" type="date" th:field="*{eventDate}"
-                       min="1000-01-01" max="9999-12-31" required
-                       th:attr="aria-invalid=${#fields.hasErrors('eventDate')} ? 'true' : null,
-                                aria-describedby=${#fields.hasErrors('eventDate')} ? 'eventDate-error' : null">
-                <p id="eventDate-error" class="field-error" th:if="${#fields.hasErrors('eventDate')}"
-                   th:errors="*{eventDate}"></p>
-
-                <label for="startTime" th:text="#{scheduleEvent.field.startTime}">시간</label>
-                <input id="startTime" type="time" step="60" th:field="*{startTime}" required
-                       th:attr="aria-invalid=${#fields.hasErrors('startTime')} ? 'true' : null,
-                                aria-describedby=${#fields.hasErrors('startTime')} ? 'startTime-error' : null">
-                <p id="startTime-error" class="field-error" th:if="${#fields.hasErrors('startTime')}"
-                   th:errors="*{startTime}"></p>
-            </fieldset>
-
-            <fieldset class="form-section" th:unless="${#lists.isEmpty(activeClosures)}"
-                      data-closure-confirmation-panel
-                      th:attr="data-closure-date=${scheduleEventForm.eventDate}">
-                <legend th:text="#{scheduleEvent.closure.confirm}">휴관일에도 이 특별 일정을 등록합니다.</legend>
-                <div class="alert warning" role="status">
-                    <p th:text="#{scheduleEvent.closure.warning}">선택한 날짜는 휴관일입니다. 필요한 특별 일정은 확인 후 등록할 수 있습니다.</p>
-                    <ul>
-                        <li th:each="closure : ${activeClosures}">
-                            <span th:text="#{scheduleCalendar.entry.source.__${closure.source}__}">자체 휴관</span>
-                            <span aria-hidden="true"> · </span>
-                            <strong th:text="${closure.name}">시설 점검</strong>
-                        </li>
-                    </ul>
-                </div>
-                <input type="hidden" th:field="*{closureConfirmedDate}"
-                       data-closure-confirmed-date>
-                <label for="closureConfirmed" class="choice-card">
-                    <input id="closureConfirmed" type="checkbox"
-                           th:field="*{closureConfirmed}" data-closure-confirmed>
-                    <span th:text="#{scheduleEvent.closure.confirm}">휴관일에도 이 특별 일정을 등록합니다.</span>
-                </label>
-            </fieldset>
-
-            <fieldset class="form-section"
-                      th:with="targetInvalid=${#fields.hasErrors('targetScope') or #fields.hasErrors('selectedChildIds')}"
-                      th:attr="aria-describedby=${targetInvalid} ? 'event-target-error' : 'event-target-help'">
-                <legend th:text="#{scheduleEvent.field.targetScope}">대상 범위</legend>
-                <p id="event-target-help" class="field-help" th:text="#{scheduleEvent.field.targetScopeHelp}">전체 학생 또는 선택 학생을 대상으로 지정합니다.</p>
-                <div class="choice-grid">
-                    <label class="choice-card" th:each="scope : ${targetScopes}"
-                           th:for="${'targetScope-' + scope}">
-                        <input type="radio" th:field="*{targetScope}" th:value="${scope}"
-                               th:id="${'targetScope-' + scope}"
-                               th:attr="aria-controls=${scope.name() == 'SELECTED'} ? 'selectedTargetFields' : null,
-                                        aria-invalid=${targetInvalid} ? 'true' : null,
-                                        aria-describedby=${targetInvalid} ? 'event-target-error' : 'event-target-help'">
-                        <span th:text="#{scheduleEvent.targetScope.__${scope}__}">전체 학생</span>
-                    </label>
-                </div>
-                <div id="event-target-error" class="field-error" th:if="${targetInvalid}">
-                    <p th:if="${#fields.hasErrors('targetScope')}" th:errors="*{targetScope}"></p>
-                    <p th:if="${#fields.hasErrors('selectedChildIds')}" th:errors="*{selectedChildIds}"></p>
-                </div>
-            </fieldset>
-
-            <fieldset id="selectedTargetFields" class="form-section" data-event-target-selector
-                      data-target-scope-panel="SELECTED"
-                      th:disabled="${scheduleEventForm.targetScope == null or scheduleEventForm.targetScope.name() != 'SELECTED'}"
-                      th:hidden="${scheduleEventForm.targetScope == null or scheduleEventForm.targetScope.name() != 'SELECTED'}">
-                <legend th:text="#{scheduleEvent.field.selectedTargets}">선택 학생</legend>
-                <p class="field-help" th:text="#{scheduleEvent.field.selectedTargetsHelp}">현재 ACTIVE 학생 중 한 명 이상을 선택해 주세요.</p>
-                <p class="empty-state compact-empty" th:if="${#lists.isEmpty(activeTargetOptions)}"
-                   th:text="#{scheduleEvent.field.noActiveTargets}">선택할 수 있는 ACTIVE 학생이 없습니다.</p>
-                <div class="event-target-toolbar" th:unless="${#lists.isEmpty(activeTargetOptions)}">
-                    <span class="event-selected-count" aria-live="polite" aria-atomic="true">
-                        <strong data-selected-target-count
-                                th:text="${activeSelectedTargetCount}">0</strong>
-                        <span th:text="#{scheduleEvent.field.selectedCountSuffix}">명 선택</span>
-                    </span>
-                    <span class="event-target-actions">
-                        <button class="button secondary compact-button" type="button"
-                                data-select-all-targets
-                                th:text="#{scheduleEvent.field.selectAll}">전체 선택</button>
-                        <button class="button secondary compact-button" type="button"
-                                data-clear-targets
-                                th:text="#{scheduleEvent.field.clearAll}">전체 해제</button>
-                    </span>
-                </div>
-                <div class="event-target-list" data-event-target-list
-                     th:unless="${#lists.isEmpty(activeTargetOptions)}">
-                    <label class="event-target-option" th:each="child : ${activeTargetOptions}"
-                           th:for="${'selectedChild-' + child.id}">
-                        <input type="checkbox" th:field="*{selectedChildIds}" th:value="${child.id}"
-                               th:id="${'selectedChild-' + child.id}" data-target-checkbox>
-                        <span th:text="${child.name}">학생 이름</span>
-                    </label>
-                </div>
-            </fieldset>
-
-            <button class="button primary full" type="submit"
-                    th:text="#{scheduleEvent.create.submit}">특별 일정 저장</button>
         </form>
         <p id="schedule-event-create-status" class="field-help submit-status" role="status"
            aria-live="polite" aria-atomic="true" data-submit-status
            th:attr="data-message=#{common.submitting}"></p>
-
-        <div class="actions">
-            <a class="button secondary full"
-               th:href="@{/admin/schedule(date=${scheduleEventForm.eventDate})}"
-               th:text="#{scheduleEvent.backToCalendar}">일정 관리로 돌아가기</a>
-        </div>
     </section>
 </main>
 </body>

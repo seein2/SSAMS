@@ -93,7 +93,7 @@ class LanguagePreferenceWebIntegrationTest {
                 session,
                 "/login",
                 "en",
-                "Enter your login ID and password."
+                "Create an account with an invitation code"
         );
         assertLocalizedPage(
                 session,
@@ -117,7 +117,7 @@ class LanguagePreferenceWebIntegrationTest {
         // then: 명시적인 전환 전에는 한국어 lang과 한국어 기본 문구가 표시됨
         assertThat(result.getResponse().getContentAsString())
                 .contains("<html lang=\"ko\"")
-                .contains("로그인 ID와 비밀번호를 입력해 주세요.");
+                .contains("초대 코드로 계정 만들기");
     }
 
     @Test
@@ -141,7 +141,7 @@ class LanguagePreferenceWebIntegrationTest {
                 session,
                 "/login",
                 "ko",
-                "로그인 ID와 비밀번호를 입력해 주세요."
+                "초대 코드로 계정 만들기"
         );
     }
 
@@ -166,7 +166,7 @@ class LanguagePreferenceWebIntegrationTest {
                 session,
                 "/login",
                 "en",
-                "Enter your login ID and password."
+                "Create an account with an invitation code"
         );
     }
 
@@ -190,7 +190,7 @@ class LanguagePreferenceWebIntegrationTest {
                 session,
                 "/admin",
                 "ko",
-                "관리자 권한으로 안전하게 로그인했습니다."
+                "오늘의 일정"
         );
     }
 
@@ -214,7 +214,7 @@ class LanguagePreferenceWebIntegrationTest {
                 session,
                 "/admin",
                 "ko",
-                "관리자 권한으로 안전하게 로그인했습니다."
+                "오늘의 일정"
         );
     }
 
@@ -348,7 +348,7 @@ class LanguagePreferenceWebIntegrationTest {
                 authenticatedSession,
                 "/admin",
                 "en",
-                "You are securely signed in with administrator access."
+                "View full schedule"
         );
     }
 
@@ -369,7 +369,7 @@ class LanguagePreferenceWebIntegrationTest {
                 session,
                 "/admin",
                 "en",
-                "You are securely signed in with administrator access."
+                "View full schedule"
         );
     }
 
@@ -394,7 +394,7 @@ class LanguagePreferenceWebIntegrationTest {
                 session,
                 "/admin",
                 "en",
-                "You are securely signed in with administrator access."
+                "View full schedule"
         );
         mockMvc.perform(post("/logout").session(session).with(csrf()))
                 .andExpect(status().is3xxRedirection())
@@ -408,7 +408,7 @@ class LanguagePreferenceWebIntegrationTest {
                 reloggedInSession,
                 "/admin",
                 "en",
-                "You are securely signed in with administrator access."
+                "View full schedule"
         );
     }
 

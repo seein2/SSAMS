@@ -59,9 +59,8 @@ public class AdminChildRegistrationController {
             "child.stale.title",
             "child.stale.heading",
             "child.registration.error.staleSubmission",
-            "child.stale.description",
             "child.stale.openNew",
-            "common.adminHome"
+            "child.management.backToList"
     };
     private static final String SUBMISSION_TOKENS_SESSION_ATTRIBUTE =
             "childRegistrationSubmissionTokens";

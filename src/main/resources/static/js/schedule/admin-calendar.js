@@ -1,5 +1,5 @@
 (() => {
-    const MOBILE_CALENDAR_QUERY = '(max-width: 680px)';
+    const MOBILE_CALENDAR_QUERY = '(max-width: 767px)';
     const MAX_MOBILE_PREVIEWS = 3;
     const filterButtons = Array.from(document.querySelectorAll('[data-calendar-filter]'));
     const calendarEntries = Array.from(

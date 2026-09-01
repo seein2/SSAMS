@@ -1,0 +1,325 @@
+.auth-app-page {
+    /* 인증 화면은 카드 폭과 제목 크기만 여기서 별도로 조정합니다. */
+    --auth-card-width: 440px;
+    --auth-title-size: 1.7rem;
+    min-height: 100vh;
+    color: var(--app-text, #172033);
+    background: var(--app-canvas, #f5f7fb);
+}
+
+.auth-invitation-account-page {
+    --auth-card-width: 520px;
+}
+
+.auth-app-page .site-header {
+    min-height: var(--site-header-height);
+    border-bottom-color: var(--app-border, #dde3ec);
+    background: var(--app-surface, #ffffff);
+    box-shadow: none;
+    backdrop-filter: none;
+}
+
+.auth-app-page .site-header-inner {
+    width: min(100%, 1120px);
+    min-height: var(--site-header-height);
+    gap: 16px;
+    padding: 0 24px;
+}
+
+.auth-app-page .site-logo {
+    color: var(--app-text, #172033);
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+}
+
+.auth-app-page .site-header-actions {
+    gap: 8px;
+    margin-left: auto;
+}
+
+.auth-app-page .language-switcher-options {
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+    border-color: var(--app-control-border, #7f8a9c);
+    border-radius: var(--app-radius-control, 10px);
+    background: var(--app-surface, #ffffff);
+}
+
+.auth-app-page .language-switcher-options form {
+    display: flex;
+}
+
+.auth-app-page .language-switcher-options form + form {
+    border-left: 1px solid var(--app-control-border, #7f8a9c);
+}
+
+.auth-app-page .language-option {
+    min-width: var(--app-control-height, 44px);
+    min-height: var(--app-control-height, 44px);
+    display: block;
+    padding: 6px 9px;
+    border-radius: 0;
+    color: var(--app-muted, #667189);
+    background: var(--app-surface, #ffffff);
+    font-size: 0.76rem;
+    font-weight: 600;
+}
+
+.auth-app-page .language-option:hover:not(.is-active) {
+    color: var(--app-primary-strong, #1d4ed8);
+    background: var(--app-primary-soft, #eaf1ff);
+}
+
+.auth-app-page .language-option.is-active {
+    color: var(--app-surface, #ffffff);
+    background: var(--app-primary, #2563eb);
+}
+
+.auth-app-page .auth-page-shell {
+    width: 100%;
+    min-height: calc(100vh - var(--site-header-height));
+    min-height: calc(100svh - var(--site-header-height));
+    display: grid;
+    place-items: center;
+    padding: clamp(32px, 6vh, 64px) 24px;
+    background: var(--app-canvas, #f5f7fb);
+}
+
+.auth-app-page .auth-surface {
+    width: min(100%, var(--auth-card-width));
+    padding: 36px 38px;
+    overflow: visible;
+    border: 1px solid var(--app-border, #dde3ec);
+    border-radius: var(--app-radius-card, 14px);
+    color: var(--app-text, #172033);
+    background: var(--app-surface, #ffffff);
+    box-shadow: 0 18px 48px rgba(23, 32, 51, 0.08);
+}
+
+.auth-app-page .auth-surface h1 {
+    margin: 0;
+    color: var(--app-text, #172033);
+    font-size: var(--auth-title-size);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.035em;
+}
+
+.auth-app-page .auth-surface > .stack {
+    gap: 18px;
+    margin-top: 28px;
+}
+
+.auth-app-page .auth-field {
+    min-width: 0;
+    display: grid;
+    gap: 7px;
+}
+
+.auth-app-page .auth-field label {
+    margin: 0;
+    color: var(--app-text, #172033);
+    font-size: var(--font-size-label, 0.9rem);
+    font-weight: 600;
+}
+
+.auth-app-page .auth-field input {
+    width: 100%;
+    min-height: var(--app-control-height, 44px);
+    padding: 10px 12px;
+    border: 1px solid var(--app-control-border, #7f8a9c);
+    border-radius: var(--app-radius-control, 10px);
+    color: var(--app-text, #172033);
+    background: var(--app-surface, #ffffff);
+}
+
+.auth-app-page .auth-field input:hover:not(:disabled) {
+    border-color: var(--app-muted, #667189);
+}
+
+.auth-app-page .auth-field input:focus,
+.auth-app-page .auth-field input:focus-visible {
+    border-color: var(--app-primary, #2563eb);
+}
+
+.auth-app-page .auth-field input:focus-visible {
+    outline: 3px solid var(--app-primary, #2563eb);
+    outline-offset: 1px;
+}
+
+.auth-app-page .auth-field [aria-invalid="true"] {
+    border-color: var(--app-danger, #b42335);
+    background: var(--app-danger-soft, #fff1f2);
+}
+
+.auth-app-page .field-help,
+.auth-app-page .field-error,
+.auth-app-page .field-success,
+.auth-app-page .password-match-status {
+    margin: 0;
+    font-size: var(--font-size-help, 0.86rem);
+    line-height: 1.45;
+}
+
+.auth-app-page .field-help {
+    color: var(--app-muted, #667189);
+}
+
+.auth-app-page .field-error {
+    color: var(--app-danger, #b42335);
+}
+
+.auth-app-page .field-success {
+    color: var(--app-success, #17705a);
+}
+
+.auth-app-page .password-match-status:empty {
+    display: none;
+}
+
+.auth-app-page .submit-status {
+    min-height: 1.2rem;
+    margin: 8px 0 0;
+}
+
+.auth-app-page .auth-surface .button {
+    min-height: var(--app-control-height, 44px);
+    padding: 10px 16px;
+    border-radius: var(--app-radius-control, 10px);
+    font-size: var(--font-size-button, 1rem);
+    font-weight: 600;
+}
+
+.auth-app-page .auth-surface .button.primary {
+    color: var(--app-surface, #ffffff);
+    background: var(--app-primary, #2563eb);
+}
+
+.auth-app-page .auth-surface .button.primary:hover {
+    background: var(--app-primary-strong, #1d4ed8);
+}
+
+.auth-app-page .auth-surface .button.secondary {
+    border-color: var(--app-control-border, #7f8a9c);
+    color: var(--app-primary-strong, #1d4ed8);
+    background: var(--app-surface, #ffffff);
+}
+
+.auth-app-page .auth-surface .button.secondary:hover {
+    border-color: var(--app-primary, #2563eb);
+    background: var(--app-primary-soft, #eaf1ff);
+}
+
+.auth-app-page .auth-surface .button.full {
+    width: 100%;
+    margin: 2px 0 0;
+}
+
+.auth-app-page .auth-surface .alert {
+    margin-top: 20px;
+    padding: 11px 12px;
+    border: 1px solid transparent;
+    border-radius: var(--app-radius-control, 10px);
+    box-shadow: none;
+    font-size: var(--font-size-label, 0.9rem);
+}
+
+.auth-app-page .auth-surface .alert.error {
+    border-color: var(--app-danger, #b42335);
+    color: var(--app-danger, #b42335);
+    background: var(--app-danger-soft, #fff1f2);
+}
+
+.auth-app-page .auth-surface .alert.success {
+    border-color: var(--app-success, #17705a);
+    color: var(--app-success, #17705a);
+    background: var(--app-success-soft, #e7f7f1);
+}
+
+.auth-app-page .auth-alternative {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--app-border, #dde3ec);
+    text-align: center;
+}
+
+.auth-app-page .auth-alternative p {
+    margin: 0 0 10px;
+    color: var(--app-muted, #667189);
+    font-size: var(--font-size-help, 0.86rem);
+}
+
+.auth-app-page .auth-alternative .button.full {
+    margin-top: 0;
+}
+
+.auth-app-page .auth-surface > .actions {
+    display: flex;
+    justify-content: center;
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--app-border, #dde3ec);
+}
+
+.auth-app-page .auth-surface > .actions form,
+.auth-app-page .auth-surface > .actions .button {
+    width: 100%;
+}
+
+.auth-app-page .auth-surface form[aria-busy="true"] {
+    cursor: progress;
+}
+
+@media (max-width: 767px) {
+    .auth-app-page {
+        --site-header-height: 60px;
+        --auth-title-size: 1.5rem;
+    }
+
+    .auth-app-page .site-header-inner {
+        gap: 8px;
+        padding: 0 12px;
+    }
+
+    .auth-app-page .site-logo {
+        font-size: 1.05rem;
+    }
+
+    .auth-app-page .language-option {
+        min-width: 40px;
+        min-height: var(--app-control-height, 44px);
+        padding-inline: 7px;
+    }
+
+    .auth-app-page .auth-page-shell {
+        place-items: start center;
+        padding: 24px 12px 32px;
+    }
+
+    .auth-app-page .auth-surface {
+        padding: 26px 20px;
+        border-radius: var(--app-radius-card, 14px);
+        box-shadow: none;
+    }
+
+    .auth-app-page .auth-surface > .stack {
+        gap: 16px;
+        margin-top: 24px;
+    }
+
+    .auth-app-page .auth-field input {
+        font-size: 16px;
+    }
+}
+
+@media (max-width: 390px) {
+    .auth-app-page .auth-page-shell {
+        padding: 16px 8px 28px;
+    }
+
+    .auth-app-page .auth-surface {
+        padding: 24px 16px;
+    }
+}

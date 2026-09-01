@@ -1,38 +1,41 @@
 <!DOCTYPE html>
 <html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="referrer" content="no-referrer">
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{child.stale.title}"
            th:attr="data-i18n-ko=${inPlaceMessagesKo['child.stale.title']},
                     data-i18n-en=${inPlaceMessagesEn['child.stale.title']}">학생 등록 요청 확인</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/admin-child.css}">
     <script defer th:src="@{/js/language-switch.js}"></script>
 </head>
-<body class="app-layout">
+<body class="app-layout admin-app-page">
 <div th:replace="~{fragments/app-header :: appHeader('/admin/children/new', true, 'child-management', null)}"></div>
 <main class="page-shell">
-    <section class="card">
-        <h1 th:text="#{child.stale.heading}"
-            th:attr="data-i18n-ko=${inPlaceMessagesKo['child.stale.heading']},
-                     data-i18n-en=${inPlaceMessagesEn['child.stale.heading']}">등록 요청을 다시 확인해 주세요.</h1>
-        <div class="alert warning" role="alert" th:text="#{child.registration.error.staleSubmission}"
-             th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registration.error.staleSubmission']},
-                      data-i18n-en=${inPlaceMessagesEn['child.registration.error.staleSubmission']}"></div>
-        <p class="muted" th:text="#{child.stale.description}"
-           th:attr="data-i18n-ko=${inPlaceMessagesKo['child.stale.description']},
-                    data-i18n-en=${inPlaceMessagesEn['child.stale.description']}">
-            중복 등록을 방지하기 위해 이전 입력은 다시 제출할 수 없습니다.
-            관리자 화면에서 저장 결과를 확인한 뒤, 필요한 경우 빈 등록 화면에서 다시 시작해 주세요.
-        </p>
-        <div class="actions">
-            <a class="button primary" th:href="@{/admin/children/new}" th:text="#{child.stale.openNew}"
-               th:attr="data-i18n-ko=${inPlaceMessagesKo['child.stale.openNew']},
-                        data-i18n-en=${inPlaceMessagesEn['child.stale.openNew']}">새 등록 화면 열기</a>
-            <a class="button secondary" th:href="@{/admin}" th:text="#{common.adminHome}"
-               th:attr="data-i18n-ko=${inPlaceMessagesKo['common.adminHome']},
-                        data-i18n-en=${inPlaceMessagesEn['common.adminHome']}">관리자 화면</a>
+    <section class="child-admin-content child-result-page-content">
+        <div class="child-result-surface">
+            <span class="child-result-icon child-result-icon--warning" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="M12 8v5M12 17h.01"></path>
+                    <path d="M10.3 3.6 2.4 17.3A2 2 0 0 0 4.1 20h15.8a2 2 0 0 0 1.7-2.7L13.7 3.6a2 2 0 0 0-3.4 0Z"></path>
+                </svg>
+            </span>
+            <h1 th:text="#{child.stale.heading}"
+                th:attr="data-i18n-ko=${inPlaceMessagesKo['child.stale.heading']},
+                         data-i18n-en=${inPlaceMessagesEn['child.stale.heading']}">등록 요청을 다시 확인해 주세요.</h1>
+            <div class="alert warning child-result-body" role="alert"
+                 th:text="#{child.registration.error.staleSubmission}"
+                 th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registration.error.staleSubmission']},
+                          data-i18n-en=${inPlaceMessagesEn['child.registration.error.staleSubmission']}"></div>
+            <div class="admin-page-actions child-result-actions">
+                <a class="button primary" th:href="@{/admin/children/new}"
+                   th:text="#{child.stale.openNew}"
+                   th:attr="data-i18n-ko=${inPlaceMessagesKo['child.stale.openNew']},
+                            data-i18n-en=${inPlaceMessagesEn['child.stale.openNew']}">새 등록 화면 열기</a>
+                <a class="button secondary" th:href="@{/admin/children}"
+                   th:text="#{child.management.backToList}"
+                   th:attr="data-i18n-ko=${inPlaceMessagesKo['child.management.backToList']},
+                            data-i18n-en=${inPlaceMessagesEn['child.management.backToList']}">학생 관리로 돌아가기</a>
+            </div>
         </div>
     </section>
 </main>

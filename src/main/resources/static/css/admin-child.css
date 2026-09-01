@@ -1,0 +1,860 @@
+.admin-app-page {
+    --swim-level-white: #ffffff;
+    --swim-level-yellow: #f3c623;
+    --swim-level-blue: #3478f6;
+    --swim-level-red: #d64c5d;
+    --swim-level-black: #252a35;
+}
+
+.child-management-page,
+.child-registration-page-content,
+.child-admin-content {
+    width: min(100%, 1060px);
+    margin: 0 auto;
+}
+
+.child-add-button {
+    flex: 0 0 auto;
+    gap: 8px;
+    padding-inline: 15px;
+}
+
+.child-add-button svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 2;
+}
+
+.admin-app-page .child-management-search {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) 112px 72px;
+    align-items: stretch;
+    gap: 8px;
+    margin-top: var(--space-section);
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.admin-app-page .child-management-search-field {
+    min-width: 0;
+    display: block;
+}
+
+.child-management-search-input {
+    min-width: 0;
+    height: var(--control-target-size);
+    min-height: var(--control-target-size);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 11px;
+    border: 1px solid var(--admin-control-border);
+    border-radius: var(--radius-control);
+    background: var(--admin-surface);
+}
+
+.child-management-search-input svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: var(--admin-muted);
+    stroke-linecap: round;
+    stroke-width: 1.8;
+}
+
+.admin-app-page .child-management-search-input input {
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    outline: 0;
+    background: transparent;
+}
+
+.child-management-search-input:focus-within {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: 2px;
+}
+
+.admin-app-page .child-management-search select {
+    min-width: 0;
+    height: var(--control-target-size);
+    min-height: var(--control-target-size);
+    padding: 8px 10px;
+}
+
+.admin-app-page .child-management-search-actions {
+    display: block;
+}
+
+.admin-app-page .child-management-search-actions .button {
+    width: 100%;
+    height: var(--control-target-size);
+    min-height: var(--control-target-size);
+    padding-inline: 10px;
+    white-space: nowrap;
+}
+
+.child-management-count {
+    margin: var(--space-section) 0 10px;
+    color: var(--admin-muted);
+    font-size: var(--font-size-label);
+}
+
+.admin-app-page .child-management-columns,
+.admin-app-page .child-management-link {
+    display: grid;
+    grid-template-columns: minmax(140px, 1.2fr) 90px 130px minmax(140px, 1fr) 24px;
+    align-items: center;
+    gap: 12px;
+}
+
+.admin-app-page .child-management-columns {
+    margin: 0;
+    padding: 11px 12px;
+    border: 1px solid var(--admin-border);
+    border-bottom: 0;
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    color: var(--admin-muted);
+    background: var(--admin-surface-soft);
+    font-size: var(--font-size-caption);
+    font-weight: 600;
+}
+
+.admin-app-page .child-management-list {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--admin-border);
+    border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+    background: var(--admin-surface);
+    list-style: none;
+}
+
+.admin-app-page .child-management-item,
+.admin-app-page .child-management-item--inactive {
+    min-width: 0;
+    border-color: var(--admin-border);
+    background: var(--admin-surface);
+}
+
+.admin-app-page .child-management-item {
+    border-bottom: 1px solid var(--admin-border);
+}
+
+.admin-app-page .child-management-item:last-child {
+    border-bottom: 0;
+}
+
+.admin-app-page .child-management-item:not(.child-management-item--inactive)
+    + .child-management-item--inactive {
+    border-top: 6px solid var(--admin-canvas);
+}
+
+.admin-app-page .child-management-link {
+    min-width: 0;
+    min-height: 54px;
+    padding: 10px 12px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.admin-app-page .child-management-item:hover,
+.admin-app-page .child-management-item--inactive:hover {
+    background: var(--admin-primary-soft);
+}
+
+.admin-app-page .child-management-link:focus-visible {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: -3px;
+}
+
+.admin-app-page .child-summary-name {
+    overflow: hidden;
+    color: var(--admin-text);
+    font-size: var(--font-size-body);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.admin-app-page .child-summary-status,
+.admin-app-page .child-summary-level,
+.admin-app-page .child-summary-parent {
+    min-width: 0;
+}
+
+.child-summary-parent-compact {
+    display: none;
+}
+
+.admin-app-page .child-summary-level,
+.admin-app-page .child-summary-parent {
+    overflow: hidden;
+    color: var(--admin-muted);
+    font-size: var(--font-size-label);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.admin-app-page .child-management-item--inactive .child-summary-name,
+.admin-app-page .child-management-item--inactive .child-summary-level {
+    color: var(--admin-text);
+}
+
+.swim-level-indicator {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 7px;
+}
+
+.swim-level-indicator::before {
+    width: 9px;
+    height: 9px;
+    flex: 0 0 auto;
+    border: 1px solid var(--admin-border);
+    border-radius: 50%;
+    background: var(--admin-inactive-soft);
+    content: "";
+}
+
+.swim-level-indicator--WHITE::before { background: var(--swim-level-white); }
+.swim-level-indicator--YELLOW::before { background: var(--swim-level-yellow); }
+.swim-level-indicator--BLUE::before { background: var(--swim-level-blue); }
+.swim-level-indicator--RED::before { background: var(--swim-level-red); }
+.swim-level-indicator--BLACK::before { background: var(--swim-level-black); }
+.swim-level-indicator--UNASSESSED::before { background: var(--admin-inactive); }
+
+.child-summary-chevron {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: var(--admin-muted);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.child-registration-page-content {
+    max-width: 980px;
+}
+
+.child-registration-form {
+    min-width: 0;
+    display: grid;
+    gap: var(--space-section);
+    margin-top: var(--space-section);
+    padding: var(--space-section);
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-panel);
+    background: var(--admin-surface);
+}
+
+.child-registration-form > .alert {
+    margin-top: 0;
+}
+
+.child-registration-grid,
+.child-registration-parent-setup {
+    min-width: 0;
+    display: grid;
+    gap: var(--space-section);
+}
+
+.child-registration-section {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.child-registration-section legend {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 18px;
+    padding: 0;
+    color: var(--admin-text);
+    font-size: var(--font-size-section-title);
+    font-weight: 700;
+}
+
+.child-registration-step {
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: var(--admin-primary-strong);
+    background: var(--admin-primary-soft);
+    font-size: var(--font-size-caption);
+    font-weight: 700;
+}
+
+.child-registration-student-section {
+    padding-bottom: var(--space-section);
+    border-bottom: 1px solid var(--admin-border);
+}
+
+.child-registration-student-fields {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.45fr) minmax(140px, 0.7fr) minmax(180px, 1fr);
+    align-items: start;
+    gap: 14px;
+}
+
+.child-registration-field {
+    min-width: 0;
+    display: grid;
+    gap: 7px;
+}
+
+.child-registration-field label {
+    margin: 0;
+    color: var(--admin-text);
+    font-size: var(--font-size-label);
+    font-weight: 600;
+}
+
+.admin-app-page .child-registration-field input,
+.admin-app-page .child-registration-field select {
+    min-width: 0;
+    min-height: var(--control-target-size);
+    padding: 10px 12px;
+}
+
+.admin-app-page .choice-grid {
+    gap: 10px;
+}
+
+.admin-app-page .choice-card {
+    min-height: 52px;
+    margin: 0;
+    border-color: var(--admin-control-border);
+    color: var(--admin-text);
+    background: var(--admin-surface);
+    font-weight: 600;
+}
+
+.admin-app-page .choice-card:has(input:checked) {
+    border-color: var(--admin-primary);
+    color: var(--admin-primary-strong);
+    background: var(--admin-primary-soft);
+}
+
+.admin-app-page .choice-card:has(input[aria-invalid="true"]) {
+    border-color: var(--admin-danger);
+    color: var(--admin-danger);
+    background: var(--admin-danger-soft);
+}
+
+.admin-app-page .choice-card input {
+    accent-color: var(--admin-primary);
+}
+
+.child-registration-parent-panel {
+    padding: 18px;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-control);
+    background: var(--admin-surface-soft);
+}
+
+.child-registration-parent-panel legend {
+    margin: 0;
+    padding: 0 7px;
+    font-size: var(--font-size-label);
+}
+
+.child-registration-new-parent-fields {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) minmax(150px, 0.8fr) minmax(180px, 1fr);
+    align-items: start;
+    gap: 14px;
+}
+
+.child-registration-actions .button {
+    min-width: 112px;
+}
+
+.child-registration-form .submit-status {
+    min-height: 0;
+    margin: -14px 0 0;
+    text-align: right;
+}
+
+.child-admin-content > .alert,
+.child-detail-page-content > .alert {
+    margin-top: 16px;
+}
+
+.child-admin-panel,
+.child-result-surface {
+    min-width: 0;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-panel);
+    background: var(--admin-surface);
+}
+
+.child-admin-panel {
+    padding: 22px;
+}
+
+.child-admin-panel h2 {
+    margin: 0 0 18px;
+    color: var(--admin-text);
+    font-size: var(--font-size-section-title);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+}
+
+.child-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(220px, 0.75fr) minmax(360px, 1.25fr);
+    gap: 16px;
+    margin-top: var(--space-section);
+}
+
+.child-fact-list {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 20px;
+    margin: 0;
+}
+
+.child-fact-list--compact,
+.child-fact-list--single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.child-fact-list > div {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(84px, 0.7fr) minmax(0, 1.3fr);
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--admin-border);
+}
+
+.child-fact-list > div:first-child {
+    padding-top: 0;
+}
+
+.child-fact-list > div:nth-last-child(-n + 2) {
+    border-bottom: 0;
+}
+
+.child-fact-list--compact > div:last-child,
+.child-fact-list--single > div:last-child {
+    border-bottom: 0;
+}
+
+.child-fact-list--compact > div:not(:last-child),
+.child-fact-list--single > div:not(:last-child) {
+    border-bottom: 1px solid var(--admin-border);
+}
+
+.child-fact-list dt {
+    color: var(--admin-muted);
+    font-size: var(--font-size-caption);
+    font-weight: 600;
+}
+
+.child-fact-list dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--admin-text);
+    font-size: var(--font-size-label);
+    font-weight: 600;
+}
+
+.child-invitation-reissue-form {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--admin-border);
+}
+
+.child-detail-lessons {
+    grid-column: 1 / -1;
+}
+
+.admin-app-page .child-detail-lessons .child-participation-list {
+    display: grid;
+    gap: 8px;
+    margin-top: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.admin-app-page .child-detail-lessons .child-participation-list li {
+    min-width: 0;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-control);
+    background: var(--admin-surface-soft);
+}
+
+.admin-app-page .child-detail-lessons .child-participation-link {
+    min-width: 0;
+    min-height: 52px;
+    display: grid;
+    gap: 12px;
+    padding: 12px 14px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.admin-app-page .child-detail-lessons .schedule-list-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: var(--admin-muted);
+    font-size: var(--font-size-caption);
+}
+
+.admin-app-page .child-detail-lessons .child-participation-link:focus-visible {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: 3px;
+}
+
+.child-lesson-rule {
+    min-width: 0;
+    color: var(--admin-text);
+    font-weight: 700;
+}
+
+.child-lesson-rule time {
+    margin-left: 6px;
+}
+
+.child-page-actions {
+    margin-top: 16px;
+}
+
+.child-edit-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.75fr);
+    align-items: start;
+    gap: 16px;
+    margin-top: var(--space-section);
+}
+
+.child-edit-form {
+    display: grid;
+    gap: 20px;
+}
+
+.child-edit-form > .alert {
+    margin: 0;
+}
+
+.child-edit-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.child-edit-field--name {
+    grid-column: 1 / -1;
+}
+
+.child-edit-form .submit-status {
+    min-height: 0;
+    margin: -12px 0 0;
+    text-align: right;
+}
+
+.child-result-page-content {
+    max-width: 760px;
+}
+
+.child-result-surface {
+    display: grid;
+    justify-items: center;
+    gap: 16px;
+    padding: 32px;
+    text-align: center;
+}
+
+.child-result-icon {
+    width: 48px;
+    height: 48px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+}
+
+.child-result-icon svg {
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+}
+
+.child-result-icon--success {
+    color: var(--admin-success);
+    background: var(--admin-success-soft);
+}
+
+.child-result-icon--warning {
+    color: var(--admin-warning);
+    background: var(--admin-warning-soft);
+}
+
+.child-result-lead {
+    margin: 0;
+    color: var(--admin-muted);
+    line-height: 1.65;
+}
+
+.child-result-lead strong {
+    color: var(--admin-text);
+}
+
+.child-result-body {
+    width: 100%;
+    margin: 4px 0 0;
+}
+
+.child-result-surface .alert {
+    margin: 0;
+    text-align: left;
+}
+
+.child-secret-panel {
+    min-width: 0;
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 18px;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-control);
+    background: var(--admin-surface-soft);
+    text-align: left;
+}
+
+.child-secret-panel .secret-code {
+    display: block;
+    overflow-wrap: anywhere;
+    color: var(--admin-text);
+}
+
+.child-secret-expiry {
+    color: var(--admin-muted);
+    font-size: var(--font-size-caption);
+}
+
+.child-result-actions {
+    width: 100%;
+    margin-top: 8px;
+    padding-top: 20px;
+    border-top: 1px solid var(--admin-border);
+}
+
+@media (max-width: 900px) and (min-width: 768px) {
+    .admin-app-page .child-management-columns,
+    .admin-app-page .child-management-link {
+        grid-template-columns: minmax(120px, 1fr) 84px 110px minmax(120px, 1fr) 20px;
+        gap: 8px;
+    }
+
+    .child-registration-student-fields,
+    .child-registration-new-parent-fields {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .child-registration-field--name {
+        grid-column: 1 / -1;
+    }
+
+    .child-edit-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 767px) {
+    .admin-app-page .child-add-button {
+        min-height: var(--control-target-size);
+        padding: 8px 12px;
+    }
+
+    .admin-app-page .child-management-search {
+        grid-template-columns: minmax(0, 1fr) 84px max-content;
+        gap: 6px;
+        margin-top: 18px;
+    }
+
+    .admin-app-page .child-management-search-actions {
+        min-width: 0;
+        grid-column: auto;
+    }
+
+    .admin-app-page .child-management-search input,
+    .admin-app-page .child-management-search select {
+        font-size: 16px;
+    }
+
+    .admin-app-page .child-management-search-input {
+        padding-inline: 9px;
+    }
+
+    .admin-app-page .child-management-search select,
+    .admin-app-page .child-management-search-actions .button {
+        padding-inline: 7px;
+    }
+
+    .child-management-count {
+        margin-top: 20px;
+    }
+
+    .admin-app-page .child-management-columns {
+        display: none;
+    }
+
+    .admin-app-page .child-management-list {
+        border-radius: var(--radius-panel);
+    }
+
+    .admin-app-page .child-management-link {
+        min-height: 64px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "name status"
+            "parent status";
+        align-items: center;
+        gap: 3px 12px;
+        padding: 10px 12px;
+    }
+
+    .admin-app-page .child-summary-name {
+        grid-area: name;
+    }
+
+    .admin-app-page .child-summary-status {
+        grid-area: status;
+        align-self: center;
+    }
+
+    .admin-app-page .child-summary-parent {
+        grid-area: parent;
+        display: flex;
+        min-width: 0;
+        font-size: var(--font-size-caption);
+    }
+
+    .admin-app-page .child-summary-parent .visually-hidden {
+        position: absolute;
+    }
+
+    .admin-app-page .child-summary-parent-compact {
+        display: inline;
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    .admin-app-page .child-summary-parent-compact::after {
+        content: ": ";
+    }
+
+    .admin-app-page .child-summary-parent > span:last-child {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .admin-app-page .child-summary-level,
+    .admin-app-page .child-summary-chevron {
+        display: none;
+    }
+
+    .child-registration-form {
+        gap: 22px;
+        padding: 20px 16px;
+    }
+
+    .child-registration-student-fields,
+    .child-registration-new-parent-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-app-page .choice-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .child-registration-parent-panel {
+        padding: 16px 12px;
+    }
+
+    .admin-app-page .child-registration-field input,
+    .admin-app-page .child-registration-field select {
+        font-size: 16px;
+    }
+
+    .child-registration-actions .button,
+    .child-edit-actions .button {
+        width: auto;
+        min-width: 0;
+        padding-inline: 14px;
+        white-space: nowrap;
+    }
+
+    .child-detail-grid,
+    .child-edit-layout,
+    .child-edit-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .child-edit-field--name,
+    .child-detail-lessons {
+        grid-column: auto;
+    }
+
+    .child-admin-panel {
+        padding: 18px 16px;
+    }
+
+    .child-fact-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .child-fact-list > div:nth-last-child(2) {
+        border-bottom: 1px solid var(--admin-border);
+    }
+
+    .child-result-surface {
+        padding: 24px 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .child-registration-form {
+        padding-inline: 12px;
+    }
+
+    .child-registration-form .submit-status {
+        text-align: left;
+    }
+}

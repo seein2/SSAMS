@@ -1,18 +1,16 @@
 <!DOCTYPE html>
 <html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="referrer" content="no-referrer">
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{scheduleEvent.detail.title}">특별 일정 상세</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/admin-schedule.css}">
     <script defer th:src="@{/js/form-submission.js}"></script>
 </head>
-<body class="app-layout">
+<body class="app-layout admin-app-page admin-schedule-page">
 <div th:replace="~{fragments/app-header :: appHeader(@{/admin/schedule/events/{id}(id=${event.id})}, false, 'lesson-management', null)}"></div>
 <main class="page-shell">
-    <section class="card schedule-card">
-        <div class="section-heading">
+    <section class="card schedule-card schedule-page-content">
+        <div class="admin-page-heading">
             <div>
                 <h1 th:text="#{scheduleEvent.detail.heading}">특별 일정 상세</h1>
                 <p class="schedule-rule-title" th:text="${event.title}">수영 대회</p>
@@ -20,10 +18,7 @@
             <span class="status-pill" th:text="#{scheduleEvent.status.active}">표시 중</span>
         </div>
 
-        <div th:if="${scheduleEventSuccess}" class="alert success" role="status"
-             th:text="${scheduleEventSuccess}"></div>
-        <div th:if="${scheduleEventError}" class="alert error" role="alert"
-             th:text="${scheduleEventError}"></div>
+        <th:block th:replace="~{fragments/admin-feedback :: messages(${scheduleEventSuccess}, ${scheduleEventError})}"></th:block>
         <div class="alert warning" role="status" th:unless="${event.editable}"
              th:text="#{scheduleEvent.detail.startedNotice}">이미 시작된 특별 일정은 내용과 대상을 변경할 수 없지만 숨길 수는 있습니다.</div>
 
@@ -60,7 +55,7 @@
             </ul>
         </section>
 
-        <div class="actions">
+        <div class="admin-page-actions schedule-page-actions schedule-detail-actions">
             <a class="button primary" th:if="${event.editable}"
                th:href="@{/admin/schedule/events/{id}/edit(id=${event.id})}"
                th:text="#{scheduleEvent.detail.edit}">특별 일정 수정</a>
@@ -68,6 +63,7 @@
                   method="post" data-submit-once
                   th:attr="data-confirm-message=#{scheduleEvent.detail.hideConfirm}">
                 <button class="button danger" type="submit"
+                        th:attr="aria-label=${#messages.msg('scheduleEvent.detail.hide') + ' · ' + event.title}"
                         th:text="#{scheduleEvent.detail.hide}">특별 일정 삭제</button>
             </form>
             <a class="button secondary" th:href="@{/admin/schedule(date=${event.eventDate})}"
