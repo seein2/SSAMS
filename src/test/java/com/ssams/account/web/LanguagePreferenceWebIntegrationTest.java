@@ -234,7 +234,6 @@ class LanguagePreferenceWebIntegrationTest {
             "/admin/schedule/lessons/new",
             "/admin/schedule/lessons/42",
             "/admin/schedule/lessons/42?date=2026-09-15",
-            "/admin/schedule/lessons/42/edit",
             "/admin/schedule/lessons/42/end",
             "/admin/schedule/events",
             "/admin/schedule/events/new",
@@ -258,6 +257,26 @@ class LanguagePreferenceWebIntegrationTest {
 
         // then: 303 응답의 Location이 요청한 안전한 경로와 일치함
         assertThat(result.getResponse().getRedirectedUrl()).isEqualTo(returnTo);
+    }
+
+    @Test
+    @DisplayName("삭제된 반복수업 수정 경로는 언어 변경 후 홈으로 복귀한다")
+    void removedRecurringLessonEditReturnPathFallsBackToHome() throws Exception {
+        // given: 더 이상 제공하지 않는 반복수업 수정 화면의 과거 경로
+        String removedEditPath = "/admin/schedule/lessons/42/edit";
+        MockHttpSession session = new MockHttpSession();
+
+        // when: 삭제된 경로를 복귀 위치로 지정해 영어 변경을 요청
+        MvcResult result = mockMvc.perform(post("/language")
+                        .session(session)
+                        .with(csrf())
+                        .param("language", "en")
+                        .param("returnTo", removedEditPath))
+                .andExpect(status().isSeeOther())
+                .andReturn();
+
+        // then: 존재하지 않는 수정 화면 대신 안전한 홈 경로로 복귀함
+        assertThat(result.getResponse().getRedirectedUrl()).isEqualTo("/");
     }
 
     @ParameterizedTest(name = "[{index}] 위험한 복귀 경로 {0}")

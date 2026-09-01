@@ -34,7 +34,7 @@
 
             <label for="lastOperationDate" th:text="#{schedule.end.lastOperationDate}">마지막 운영일(당일 포함)</label>
             <input id="lastOperationDate" type="date" th:field="*{lastOperationDate}" required
-                   th:min="${lesson.defaultEffectiveDate}"
+                   th:min="${lesson.startDate}" th:max="${scheduleToday}"
                    th:attr="aria-invalid=${#fields.hasErrors('lastOperationDate')} ? 'true' : null,
                             aria-describedby=${#fields.hasErrors('lastOperationDate')} ? 'lastOperationDate-help lastOperationDate-error' : 'lastOperationDate-help'">
             <p id="lastOperationDate-help" class="field-help"

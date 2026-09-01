@@ -15,39 +15,31 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.CHILD_NOT_ACTIVE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.DUPLICATE_LESSON_SLOT;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.ENDED_RULE;
-import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_EFFECTIVE_DATE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_LESSON_END_DATE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_LESSON_START_DATE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_RULE;
-import static com.ssams.schedule.application.ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.OCCURRENCE_CONFLICTS_WITH_LESSON_END;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_ALREADY_ENDED;
-import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_CONFLICTS_WITH_LESSON_END;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_NOT_PLANNED;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_OUTSIDE_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.PARTICIPATION_OVERLAP;
-import static com.ssams.schedule.application.ScheduleValidationException.Reason.SUPERSEDED_RULE;
-import static com.ssams.schedule.application.ScheduleValidationException.Reason.TODAY_LESSON_ALREADY_STARTED;
 
 @Service
 public class RecurringLessonService {
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Seoul");
-    private static final long NO_EXCLUDED_LESSON_ID = 0L;
 
     private final RecurringLessonRepository lessonRepository;
     private final RecurringLessonParticipationRepository participationRepository;
@@ -72,23 +64,19 @@ public class RecurringLessonService {
     @Transactional
     public long create(RecurringLessonCommand command) {
         RecurringLesson lesson = createLesson(command);
+        if (lesson.getStartDate().isAfter(businessToday())) {
+            throw new ScheduleValidationException(INVALID_LESSON_START_DATE);
+        }
         lockConflictGuard();
-        rejectSlotConflict(
-                NO_EXCLUDED_LESSON_ID,
-                lesson.getStartTime(),
-                lesson.getStartDate(),
-                lesson.getEndDate(),
-                lesson.getWeekdays()
-        );
+        rejectSlotConflict(lesson);
         return lessonRepository.save(lesson).getId();
     }
 
     @Transactional(readOnly = true)
-    public List<RecurringLessonSummary> findCurrentLessons() {
-        LocalDate today = businessNow().toLocalDate();
-        return lessonRepository.findAllBySuccessorIdIsNullOrderByStartDateDescIdDesc()
+    public List<RecurringLessonSummary> findAllLessons() {
+        return lessonRepository.findAllByOrderByStartDateDescIdDesc()
                 .stream()
-                .map(lesson -> toSummary(lesson, today))
+                .map(RecurringLessonService::toSummary)
                 .toList();
     }
 
@@ -103,7 +91,7 @@ public class RecurringLessonService {
                         .map(RecurringLessonParticipation::getChildId)
                         .collect(java.util.stream.Collectors.toSet())
         );
-        LocalDate today = businessNow().toLocalDate();
+        LocalDate today = businessToday();
         List<ParticipationPeriod> periods = participations.stream()
                 .map(participation -> toPeriod(
                         participation,
@@ -112,8 +100,8 @@ public class RecurringLessonService {
                         today
                 ))
                 .toList();
-        List<ParticipationCandidate> candidates = findCandidates(lesson, participations, today);
-        LessonLifecycle lessonLifecycle = lifecycle(lesson, today);
+        List<ParticipationCandidate> candidates = findCandidates(lesson, participations);
+        LessonLifecycle lessonLifecycle = lifecycle(lesson);
         return new RecurringLessonDetail(
                 lesson.getId(),
                 sortedWeekdays(lesson.getWeekdays()),
@@ -122,10 +110,7 @@ public class RecurringLessonService {
                 lesson.getEndDate(),
                 lessonLifecycle,
                 periods,
-                candidates,
-                defaultEffectiveDate(lesson, today),
-                lesson.getSuccessorId(),
-                !lesson.hasSuccessor() && lessonLifecycle != LessonLifecycle.ENDED
+                candidates
         );
     }
 
@@ -181,112 +166,12 @@ public class RecurringLessonService {
         RecurringLessonParticipation participation = participationRepository
                 .findByIdAndLessonIdForUpdate(participationId, lessonId)
                 .orElseThrow(ScheduleNotFoundException::new);
-        LocalDate today = businessNow().toLocalDate();
+        LocalDate today = businessToday();
         if (!participation.getStartDate().isAfter(today)) {
             throw new ScheduleValidationException(PARTICIPATION_NOT_PLANNED);
         }
-        requireMutableLesson(lesson, today);
+        requireMutableLesson(lesson);
         participationRepository.delete(participation);
-    }
-
-    @Transactional
-    public long changeRule(long lessonId, RecurringLessonChangeCommand command) {
-        requireChangeCommand(command);
-        lockConflictGuard();
-        RecurringLesson current = lockLesson(lessonId);
-        ZonedDateTime now = businessNow();
-        LocalDate today = now.toLocalDate();
-        requireMutableLesson(current, today);
-        requireEffectiveDate(current, command, today);
-        boolean patternUnchanged = samePattern(current, command);
-        if (patternUnchanged
-                && command.endDate() != null
-                && command.endDate().isBefore(today)) {
-            throw new ScheduleValidationException(INVALID_EFFECTIVE_DATE);
-        }
-        rejectSlotConflict(
-                current.getId(),
-                command.startTime(),
-                patternUnchanged ? current.getStartDate() : command.effectiveDate(),
-                command.endDate(),
-                command.weekdays()
-        );
-
-        List<RecurringLessonParticipation> participations = participationRepository
-                .findAllByLessonIdForUpdate(lessonId);
-        if (patternUnchanged) {
-            validateParticipationsFitRule(
-                    participations,
-                    current.getStartDate(),
-                    command.endDate()
-            );
-            if (shortensPeriod(current, command.endDate())) {
-                rejectOccurrenceAfterLessonEnd(
-                        lessonId,
-                        command.endDate(),
-                        OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE
-                );
-            }
-            changeRule(
-                    current,
-                    current.getStartDate(),
-                    command.endDate(),
-                    command.startTime(),
-                    command.weekdays()
-            );
-            return current.getId();
-        }
-
-        LocalDate effectiveDate = command.effectiveDate();
-        rejectOccurrenceConflict(lessonId, effectiveDate);
-        rejectStartedOccurrenceToday(current, command, effectiveDate, now);
-        validateMigratedParticipations(participations, effectiveDate, command.endDate());
-
-        if (!hasOccurrenceBefore(current, effectiveDate)
-                && participations.stream().noneMatch(period -> period.getEndDate() != null
-                && period.getEndDate().isBefore(effectiveDate))) {
-            changeRule(
-                    current,
-                    effectiveDate,
-                    command.endDate(),
-                    command.startTime(),
-                    command.weekdays()
-            );
-            participations.stream()
-                    .filter(period -> period.getStartDate().isBefore(effectiveDate))
-                    .forEach(period -> period.moveStartTo(effectiveDate));
-            return current.getId();
-        }
-
-        current.closeOn(effectiveDate.minusDays(1));
-        RecurringLesson replacement = lessonRepository.save(RecurringLesson.create(
-                effectiveDate,
-                command.endDate(),
-                command.startTime(),
-                command.weekdays()
-        ));
-        current.markSucceededBy(replacement.getId());
-        List<RecurringLessonParticipation> continuations = new ArrayList<>();
-        for (RecurringLessonParticipation participation : participations) {
-            if (participation.getEndDate() != null
-                    && participation.getEndDate().isBefore(effectiveDate)) {
-                continue;
-            }
-            if (!participation.getStartDate().isBefore(effectiveDate)) {
-                participation.moveTo(replacement);
-                continue;
-            }
-            LocalDate originalEndDate = participation.getEndDate();
-            participation.endOn(effectiveDate.minusDays(1));
-            continuations.add(RecurringLessonParticipation.create(
-                    replacement,
-                    participation.getChildId(),
-                    effectiveDate,
-                    originalEndDate
-            ));
-        }
-        participationRepository.saveAll(continuations);
-        return replacement.getId();
     }
 
     @Transactional
@@ -294,48 +179,24 @@ public class RecurringLessonService {
         if (lastOperationDate == null) {
             throw new ScheduleValidationException(INVALID_LESSON_END_DATE);
         }
-        lockConflictGuard();
         RecurringLesson lesson = lockLesson(lessonId);
-        LocalDate today = businessNow().toLocalDate();
-        requireMutableLesson(lesson, today);
+        LocalDate today = businessToday();
+        requireMutableLesson(lesson);
         requireLessonEndDate(lesson, lastOperationDate, today);
-        rejectSlotConflict(
-                lesson.getId(),
-                lesson.getStartTime(),
-                lesson.getStartDate(),
-                lastOperationDate,
-                lesson.getWeekdays()
-        );
 
         List<RecurringLessonParticipation> participations = participationRepository
                 .findAllByLessonIdForUpdate(lessonId);
         validateParticipationsFitLessonEnd(participations, lastOperationDate);
         rejectOccurrenceAfterLessonEnd(
                 lessonId,
-                lastOperationDate,
-                OCCURRENCE_CONFLICTS_WITH_LESSON_END
+                lastOperationDate
         );
         lesson.closeOn(lastOperationDate);
     }
 
-    private void rejectOccurrenceConflict(long lessonId, LocalDate effectiveDate) {
-        occurrenceRepository
-                .findFirstByRecurringLesson_IdAndLessonDateGreaterThanEqualOrderByLessonDateAsc(
-                        lessonId,
-                        effectiveDate
-                )
-                .ifPresent(occurrence -> {
-                    throw new ScheduleValidationException(
-                            OCCURRENCE_CONFLICTS_WITH_CHANGED_RULE,
-                            occurrence.getLessonDate()
-                    );
-                });
-    }
-
     private void rejectOccurrenceAfterLessonEnd(
             long lessonId,
-            LocalDate lastOperationDate,
-            ScheduleValidationException.Reason reason
+            LocalDate lastOperationDate
     ) {
         occurrenceRepository
                 .findFirstByRecurringLesson_IdAndLessonDateGreaterThanOrderByLessonDateAsc(
@@ -344,7 +205,7 @@ public class RecurringLessonService {
                 )
                 .ifPresent(occurrence -> {
                     throw new ScheduleValidationException(
-                            reason,
+                            OCCURRENCE_CONFLICTS_WITH_LESSON_END,
                             occurrence.getLessonDate()
                     );
                 });
@@ -357,19 +218,11 @@ public class RecurringLessonService {
         }
     }
 
-    private void rejectSlotConflict(
-            long excludedLessonId,
-            LocalTime startTime,
-            LocalDate startDate,
-            LocalDate endDate,
-            Set<DayOfWeek> weekdays
-    ) {
+    private void rejectSlotConflict(RecurringLesson lesson) {
         if (lessonRepository.countSlotConflicts(
-                excludedLessonId,
-                startTime,
-                startDate,
-                endDate,
-                weekdays
+                lesson.getStartTime(),
+                lesson.getStartDate(),
+                lesson.getWeekdays()
         ) > 0) {
             throw new ScheduleValidationException(DUPLICATE_LESSON_SLOT);
         }
@@ -384,16 +237,12 @@ public class RecurringLessonService {
 
     private RecurringLesson lockMutableLesson(long lessonId) {
         RecurringLesson lesson = lockLesson(lessonId);
-        requireMutableLesson(lesson, businessNow().toLocalDate());
+        requireMutableLesson(lesson);
         return lesson;
     }
 
-    private static void requireMutableLesson(RecurringLesson lesson, LocalDate today) {
-        if (lesson.hasSuccessor()) {
-            throw new ScheduleValidationException(SUPERSEDED_RULE);
-        }
-        if (lesson.getEndDate() != null
-                && lesson.getEndDate().isBefore(today)) {
+    private static void requireMutableLesson(RecurringLesson lesson) {
+        if (lesson.getEndDate() != null) {
             throw new ScheduleValidationException(ENDED_RULE);
         }
     }
@@ -405,41 +254,11 @@ public class RecurringLessonService {
         try {
             return RecurringLesson.create(
                     command.startDate(),
-                    command.endDate(),
                     command.startTime(),
                     command.weekdays()
             );
         } catch (IllegalArgumentException | NullPointerException exception) {
             throw new ScheduleValidationException(INVALID_RULE);
-        }
-    }
-
-    private static void requireChangeCommand(RecurringLessonChangeCommand command) {
-        if (command == null
-                || command.weekdays() == null
-                || command.weekdays().isEmpty()
-                || command.weekdays().stream().anyMatch(Objects::isNull)
-                || command.startTime() == null
-                || command.effectiveDate() == null
-                || command.startTime().getSecond() != 0
-                || command.startTime().getNano() != 0) {
-            throw new ScheduleValidationException(INVALID_RULE);
-        }
-    }
-
-    private static void requireEffectiveDate(
-            RecurringLesson current,
-            RecurringLessonChangeCommand command,
-            LocalDate today
-    ) {
-        LocalDate effectiveDate = command.effectiveDate();
-        if (effectiveDate.isBefore(today)
-                || effectiveDate.isBefore(current.getStartDate())
-                || (current.getEndDate() != null
-                && effectiveDate.isAfter(current.getEndDate()))
-                || (command.endDate() != null
-                && command.endDate().isBefore(effectiveDate))) {
-            throw new ScheduleValidationException(INVALID_EFFECTIVE_DATE);
         }
     }
 
@@ -464,26 +283,9 @@ public class RecurringLessonService {
             LocalDate lastOperationDate,
             LocalDate today
     ) {
-        if (lastOperationDate.isBefore(today)
-                || lastOperationDate.isBefore(lesson.getStartDate())) {
+        if (lastOperationDate.isBefore(lesson.getStartDate())
+                || lastOperationDate.isAfter(today)) {
             throw new ScheduleValidationException(INVALID_LESSON_END_DATE);
-        }
-    }
-
-    private static void validateParticipationsFitRule(
-            Collection<RecurringLessonParticipation> participations,
-            LocalDate startDate,
-            LocalDate endDate
-    ) {
-        boolean conflict = participations.stream().anyMatch(period ->
-                period.getStartDate().isBefore(startDate)
-                        || (endDate != null && period.getStartDate().isAfter(endDate))
-                        || (endDate != null
-                        && period.getEndDate() != null
-                        && period.getEndDate().isAfter(endDate))
-        );
-        if (conflict) {
-            throw new ScheduleValidationException(PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE);
         }
     }
 
@@ -501,103 +303,11 @@ public class RecurringLessonService {
         }
     }
 
-    private static void validateMigratedParticipations(
-            Collection<RecurringLessonParticipation> participations,
-            LocalDate effectiveDate,
-            LocalDate newEndDate
-    ) {
-        if (newEndDate == null) {
-            return;
-        }
-        boolean conflict = participations.stream()
-                .filter(period -> period.getEndDate() == null
-                        || !period.getEndDate().isBefore(effectiveDate))
-                .anyMatch(period -> period.getStartDate().isAfter(newEndDate)
-                        || (period.getEndDate() != null
-                        && period.getEndDate().isAfter(newEndDate)));
-        if (conflict) {
-            throw new ScheduleValidationException(PARTICIPATION_CONFLICTS_WITH_CHANGED_RULE);
-        }
-    }
-
-    private void rejectStartedOccurrenceToday(
-            RecurringLesson current,
-            RecurringLessonChangeCommand command,
-            LocalDate effectiveDate,
-            ZonedDateTime now
-    ) {
-        if (!effectiveDate.equals(now.toLocalDate())) {
-            return;
-        }
-        DayOfWeek today = effectiveDate.getDayOfWeek();
-        boolean oldStarted = current.getWeekdays().contains(today)
-                && !now.toLocalTime().isBefore(current.getStartTime());
-        boolean newStarted = command.weekdays().contains(today)
-                && !now.toLocalTime().isBefore(command.startTime());
-        if (oldStarted || newStarted) {
-            throw new ScheduleValidationException(TODAY_LESSON_ALREADY_STARTED);
-        }
-    }
-
-    private static boolean hasOccurrenceBefore(
-            RecurringLesson lesson,
-            LocalDate effectiveDate
-    ) {
-        LocalDate lastCandidate = effectiveDate.minusDays(1);
-        if (lastCandidate.isBefore(lesson.getStartDate())) {
-            return false;
-        }
-        for (DayOfWeek weekday : lesson.getWeekdays()) {
-            LocalDate first = lesson.getStartDate().with(TemporalAdjusters.nextOrSame(weekday));
-            if (!first.isAfter(lastCandidate)
-                    && (lesson.getEndDate() == null || !first.isAfter(lesson.getEndDate()))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean samePattern(
-            RecurringLesson lesson,
-            RecurringLessonChangeCommand command
-    ) {
-        return lesson.getStartTime().equals(command.startTime())
-                && lesson.getWeekdays().equals(command.weekdays());
-    }
-
-    private static boolean shortensPeriod(
-            RecurringLesson lesson,
-            LocalDate newEndDate
-    ) {
-        if (newEndDate == null) {
-            return false;
-        }
-        return lesson.getEndDate() == null || newEndDate.isBefore(lesson.getEndDate());
-    }
-
-    private static void changeRule(
-            RecurringLesson lesson,
-            LocalDate startDate,
-            LocalDate endDate,
-            LocalTime startTime,
-            Set<DayOfWeek> weekdays
-    ) {
-        try {
-            lesson.changeRule(startDate, endDate, startTime, weekdays);
-        } catch (IllegalArgumentException | NullPointerException exception) {
-            throw new ScheduleValidationException(INVALID_RULE);
-        }
-    }
-
     private List<ParticipationCandidate> findCandidates(
             RecurringLesson lesson,
-            List<RecurringLessonParticipation> participations,
-            LocalDate today
+            List<RecurringLessonParticipation> participations
     ) {
-        if (lesson.hasSuccessor()) {
-            return List.of();
-        }
-        if (lesson.getEndDate() != null && today.isAfter(lesson.getEndDate())) {
+        if (lesson.getEndDate() != null) {
             return List.of();
         }
         Map<Long, List<RecurringLessonParticipation>> periodsByChild = new HashMap<>();
@@ -614,16 +324,6 @@ public class RecurringLessonService {
             if (childPeriods.stream().anyMatch(period -> period.getEndDate() == null)) {
                 continue;
             }
-            LocalDate latestParticipationEnd = childPeriods.stream()
-                    .map(RecurringLessonParticipation::getEndDate)
-                    .filter(Objects::nonNull)
-                    .max(Comparator.naturalOrder())
-                    .orElse(null);
-            if (lesson.getEndDate() != null
-                    && latestParticipationEnd != null
-                    && !latestParticipationEnd.isBefore(lesson.getEndDate())) {
-                continue;
-            }
             result.add(new ParticipationCandidate(
                     child.id(),
                     child.name(),
@@ -633,17 +333,13 @@ public class RecurringLessonService {
         return List.copyOf(result);
     }
 
-    private static RecurringLessonSummary toSummary(
-            RecurringLesson lesson,
-            LocalDate today
-    ) {
+    private static RecurringLessonSummary toSummary(RecurringLesson lesson) {
         return new RecurringLessonSummary(
                 lesson.getId(),
                 sortedWeekdays(lesson.getWeekdays()),
                 lesson.getStartTime(),
                 lesson.getStartDate(),
-                lesson.getEndDate(),
-                lifecycle(lesson, today)
+                lifecycle(lesson)
         );
     }
 
@@ -670,11 +366,9 @@ public class RecurringLessonService {
         }
         return new ParticipationPeriod(
                 participation.getId(),
-                participation.getChildId(),
                 child == null ? "-" : child.name(),
                 participation.getStartDate(),
                 participation.getEndDate(),
-                effectiveEnd,
                 lifecycle,
                 defaultEndDate
         );
@@ -690,28 +384,14 @@ public class RecurringLessonService {
         return first.isBefore(second) ? first : second;
     }
 
-    private static LessonLifecycle lifecycle(RecurringLesson lesson, LocalDate today) {
-        if (lesson.hasSuccessor()) {
-            return LessonLifecycle.SUPERSEDED;
-        }
-        if (today.isBefore(lesson.getStartDate())) {
-            return LessonLifecycle.UPCOMING;
-        }
-        if (lesson.getEndDate() != null && today.isAfter(lesson.getEndDate())) {
-            return LessonLifecycle.ENDED;
-        }
-        return LessonLifecycle.ACTIVE;
+    private static LessonLifecycle lifecycle(RecurringLesson lesson) {
+        return lesson.getEndDate() == null
+                ? LessonLifecycle.ACTIVE
+                : LessonLifecycle.ENDED;
     }
 
-    private static LocalDate defaultEffectiveDate(RecurringLesson lesson, LocalDate today) {
-        if (today.isBefore(lesson.getStartDate())) {
-            return lesson.getStartDate();
-        }
-        return today;
-    }
-
-    private ZonedDateTime businessNow() {
-        return ZonedDateTime.ofInstant(clock.instant(), BUSINESS_ZONE);
+    private LocalDate businessToday() {
+        return LocalDate.now(clock.withZone(BUSINESS_ZONE));
     }
 
     private static List<DayOfWeek> sortedWeekdays(Set<DayOfWeek> weekdays) {
@@ -721,10 +401,8 @@ public class RecurringLessonService {
     }
 
     public enum LessonLifecycle {
-        UPCOMING,
         ACTIVE,
-        ENDED,
-        SUPERSEDED
+        ENDED
     }
 
     public enum ParticipationLifecycle {
@@ -738,7 +416,6 @@ public class RecurringLessonService {
             List<DayOfWeek> weekdays,
             LocalTime startTime,
             LocalDate startDate,
-            LocalDate endDate,
             LessonLifecycle lifecycle
     ) {
     }
@@ -751,10 +428,7 @@ public class RecurringLessonService {
             LocalDate endDate,
             LessonLifecycle lifecycle,
             List<ParticipationPeriod> participations,
-            List<ParticipationCandidate> candidates,
-            LocalDate defaultEffectiveDate,
-            Long successorId,
-            boolean managementAllowed
+            List<ParticipationCandidate> candidates
     ) {
         @Override
         public String toString() {
@@ -764,11 +438,9 @@ public class RecurringLessonService {
 
     public record ParticipationPeriod(
             long id,
-            long childId,
             String childName,
             LocalDate startDate,
             LocalDate endDate,
-            LocalDate effectiveEndDate,
             ParticipationLifecycle lifecycle,
             LocalDate defaultEndDate
     ) {

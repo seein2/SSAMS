@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.util.List;
 import java.util.Locale;
 
 @Controller
@@ -74,10 +73,7 @@ public class AdminChildManagementController {
     ) {
         SensitiveResponseHeaders.preventCaching(response);
         model.addAttribute("child", childManagementService.find(childId));
-        var lessonOverview = childLessonQueryService
-                .findCurrentAndPlanned(List.of(childId))
-                .get(childId);
-        model.addAttribute("activeLessons", lessonOverview.active());
+        model.addAttribute("activeLessons", childLessonQueryService.findActiveLessons(childId));
         model.addAttribute("childLanguageReturnTo", "/admin/children/" + childId);
         return DETAIL_VIEW;
     }

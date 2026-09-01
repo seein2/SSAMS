@@ -60,7 +60,6 @@ class RecurringLessonPersistenceTest {
         // given: 월요일 한 개를 가진 반복수업
         RecurringLesson lesson = lessonRepository.save(RecurringLesson.create(
                 LocalDate.of(2026, 9, 1),
-                null,
                 LocalTime.of(17, 0),
                 Set.of(DayOfWeek.MONDAY)
         ));
@@ -81,15 +80,37 @@ class RecurringLessonPersistenceTest {
     }
 
     @Test
-    void databaseRejectsReversedLessonAndParticipationRanges() {
-        // given: 유효한 수업·학부모·학생 FK
-        Child child = saveChild();
+    void databaseRejectsReversedLessonRange() {
+        // given: 시작일만 저장된 열린 반복수업
         RecurringLesson lesson = lessonRepository.save(RecurringLesson.create(
                 LocalDate.of(2026, 9, 1),
-                LocalDate.of(2026, 12, 31),
                 LocalTime.of(17, 0),
                 Set.of(DayOfWeek.MONDAY)
         ));
+        entityManager.flush();
+
+        // when: 도메인 종료 메서드를 우회해 시작일 전 종료일을 직접 갱신
+        // then: MySQL CHECK 제약이 역전된 수업 기간 저장을 거부함
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                UPDATE recurring_lesson
+                SET end_date = '2026-08-31'
+                WHERE id = ?
+                """, lesson.getId()))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("chk_recurring_lesson_date_range");
+    }
+
+    @Test
+    void databaseRejectsReversedParticipationRange() {
+        // given: 유효한 수업·학부모·학생 FK
+        Child child = saveChild();
+        RecurringLesson lesson = RecurringLesson.create(
+                LocalDate.of(2026, 9, 1),
+                LocalTime.of(17, 0),
+                Set.of(DayOfWeek.MONDAY)
+        );
+        lesson.closeOn(LocalDate.of(2026, 12, 31));
+        lessonRepository.save(lesson);
         entityManager.flush();
 
         // when: 종료일이 시작일보다 빠른 참여기간을 SQL로 직접 삽입
@@ -113,7 +134,6 @@ class RecurringLessonPersistenceTest {
         Child child = saveChild();
         RecurringLesson lesson = lessonRepository.save(RecurringLesson.create(
                 LocalDate.of(2026, 9, 1),
-                null,
                 LocalTime.of(17, 0),
                 Set.of(DayOfWeek.MONDAY)
         ));
@@ -139,7 +159,6 @@ class RecurringLessonPersistenceTest {
         // given: 월요일 반복수업의 9월 14일 회차를 18시로 변경한 저장 예외
         RecurringLesson lesson = lessonRepository.save(RecurringLesson.create(
                 LocalDate.of(2026, 9, 1),
-                null,
                 LocalTime.of(17, 0),
                 Set.of(DayOfWeek.MONDAY)
         ));
@@ -176,7 +195,6 @@ class RecurringLessonPersistenceTest {
         // given: 저장된 반복수업과 TIME_CHANGED 상태이나 변경시각이 없는 원시 행
         RecurringLesson lesson = lessonRepository.save(RecurringLesson.create(
                 LocalDate.of(2026, 9, 1),
-                null,
                 LocalTime.of(17, 0),
                 Set.of(DayOfWeek.MONDAY)
         ));

@@ -1,7 +1,6 @@
 package com.ssams.schedule.web.admin;
 
 import com.ssams.schedule.application.RecurringLessonCommand;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -24,9 +23,6 @@ public final class RecurringLessonCreateForm {
     @NotNull(message = "{validation.schedule.startDate.required}")
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate startDate;
-
-    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-    private LocalDate endDate;
 
     public Set<DayOfWeek> getWeekdays() {
         return weekdays;
@@ -52,20 +48,7 @@ public final class RecurringLessonCreateForm {
         this.startDate = startDate;
     }
 
-    public LocalDate getEndDate() {
-        return endDate;
-    }
-
-    public void setEndDate(LocalDate endDate) {
-        this.endDate = endDate;
-    }
-
-    @AssertTrue(message = "{validation.schedule.dateRange.valid}")
-    public boolean isDateRangeValid() {
-        return startDate == null || endDate == null || !endDate.isBefore(startDate);
-    }
-
     public RecurringLessonCommand toCommand() {
-        return new RecurringLessonCommand(weekdays, startTime, startDate, endDate);
+        return new RecurringLessonCommand(weekdays, startTime, startDate);
     }
 }

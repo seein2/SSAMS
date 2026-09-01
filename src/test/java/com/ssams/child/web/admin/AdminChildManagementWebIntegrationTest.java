@@ -105,7 +105,7 @@ class AdminChildManagementWebIntegrationTest {
     @DisplayName("학생 관리 목록은 기본정보만 표시하고 INACTIVE 항목을 구분한다")
     void listShowsOnlyBasicChildInformationAndDistinguishesInactiveItems()
             throws Exception {
-        // given: 서로 다른 학부모와 현재·예정·종료 수업을 두고 ACTIVE·INACTIVE 상태인 학생
+        // given: 서로 다른 학부모와 현재 수강·미래 참여·종료 이력을 둔 ACTIVE·INACTIVE 학생
         AppUser activeParent = saveActiveParent(
                 "list.active.parent",
                 "활성 학생 학부모",
@@ -133,7 +133,7 @@ class AdminChildManagementWebIntegrationTest {
         );
         saveParticipation(
                 activeChild,
-                saveLesson(LocalTime.of(18, 0), TODAY.plusDays(2), null, DayOfWeek.TUESDAY),
+                saveLesson(LocalTime.of(18, 0), TODAY.minusMonths(1), null, DayOfWeek.TUESDAY),
                 TODAY.plusDays(2),
                 null
         );
@@ -349,7 +349,7 @@ class AdminChildManagementWebIntegrationTest {
     @Test
     @DisplayName("학생 상세는 현재 수강만 표시하고 예정·종료 수업은 표시하지 않는다")
     void detailShowsOnlyActiveLessonsWithoutPlannedOrEndedSections() throws Exception {
-        // given: 수강 중·참여 예정·종료 반복수업에 모두 참여한 학생
+        // given: 진행 중 수업과 시작된 열린 수업의 미래 참여 및 종료 이력이 있는 학생
         AppUser parent = saveActiveParent(
                 "detail.lesson.parent",
                 "상세 수업 학부모",
@@ -365,7 +365,7 @@ class AdminChildManagementWebIntegrationTest {
         );
         RecurringLesson plannedLesson = saveLesson(
                 LocalTime.of(17, 20),
-                TODAY.plusDays(2),
+                TODAY.minusMonths(1),
                 null,
                 DayOfWeek.TUESDAY
         );
@@ -702,9 +702,15 @@ class AdminChildManagementWebIntegrationTest {
             LocalDate endDate,
             DayOfWeek weekday
     ) {
-        return lessonRepository.saveAndFlush(
-                RecurringLesson.create(startDate, endDate, startTime, Set.of(weekday))
+        RecurringLesson lesson = RecurringLesson.create(
+                startDate,
+                startTime,
+                Set.of(weekday)
         );
+        if (endDate != null) {
+            lesson.closeOn(endDate);
+        }
+        return lessonRepository.saveAndFlush(lesson);
     }
 
     private void saveParticipation(

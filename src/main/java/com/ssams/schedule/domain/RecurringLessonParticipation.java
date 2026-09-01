@@ -81,18 +81,6 @@ public class RecurringLessonParticipation extends BaseTimeEntity {
         endDate = lastDate;
     }
 
-    public void moveTo(RecurringLesson lesson) {
-        recurringLesson = Objects.requireNonNull(lesson, "lesson must not be null");
-    }
-
-    public void moveStartTo(LocalDate newStartDate) {
-        Objects.requireNonNull(newStartDate, "newStartDate must not be null");
-        if (endDate != null && endDate.isBefore(newStartDate)) {
-            throw new IllegalArgumentException("endDate must not be before newStartDate");
-        }
-        startDate = newStartDate;
-    }
-
     public boolean includes(LocalDate date) {
         Objects.requireNonNull(date, "date must not be null");
         return !date.isBefore(startDate) && (endDate == null || !date.isAfter(endDate));

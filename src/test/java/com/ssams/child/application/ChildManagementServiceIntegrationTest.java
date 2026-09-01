@@ -339,7 +339,6 @@ class ChildManagementServiceIntegrationTest {
         );
         RecurringLesson lesson = lessonRepository.saveAndFlush(RecurringLesson.create(
                 LocalDate.of(2026, 9, 1),
-                null,
                 LocalTime.of(17, 0),
                 Set.of(DayOfWeek.MONDAY)
         ));

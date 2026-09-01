@@ -8,7 +8,6 @@ import java.util.Set;
 public record RecurringLessonCommand(
         Set<DayOfWeek> weekdays,
         LocalTime startTime,
-        LocalDate startDate,
-        LocalDate endDate
+        LocalDate startDate
 ) {
 }

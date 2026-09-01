@@ -18,7 +18,7 @@ import java.util.Set;
 public interface RecurringLessonRepository extends JpaRepository<RecurringLesson, Long> {
 
     @EntityGraph(attributePaths = "weekdays")
-    List<RecurringLesson> findAllBySuccessorIdIsNullOrderByStartDateDescIdDesc();
+    List<RecurringLesson> findAllByOrderByStartDateDescIdDesc();
 
     @EntityGraph(attributePaths = "weekdays")
     @Query("SELECT lesson FROM RecurringLesson lesson WHERE lesson.id = :lessonId")
@@ -43,17 +43,13 @@ public interface RecurringLessonRepository extends JpaRepository<RecurringLesson
             SELECT COUNT(DISTINCT lesson.id)
             FROM RecurringLesson lesson
             JOIN lesson.weekdays weekday
-            WHERE lesson.id <> :excludedLessonId
-              AND lesson.startTime = :startTime
-              AND (:endDate IS NULL OR lesson.startDate <= :endDate)
+            WHERE lesson.startTime = :startTime
               AND (lesson.endDate IS NULL OR lesson.endDate >= :startDate)
               AND weekday IN :weekdays
             """)
     long countSlotConflicts(
-            @Param("excludedLessonId") Long excludedLessonId,
             @Param("startTime") LocalTime startTime,
             @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate,
             @Param("weekdays") Set<DayOfWeek> weekdays
     );
 

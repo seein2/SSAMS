@@ -44,7 +44,7 @@ public class LanguageController {
             "/admin/children/[1-9][0-9]{0,18}(?:/edit)?"
     );
     private static final Pattern RECURRING_LESSON_PATH = Pattern.compile(
-            "/admin/schedule/lessons/[1-9][0-9]{0,18}(?:/(?:edit|end))?"
+            "/admin/schedule/lessons/[1-9][0-9]{0,18}(?:/end)?"
     );
     private static final Pattern RECURRING_LESSON_DATE_PATH = Pattern.compile(
             "/admin/schedule/lessons/[1-9][0-9]{0,18}\\?date=\\d{4}-\\d{2}-\\d{2}"

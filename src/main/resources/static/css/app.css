@@ -768,6 +768,12 @@ select:focus-visible {
     font-weight: 800;
 }
 
+.status-pill--ended {
+    color: #536573;
+    background: #edf1f3;
+    box-shadow: inset 0 0 0 1px #d9e0e4;
+}
+
 .schedule-facts {
     display: grid;
     gap: 12px;
