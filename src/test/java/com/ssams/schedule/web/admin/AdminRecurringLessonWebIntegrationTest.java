@@ -150,8 +150,7 @@ class AdminRecurringLessonWebIntegrationTest {
                         .param("startDate", "2026-09-11"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post(LIST_PATH + "/1/participations/1/end")
-                        .with(admin())
-                        .param("lastLessonDate", "2026-09-11"))
+                        .with(admin()))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post(LIST_PATH + "/1/participations/1/cancel")
                         .with(admin()))
@@ -574,14 +573,19 @@ class AdminRecurringLessonWebIntegrationTest {
 
     @Test
     void detailOffersOnlyActiveStudentsAndLeavesStartDateForAdminInput() throws Exception {
-        // given: ACTIVE·INACTIVE 학생과 아직 참여자가 없는 수업
+        // given: 배정 후보 ACTIVE·INACTIVE 학생과 이미 명단에 등록된 ACTIVE 학생
         Child activeChild = saveChild("활성 학생", ChildStatus.ACTIVE);
         saveChild("비활성 학생", ChildStatus.INACTIVE);
+        Child enrolledChild = saveChild("명단 학생", ChildStatus.ACTIVE);
         long lessonId = createLesson();
+        lessonService.enroll(
+                lessonId,
+                enrolledChild.getId(),
+                TODAY.minusDays(1)
+        );
 
         // when: ADMIN이 수업 상세의 학생 추가 폼을 조회
-        // then: ACTIVE 학생만 선택 가능하고 참여 시작일은 자동 입력하지 않음
-        mockMvc.perform(get(LIST_PATH + "/" + lessonId).with(admin()))
+        var result = mockMvc.perform(get(LIST_PATH + "/" + lessonId).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute(
                         "participationStartForm",
@@ -593,7 +597,29 @@ class AdminRecurringLessonWebIntegrationTest {
                         "value=\"" + activeChild.getId() + "\""
                 )))
                 .andExpect(content().string(not(containsString("name=\"endDate\""))))
-                .andExpect(content().string(not(containsString("학생 삭제"))));
+                .andExpect(content().string(not(containsString("학생 삭제"))))
+                .andReturn();
+
+        // then: 명단에는 이름·수강 중 상태·즉시 종료만 표시하고 후보 추가는 접힌 보조 UI로 제공함
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains(
+                        "href=\"/admin/children/" + enrolledChild.getId() + "\"",
+                        ">수강 중</span>",
+                        "/participations/",
+                        "/end\"",
+                        "오늘 날짜로 이 학생의 수강을 종료할까요?",
+                        "<details class=\"participation-add-details\">",
+                        "name=\"startDate\""
+                )
+                .doesNotContain(
+                        TODAY.minusDays(1).toString(),
+                        "name=\"lastLessonDate\""
+                )
+                .containsSubsequence(
+                        "class=\"participation-list\"",
+                        "href=\"/admin/children/" + enrolledChild.getId() + "\"",
+                        "<details class=\"participation-add-details\">"
+                );
     }
 
     @Test
@@ -639,16 +665,15 @@ class AdminRecurringLessonWebIntegrationTest {
         // given: 9월 21일부터 28일까지 참여 예정인 ACTIVE 학생과 진행 중인 반복수업
         Child child = saveChild("취소 예정 학생", ChildStatus.ACTIVE);
         long lessonId = createLesson();
-        long participationId = lessonService.enroll(
-                lessonId,
-                child.getId(),
-                LocalDate.of(2026, 9, 21)
-        );
-        lessonService.endParticipation(
-                lessonId,
-                participationId,
-                LocalDate.of(2026, 9, 28)
-        );
+        RecurringLesson lesson = lessonRepository.findById(lessonId).orElseThrow();
+        long participationId = participationRepository.saveAndFlush(
+                RecurringLessonParticipation.create(
+                        lesson,
+                        child.getId(),
+                        LocalDate.of(2026, 9, 21),
+                        LocalDate.of(2026, 9, 28)
+                )
+        ).getId();
 
         // when: ADMIN이 유한 참여 예정의 취소 버튼을 확인하고 CSRF와 함께 요청
         mockMvc.perform(get(LIST_PATH + "/" + lessonId).with(admin()))
@@ -676,6 +701,38 @@ class AdminRecurringLessonWebIntegrationTest {
                 .andExpect(content().string(containsString(
                         "value=\"" + child.getId() + "\""
                 )));
+    }
+
+    @Test
+    void lessonDetailCannotEndFuturePlannedParticipation() throws Exception {
+        // given: 내일부터 시작할 참여 예정과 기존 수업 상세의 종료 URL
+        Child child = saveChild("수업 상세 예정 학생", ChildStatus.ACTIVE);
+        long lessonId = createLesson();
+        long participationId = lessonService.enroll(
+                lessonId,
+                child.getId(),
+                TODAY.plusDays(1)
+        );
+
+        // when: ADMIN이 화면을 우회해 예정 참여의 즉시 종료를 요청
+        var result = mockMvc.perform(post(LIST_PATH + "/" + lessonId
+                        + "/participations/" + participationId + "/end")
+                        .with(admin())
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(LIST_PATH + "/" + lessonId + "#participations"))
+                .andReturn();
+
+        // then: 종료일을 저장하지 않고 예정 취소를 사용하라는 안전한 오류를 표시함
+        assertThat(participationRepository.findById(participationId))
+                .get()
+                .extracting(RecurringLessonParticipation::getEndDate)
+                .isNull();
+        mockMvc.perform(get(LIST_PATH + "/" + lessonId)
+                        .with(admin())
+                        .flashAttrs(result.getFlashMap()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("아직 시작하지 않은")));
     }
 
     @Test
@@ -720,7 +777,11 @@ class AdminRecurringLessonWebIntegrationTest {
         mockMvc.perform(get(LIST_PATH + "/" + lessonId).with(admin())
                         .flashAttrs(result.getFlashMap()))
                 .andExpect(status().isOk())
+                .andExpect(model().attribute("participationStartFormHasErrors", true))
                 .andExpect(content().string(containsString("참여 시작일을 다시 입력해 주세요")))
+                .andExpect(content().string(containsString(
+                        "<details class=\"participation-add-details\" open=\"open\">"
+                )))
                 .andExpect(content().string(not(containsString("Failed to convert"))));
         assertThat(participationRepository.count()).isZero();
     }
@@ -731,7 +792,7 @@ class AdminRecurringLessonWebIntegrationTest {
         Child child = saveChild("수강 학생", ChildStatus.ACTIVE);
         long lessonId = createLesson();
 
-        // when: 학생 추가, 9월 15일 수강 종료, 9월 16일 재참여를 차례로 요청
+        // when: 학생 추가, KST 오늘 수강 종료, 다음 날 재참여를 차례로 요청
         mockMvc.perform(post(LIST_PATH + "/" + lessonId + "/participations")
                         .with(admin())
                         .with(csrf())
@@ -745,17 +806,16 @@ class AdminRecurringLessonWebIntegrationTest {
         mockMvc.perform(post(LIST_PATH + "/" + lessonId
                         + "/participations/" + firstParticipationId + "/end")
                         .with(admin())
-                        .with(csrf())
-                        .param("lastLessonDate", "2026-09-15"))
+                        .with(csrf()))
                 .andExpect(status().is3xxRedirection());
         mockMvc.perform(post(LIST_PATH + "/" + lessonId + "/participations")
                         .with(admin())
                         .with(csrf())
                         .param("childId", child.getId().toString())
-                        .param("startDate", "2026-09-16"))
+                        .param("startDate", TODAY.plusDays(1).toString()))
                 .andExpect(status().is3xxRedirection());
 
-        // then: 첫 참여 행은 남고 종료 다음 날부터 새 참여 행이 추가됨
+        // then: 첫 참여는 KST 오늘로 남고 그 다음 날부터 새 참여 행이 추가됨
         assertThat(participationRepository
                 .findAllByRecurringLesson_IdAndChildIdOrderByStartDateAscIdAsc(
                         lessonId,
@@ -768,10 +828,10 @@ class AdminRecurringLessonWebIntegrationTest {
                 .containsExactly(
                         org.assertj.core.groups.Tuple.tuple(
                                 LocalDate.of(2026, 9, 1),
-                                LocalDate.of(2026, 9, 15)
+                                TODAY
                         ),
                         org.assertj.core.groups.Tuple.tuple(
-                                LocalDate.of(2026, 9, 16),
+                                TODAY.plusDays(1),
                                 null
                         )
                 );
@@ -809,7 +869,7 @@ class AdminRecurringLessonWebIntegrationTest {
     }
 
     @Test
-    void invalidParticipationEndDateIsPreservedAfterRedirect() throws Exception {
+    void participationEndIgnoresClientDateAndUsesBusinessToday() throws Exception {
         // given: 9월 1일부터 반복수업을 수강 중인 ACTIVE 학생
         Child child = saveChild("종료일 오류 학생", ChildStatus.ACTIVE);
         long lessonId = createLesson();
@@ -819,7 +879,7 @@ class AdminRecurringLessonWebIntegrationTest {
                 LocalDate.of(2026, 9, 1)
         );
 
-        // when: ADMIN이 참여 시작일보다 이른 마지막 수강일을 제출
+        // when: ADMIN이 제거된 과거 날짜 파라미터를 임의로 덧붙여 수강 종료를 요청
         var result = mockMvc.perform(post(LIST_PATH + "/" + lessonId
                         + "/participations/" + participationId + "/end")
                         .with(admin())
@@ -828,18 +888,18 @@ class AdminRecurringLessonWebIntegrationTest {
                 .andExpect(status().is3xxRedirection())
                 .andReturn();
 
-        // then: 오류가 난 참여행과 입력 날짜를 보존하고 수강을 종료하지 않음
+        // then: 클라이언트 날짜를 무시하고 KST 오늘로 종료하며 날짜 입력 UI를 노출하지 않음
         mockMvc.perform(get(LIST_PATH + "/" + lessonId).with(admin())
                         .flashAttrs(result.getFlashMap()))
                 .andExpect(status().isOk())
-                .andExpect(model().attribute("participationEndErrorId", participationId))
-                .andExpect(model().attribute(
-                        "participationEndDate",
-                        LocalDate.of(2026, 8, 31)
-                ))
-                .andExpect(content().string(containsString("value=\"2026-08-31\"")));
+                .andExpect(content().string(containsString(
+                        "오늘 날짜로 수강을 종료했습니다"
+                )))
+                .andExpect(content().string(not(containsString(
+                        "name=\"lastLessonDate\""
+                ))));
         assertThat(participationRepository.findById(participationId).orElseThrow().getEndDate())
-                .isNull();
+                .isEqualTo(TODAY);
     }
 
     @Test

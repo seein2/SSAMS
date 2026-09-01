@@ -12,13 +12,14 @@
     <section class="child-admin-content child-detail-page-content">
         <div class="admin-page-heading child-page-heading">
             <h1 th:text="${child.name}">학생 이름</h1>
-            <a class="button primary child-page-primary-action"
+            <a class="button secondary child-page-primary-action"
                th:href="@{/admin/children/{childId}/edit(childId=${child.id})}"
                th:text="#{child.management.detail.edit}">학생 정보 수정</a>
         </div>
 
         <div class="alert success" role="status" th:if="${childManagementSuccess}"
              th:text="${childManagementSuccess}"></div>
+        <th:block th:replace="~{fragments/admin-feedback :: messages(${childLessonSuccess}, ${childLessonError})}"></th:block>
         <div class="alert error" role="alert" th:if="${invitationError}"
              th:text="${invitationError}"></div>
 
@@ -55,38 +56,125 @@
                 </form>
             </section>
 
-            <section class="child-admin-panel child-detail-lessons"
-                     aria-labelledby="child-active-lessons-heading">
-                <h2 id="child-active-lessons-heading"
-                    th:text="#{child.management.lessons.active}">수강 중</h2>
-                <p class="empty-state compact-empty" th:if="${#lists.isEmpty(activeLessons)}"
-                   th:text="#{child.management.lessons.activeEmpty}">수강 중인 수업이 없습니다.</p>
-                <ul class="child-participation-list" th:unless="${#lists.isEmpty(activeLessons)}">
-                    <li th:each="participation : ${activeLessons}">
-                        <a class="child-participation-link"
-                           th:href="@{/admin/schedule/lessons/{lessonId}(lessonId=${participation.lessonId})}">
-                            <span class="child-lesson-rule">
-                                <span th:each="weekday, state : ${participation.weekdays}">
-                                    <span th:text="#{schedule.weekday.__${weekday}__}">월</span><span
-                                        th:if="${!state.last}">·</span>
+            <section id="lessons" class="child-admin-panel child-detail-lessons"
+                     aria-labelledby="child-lessons-heading">
+                <div class="child-lessons-heading">
+                    <div>
+                        <h2 id="child-lessons-heading"
+                            th:text="#{child.management.lessons.heading}">수업 관리</h2>
+                        <p class="muted" th:text="#{child.management.lessons.description}">학생의 수업 배정과 전체 수강 이력을 관리합니다.</p>
+                    </div>
+                </div>
+
+                <form class="child-lesson-assignment-form"
+                      th:if="${child.status.name() == 'ACTIVE' and !#lists.isEmpty(lessonManagement.candidates)}"
+                      th:action="@{/admin/children/{childId}/lesson-participations(childId=${child.id})}"
+                      method="post" th:object="${childLessonAssignmentForm}" data-submit-once>
+                    <div class="alert error child-lesson-form-error" role="alert" tabindex="-1"
+                         th:if="${#fields.hasAnyErrors()}">
+                        <p th:text="#{schedule.validation.summary}">입력 내용을 확인해 주세요.</p>
+                    </div>
+
+                    <fieldset class="child-lesson-options"
+                              th:attr="aria-describedby=${#fields.hasErrors('lessonId')} ? 'childLessonId-error' : null">
+                        <legend th:text="#{child.management.lessons.assignment.lesson}">배정할 수업</legend>
+                        <div class="child-lesson-option-list">
+                            <label class="child-lesson-option"
+                                   th:each="candidate : ${lessonManagement.candidates}">
+                                <input type="radio" th:field="*{lessonId}"
+                                       th:value="${candidate.lessonId}" required>
+                                <span class="child-lesson-option-content">
+                                    <span class="child-lesson-rule">
+                                        <span th:each="weekday, state : ${candidate.weekdays}">
+                                            <span th:text="#{schedule.weekday.__${weekday}__}">월</span><span
+                                                th:if="${!state.last}">·</span>
+                                        </span>
+                                        <time th:datetime="${#temporals.format(candidate.startTime, 'HH:mm')}"
+                                              th:text="${#temporals.format(candidate.startTime, 'HH:mm')}">17:00</time>
+                                    </span>
+                                    <span class="schedule-list-meta">
+                                        <span th:text="#{child.management.lessons.lessonStarted}">수업 시작</span>
+                                        <time th:datetime="${#temporals.format(candidate.startDate, 'yyyy-MM-dd')}"
+                                              th:text="${#temporals.format(candidate.startDate, 'yyyy-MM-dd')}">2026-09-01</time>
+                                        <span class="child-lesson-rejoin" th:if="${candidate.rejoining}"
+                                              th:text="#{schedule.participation.rejoin}">재참여</span>
+                                    </span>
                                 </span>
-                                <time th:datetime="${#temporals.format(participation.startTime, 'HH:mm')}"
-                                      th:text="${#temporals.format(participation.startTime, 'HH:mm')}">17:00</time>
-                            </span>
-                            <span class="schedule-list-meta">
-                                <span th:text="#{child.management.lessons.started}">참여 시작</span>
-                                <time th:datetime="${#temporals.format(participation.startDate, 'yyyy-MM-dd')}"
-                                      th:text="${#temporals.format(participation.startDate, 'yyyy-MM-dd')}">2026-09-01</time>
-                                <span th:if="${participation.effectiveEndDate != null}" aria-hidden="true">·</span>
-                                <span th:if="${participation.effectiveEndDate != null}"
-                                      th:text="#{child.management.lessons.effectiveEnd}">유효 종료</span>
-                                <time th:if="${participation.effectiveEndDate != null}"
-                                      th:datetime="${#temporals.format(participation.effectiveEndDate, 'yyyy-MM-dd')}"
-                                      th:text="${#temporals.format(participation.effectiveEndDate, 'yyyy-MM-dd')}">2026-12-31</time>
-                            </span>
-                        </a>
-                    </li>
-                </ul>
+                            </label>
+                        </div>
+                        <p id="childLessonId-error" class="field-error"
+                           th:if="${#fields.hasErrors('lessonId')}" th:errors="*{lessonId}"></p>
+                    </fieldset>
+
+                    <div class="child-lesson-assignment-date">
+                        <label for="childLessonStartDate"
+                               th:text="#{schedule.participation.startDate}">참여 시작일</label>
+                        <input id="childLessonStartDate" type="date" th:field="*{startDate}" required
+                               th:attr="aria-invalid=${#fields.hasErrors('startDate')} ? 'true' : null,
+                                        aria-describedby=${#fields.hasErrors('startDate')} ? 'childLessonStartDate-help childLessonStartDate-error' : 'childLessonStartDate-help'">
+                        <p id="childLessonStartDate-help" class="field-help"
+                           th:text="#{child.management.lessons.assignment.startHelp}">선택한 날짜부터 참여하며, 수업 요일이 아니면 다음 운영 요일이 첫 수업일입니다.</p>
+                        <p id="childLessonStartDate-error" class="field-error"
+                           th:if="${#fields.hasErrors('startDate')}" th:errors="*{startDate}"></p>
+                    </div>
+                    <button class="button primary child-lesson-assignment-submit" type="submit"
+                            th:text="#{child.management.lessons.assignment.submit}">수업 배정</button>
+                </form>
+
+                <p class="empty-state child-lessons-assignment-empty"
+                   th:if="${child.status.name() == 'ACTIVE' and #lists.isEmpty(lessonManagement.candidates)}"
+                   th:text="#{child.management.lessons.assignment.noCandidate}">현재 배정할 수 있는 수업이 없습니다.</p>
+                <p class="alert warning child-lessons-inactive-help"
+                   th:if="${child.status.name() == 'INACTIVE'}"
+                   th:text="#{child.management.lessons.assignment.inactive}">비활성 학생에게는 새 수업을 배정할 수 없습니다. 현재 수강 중인 수업은 종료할 수 있습니다.</p>
+
+                <div class="child-lesson-groups">
+                    <section class="child-lesson-group" aria-labelledby="child-active-lessons-heading">
+                        <div class="child-lesson-group-heading">
+                            <h3 id="child-active-lessons-heading"
+                                th:text="#{child.management.lessons.active}">수강 중</h3>
+                            <span class="child-lesson-count"
+                                  th:text="${#lists.size(lessonManagement.activeLessons)}">0</span>
+                        </div>
+                        <p class="empty-state compact-empty"
+                           th:if="${#lists.isEmpty(lessonManagement.activeLessons)}"
+                           th:text="#{child.management.lessons.activeEmpty}">수강 중인 수업이 없습니다.</p>
+                        <ul class="child-participation-list"
+                            th:unless="${#lists.isEmpty(lessonManagement.activeLessons)}">
+                            <li th:each="participation : ${lessonManagement.activeLessons}">
+                                <article class="child-participation-card">
+                                    <div class="child-participation-summary">
+                                        <a class="child-participation-link"
+                                           th:href="@{/admin/schedule/lessons/{lessonId}(lessonId=${participation.lessonId})}">
+                                            <span class="child-lesson-rule"
+                                                  th:id="${'child-participation-label-' + participation.participationId}">
+                                                <span th:each="weekday, state : ${participation.weekdays}">
+                                                    <span th:text="#{schedule.weekday.__${weekday}__}">월</span><span
+                                                        th:if="${!state.last}">·</span>
+                                                </span>
+                                                <time th:datetime="${#temporals.format(participation.startTime, 'HH:mm')}"
+                                                      th:text="${#temporals.format(participation.startTime, 'HH:mm')}">17:00</time>
+                                            </span>
+                                        </a>
+                                        <div class="child-participation-row-actions">
+                                            <span class="status-pill"
+                                                  th:text="#{schedule.participation.lifecycle.ACTIVE}">수강 중</span>
+                                            <form class="child-participation-end-action"
+                                                  th:if="${participation.endDate == null and participation.lessonActive}"
+                                                  th:action="@{/admin/children/{childId}/lessons/{lessonId}/participations/{participationId}/end(childId=${child.id},lessonId=${participation.lessonId},participationId=${participation.participationId})}"
+                                                  method="post" data-submit-once
+                                                  th:attr="data-confirm-message=#{schedule.participation.endConfirm}">
+                                                <button class="button danger compact-button" type="submit"
+                                                        th:attr="aria-describedby=${'child-participation-label-' + participation.participationId}"
+                                                        th:text="#{schedule.participation.end}">수강 종료</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </article>
+                            </li>
+                        </ul>
+                    </section>
+                </div>
             </section>
         </div>
 

@@ -280,6 +280,46 @@
     background: var(--admin-surface-soft);
 }
 
+.admin-schedule-page .participation-add-details {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--admin-border);
+}
+
+.admin-schedule-page .participation-add-details > summary {
+    width: fit-content;
+    list-style: none;
+    cursor: pointer;
+}
+
+.admin-schedule-page .participation-add-details > summary::-webkit-details-marker {
+    display: none;
+}
+
+.admin-schedule-page .participation-add-details > summary::before {
+    content: "+";
+    margin-right: 6px;
+    font-weight: 700;
+}
+
+.admin-schedule-page .participation-add-details[open] > summary::before {
+    content: "−";
+}
+
+.admin-schedule-page .participation-add-details > summary:focus-visible {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: 3px;
+}
+
+.admin-schedule-page .participation-add-form {
+    max-width: 620px;
+}
+
+.admin-schedule-page .participation-add-empty {
+    margin-top: 18px;
+    margin-bottom: 0;
+}
+
 .admin-schedule-page .participation-list {
     display: grid;
     gap: 8px;
@@ -304,23 +344,35 @@
     font-size: var(--font-size-body);
 }
 
-.admin-schedule-page .participation-summary p {
-    margin-bottom: 0;
-    color: var(--admin-muted);
-    font-size: var(--font-size-caption);
+.admin-schedule-page .participation-child-link {
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+    overflow-wrap: anywhere;
 }
 
-.admin-schedule-page .inline-end-form {
-    display: grid;
-    grid-template-columns: minmax(180px, 1fr) auto;
-    align-items: end;
-    gap: 10px;
-    padding-top: 14px;
-    border-top: 1px solid var(--admin-border);
+.admin-schedule-page .participation-child-link:hover {
+    color: var(--admin-primary-strong);
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
-.admin-schedule-page .inline-end-form label {
-    grid-column: 1 / -1;
+.admin-schedule-page .participation-child-link:focus-visible {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: 3px;
+}
+
+.admin-schedule-page .participation-row-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.admin-schedule-page .participation-end-action {
+    margin: 0;
 }
 
 .admin-schedule-page .event-target-list {
@@ -387,10 +439,15 @@
 }
 
 .admin-schedule-page .participation-summary {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 20px;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+}
+
+.admin-schedule-page .participation-summary > div:first-child {
+    min-width: 0;
 }
 
 .admin-schedule-page .weekday-grid {
@@ -537,21 +594,12 @@
         padding: 18px 16px;
     }
 
-    .admin-schedule-page .participation-summary {
-        align-items: center;
-        flex-direction: row;
+    .admin-schedule-page .participation-add-details > summary {
+        min-height: var(--control-target-size);
     }
 
-    .admin-schedule-page .inline-end-form {
-        grid-template-columns: minmax(0, 1fr) auto;
-    }
-
-    .admin-schedule-page .inline-end-form label {
-        grid-column: 1 / -1;
-    }
-
-    .admin-schedule-page .inline-end-form .button {
-        width: auto;
+    .admin-schedule-page .participation-add-form {
+        padding: 18px 16px;
     }
 
     .admin-schedule-page .event-target-toolbar {
@@ -584,12 +632,7 @@
         padding-inline: 12px;
     }
 
-    .admin-schedule-page .schedule-facts > div,
-    .admin-schedule-page .inline-end-form {
+    .admin-schedule-page .schedule-facts > div {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .admin-schedule-page .inline-end-form .button {
-        width: 100%;
     }
 }

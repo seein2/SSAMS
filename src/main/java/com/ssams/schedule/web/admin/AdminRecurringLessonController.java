@@ -42,8 +42,6 @@ public class AdminRecurringLessonController {
     private static final String CREATE_FORM_ATTRIBUTE = "recurringLessonCreateForm";
     private static final String LESSON_END_FORM_ATTRIBUTE = "recurringLessonEndForm";
     private static final String START_FORM_ATTRIBUTE = "participationStartForm";
-    private static final String END_ERROR_ID_ATTRIBUTE = "participationEndErrorId";
-    private static final String END_DATE_ATTRIBUTE = "participationEndDate";
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Seoul");
 
     private final RecurringLessonService lessonService;
@@ -324,44 +322,24 @@ public class AdminRecurringLessonController {
     String endParticipation(
             @PathVariable long lessonId,
             @PathVariable long participationId,
-            @Valid @ModelAttribute LessonParticipationEndForm form,
-            BindingResult bindingResult,
             RedirectAttributes redirectAttributes,
             HttpServletResponse response,
             Locale locale
     ) {
         SensitiveResponseHeaders.preventCaching(response);
-        if (bindingResult.hasErrors()) {
-            preserveEndFormError(
-                    participationId,
-                    form,
-                    bindingResult,
-                    redirectAttributes,
-                    locale
-            );
-            return participationRedirect(lessonId);
-        }
         try {
             lessonService.endParticipation(
                     lessonId,
-                    participationId,
-                    form.getLastLessonDate()
+                    participationId
             );
             redirectAttributes.addFlashAttribute(
                     "scheduleSuccess",
                     messages.get("schedule.participation.end.success", locale)
             );
         } catch (ScheduleValidationException exception) {
-            bindingResult.reject(
-                    "schedule.invalid",
+            redirectAttributes.addFlashAttribute(
+                    "scheduleError",
                     validationMessage(exception, locale)
-            );
-            preserveEndFormError(
-                    participationId,
-                    form,
-                    bindingResult,
-                    redirectAttributes,
-                    locale
             );
         }
         return participationRedirect(lessonId);
@@ -410,6 +388,12 @@ public class AdminRecurringLessonController {
     private void addLessonDetailPageModel(long lessonId, Model model) {
         RecurringLessonDetail lesson = lessonService.findDetail(lessonId);
         model.addAttribute("lesson", lesson);
+        model.addAttribute(
+                "participationStartFormHasErrors",
+                model.containsAttribute(
+                        BindingResult.MODEL_KEY_PREFIX + START_FORM_ATTRIBUTE
+                )
+        );
         if (!model.containsAttribute(START_FORM_ATTRIBUTE)) {
             LessonParticipationStartForm form = new LessonParticipationStartForm();
             lesson.candidates().stream().findFirst()
@@ -432,6 +416,7 @@ public class AdminRecurringLessonController {
             case PARTICIPATION_OVERLAP -> "schedule.validation.participationOverlap";
             case PARTICIPATION_ALREADY_ENDED -> "schedule.validation.participationAlreadyEnded";
             case PARTICIPATION_NOT_PLANNED -> "schedule.validation.participationNotPlanned";
+            case PARTICIPATION_NOT_STARTED -> "schedule.validation.participationNotStarted";
             case ENDED_RULE -> "schedule.validation.endedRule";
             case INVALID_LESSON_END_DATE -> "schedule.validation.lessonEndDate";
             case PARTICIPATION_CONFLICTS_WITH_LESSON_END ->
@@ -476,23 +461,6 @@ public class AdminRecurringLessonController {
 
     private LocalDate businessToday() {
         return LocalDate.now(clock.withZone(BUSINESS_ZONE));
-    }
-
-    private void preserveEndFormError(
-            long participationId,
-            LessonParticipationEndForm form,
-            BindingResult bindingResult,
-            RedirectAttributes attributes,
-            Locale locale
-    ) {
-        attributes.addFlashAttribute(END_ERROR_ID_ATTRIBUTE, participationId);
-        if (form.getLastLessonDate() != null) {
-            attributes.addFlashAttribute(END_DATE_ATTRIBUTE, form.getLastLessonDate());
-        }
-        attributes.addFlashAttribute(
-                "scheduleError",
-                firstErrorOrFallback(bindingResult, locale)
-        );
     }
 
     private String firstErrorOrFallback(BindingResult bindingResult, Locale locale) {

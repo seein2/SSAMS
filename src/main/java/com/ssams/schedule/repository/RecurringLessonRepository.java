@@ -28,6 +28,24 @@ public interface RecurringLessonRepository extends JpaRepository<RecurringLesson
     @Query("SELECT lesson FROM RecurringLesson lesson WHERE lesson.id = :lessonId")
     Optional<RecurringLesson> findByIdForUpdate(@Param("lessonId") Long lessonId);
 
+    @EntityGraph(attributePaths = "weekdays")
+    @Query("""
+            SELECT DISTINCT lesson
+            FROM RecurringLesson lesson
+            WHERE lesson.endDate IS NULL
+              AND NOT EXISTS (
+                    SELECT participation.id
+                    FROM RecurringLessonParticipation participation
+                    WHERE participation.recurringLesson = lesson
+                      AND participation.childId = :childId
+                      AND participation.endDate IS NULL
+              )
+            ORDER BY lesson.startTime, lesson.id
+            """)
+    List<RecurringLesson> findAssignableForChild(
+            @Param("childId") Long childId
+    );
+
     @Query(
             value = """
                     SELECT guard_id
