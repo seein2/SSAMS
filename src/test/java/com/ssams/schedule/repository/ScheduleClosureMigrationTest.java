@@ -70,7 +70,7 @@ class ScheduleClosureMigrationTest {
                 )
                 """);
 
-        // when: 같은 데이터베이스를 최신 V7까지 업그레이드
+        // when: 같은 데이터베이스를 최신 V8까지 업그레이드
         Flyway flyway = Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")
@@ -78,7 +78,7 @@ class ScheduleClosureMigrationTest {
         flyway.migrate();
 
         // then: 기존 행은 그대로이며 휴관일·동기화·실제 회차 테이블이 추가됨
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("7");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("8");
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT title FROM schedule_event WHERE id = 7201",
                 String.class

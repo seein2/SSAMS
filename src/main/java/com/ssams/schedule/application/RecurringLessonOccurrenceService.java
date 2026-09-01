@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.ENDED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_OCCURRENCE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_RULE;
 
@@ -47,7 +48,7 @@ public class RecurringLessonOccurrenceService {
 
     @Transactional
     public void cancel(long lessonId, LocalDate lessonDate) {
-        RecurringLesson lesson = lockLesson(lessonId);
+        RecurringLesson lesson = lockActiveLesson(lessonId);
         requireScheduledDate(lesson, lessonDate);
         RecurringLessonOccurrence occurrence = findOrCreate(lesson, lessonDate);
         occurrence.cancel();
@@ -60,7 +61,7 @@ public class RecurringLessonOccurrenceService {
             LocalDate lessonDate,
             LocalTime changedStartTime
     ) {
-        RecurringLesson lesson = lockLesson(lessonId);
+        RecurringLesson lesson = lockActiveLesson(lessonId);
         requireScheduledDate(lesson, lessonDate);
         LocalTime requiredStartTime = requireStartTime(changedStartTime);
         if (lesson.getStartTime().equals(requiredStartTime)) {
@@ -74,7 +75,7 @@ public class RecurringLessonOccurrenceService {
 
     @Transactional
     public void restore(long lessonId, LocalDate lessonDate) {
-        RecurringLesson lesson = lockLesson(lessonId);
+        RecurringLesson lesson = lockActiveLesson(lessonId);
         requireScheduledDate(lesson, lessonDate);
         deleteIfPresent(lessonId, lessonDate);
     }
@@ -168,10 +169,13 @@ public class RecurringLessonOccurrenceService {
                 .collect(Collectors.toCollection(HashSet::new));
     }
 
-    private RecurringLesson lockLesson(long lessonId) {
+    private RecurringLesson lockActiveLesson(long lessonId) {
         RecurringLesson lesson = lessonRepository.findByIdForUpdate(lessonId)
                 .orElseThrow(ScheduleNotFoundException::new);
         lesson.getWeekdays().size();
+        if (lesson.getEndDate() != null) {
+            throw new ScheduleValidationException(ENDED_RULE);
+        }
         return lesson;
     }
 

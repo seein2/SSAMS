@@ -41,12 +41,6 @@ public interface RecurringLessonOccurrenceRepository
     );
 
     Optional<RecurringLessonOccurrence>
-            findFirstByRecurringLesson_IdAndLessonDateGreaterThanEqualOrderByLessonDateAsc(
-                    Long lessonId,
-                    LocalDate fromDate
-            );
-
-    Optional<RecurringLessonOccurrence>
             findFirstByRecurringLesson_IdAndLessonDateGreaterThanOrderByLessonDateAsc(
                     Long lessonId,
                     LocalDate lastDate

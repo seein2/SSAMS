@@ -5,9 +5,7 @@ import com.ssams.account.domain.AppUser;
 import com.ssams.account.repository.AppUserRepository;
 import com.ssams.child.domain.Child;
 import com.ssams.child.repository.ChildRepository;
-import com.ssams.schedule.application.ChildLessonQueryService.ChildLessonOverview;
 import com.ssams.schedule.application.ChildLessonQueryService.LessonParticipation;
-import com.ssams.schedule.application.ChildLessonQueryService.ParticipationState;
 import com.ssams.schedule.domain.RecurringLesson;
 import com.ssams.schedule.domain.RecurringLessonParticipation;
 import com.ssams.schedule.repository.RecurringLessonParticipationRepository;
@@ -32,9 +30,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 
@@ -56,9 +52,6 @@ class ChildLessonQueryServiceIntegrationTest {
 
     @Autowired
     ChildLessonQueryService childLessonQueryService;
-
-    @Autowired
-    RecurringLessonService recurringLessonService;
 
     @Autowired
     RecurringLessonRepository lessonRepository;
@@ -88,303 +81,124 @@ class ChildLessonQueryServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("UTC 전날이어도 KST 오늘의 유효 종료일 포함 경계로 상태를 분류한다")
-    void findAllClassifiesByInclusiveEffectiveEndDate() {
-        // given: KST 9월 10일 00시 30분에 오늘 종료·어제 종료·내일 시작하는 참여
-        Child child = saveChild("상태 경계 학생");
-        RecurringLesson activeLesson = saveLesson(
-                Set.of(DayOfWeek.FRIDAY, DayOfWeek.MONDAY),
+    @DisplayName("KST 오늘을 포함해 실제 수강 중인 수업만 조회한다")
+    void findActiveLessonsUsesInclusiveBoundariesAndExcludesOtherStates() {
+        // given: 오늘이 종료 경계인 두 현재 참여와 어제 종료·내일 시작·다른 학생 참여
+        Child child = saveChild("현재 수강 학생");
+        Child otherChild = saveChild("다른 학생");
+        RecurringLesson lessonEndingToday = saveLesson(
+                Set.of(DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
                 LocalTime.of(17, 0),
                 TODAY.minusMonths(1),
-                TODAY.plusMonths(1)
+                TODAY
         );
-        RecurringLesson endedLesson = saveLesson(
+        RecurringLesson openLesson = saveLesson(
                 Set.of(DayOfWeek.TUESDAY),
                 LocalTime.of(18, 0),
+                TODAY.minusMonths(1),
+                null
+        );
+        RecurringLesson endedYesterdayLesson = saveLesson(
+                Set.of(DayOfWeek.WEDNESDAY),
+                LocalTime.of(19, 0),
                 TODAY.minusMonths(1),
                 TODAY.minusDays(1)
         );
         RecurringLesson plannedLesson = saveLesson(
-                Set.of(DayOfWeek.WEDNESDAY),
-                LocalTime.of(19, 0),
-                TODAY.plusDays(1),
-                null
-        );
-        RecurringLessonParticipation active = saveParticipation(
-                activeLesson,
-                child,
-                TODAY.minusDays(10),
-                TODAY
-        );
-        RecurringLessonParticipation ended = saveParticipation(
-                endedLesson,
-                child,
-                TODAY.minusDays(10),
-                null
-        );
-        RecurringLessonParticipation planned = saveParticipation(
-                plannedLesson,
-                child,
-                TODAY.plusDays(1),
-                null
-        );
-
-        // when: 학생의 전체 참여와 목록용 현재·예정 참여를 조회
-        ChildLessonOverview overview = childLessonQueryService.findAll(child.getId());
-        ChildLessonOverview listOverview = childLessonQueryService
-                .findCurrentAndPlanned(List.of(child.getId()))
-                .get(child.getId());
-
-        // then: 포함 경계로 상태를 나누고 목록 조회에서는 종료 이력을 제외
-        assertThat(overview.active())
-                .singleElement()
-                .satisfies(result -> {
-                    assertThat(result.participationId()).isEqualTo(active.getId());
-                    assertThat(result.effectiveEndDate()).isEqualTo(TODAY);
-                    assertThat(result.state()).isEqualTo(ParticipationState.ACTIVE);
-                    assertThat(result.weekdays())
-                            .containsExactly(DayOfWeek.MONDAY, DayOfWeek.FRIDAY);
-                });
-        assertThat(overview.ended())
-                .singleElement()
-                .satisfies(result -> {
-                    assertThat(result.participationId()).isEqualTo(ended.getId());
-                    assertThat(result.effectiveEndDate()).isEqualTo(TODAY.minusDays(1));
-                    assertThat(result.state()).isEqualTo(ParticipationState.ENDED);
-                });
-        assertThat(overview.planned())
-                .singleElement()
-                .satisfies(result -> {
-                    assertThat(result.participationId()).isEqualTo(planned.getId());
-                    assertThat(result.state()).isEqualTo(ParticipationState.PLANNED);
-                });
-        assertThat(listOverview.active())
-                .extracting(LessonParticipation::participationId)
-                .containsExactly(active.getId());
-        assertThat(listOverview.planned())
-                .extracting(LessonParticipation::participationId)
-                .containsExactly(planned.getId());
-        assertThat(listOverview.ended()).isEmpty();
-    }
-
-    @Test
-    @DisplayName("목록은 계보마다 가장 가까운 미래 참여만 표시한다")
-    void currentAndPlannedKeepsActiveAndNearestFutureRuleInSameLineage() {
-        // given: 두 번 이어진 규칙 계보와 별개 수업에 참여 예정인 학생
-        Child child = saveChild("미래 분할 학생");
-        long originalLessonId = recurringLessonService.create(new RecurringLessonCommand(
-                Set.of(DayOfWeek.MONDAY),
-                LocalTime.of(17, 0),
+                Set.of(DayOfWeek.FRIDAY),
+                LocalTime.of(20, 0),
                 TODAY.minusMonths(1),
-                null
-        ));
-        recurringLessonService.enroll(
-                originalLessonId,
-                child.getId(),
-                TODAY.minusMonths(1)
-        );
-        LocalDate firstEffectiveDate = LocalDate.of(2026, 9, 20);
-        long firstSuccessorId = recurringLessonService.changeRule(
-                originalLessonId,
-                new RecurringLessonChangeCommand(
-                        Set.of(DayOfWeek.TUESDAY),
-                        LocalTime.of(18, 0),
-                        null,
-                        firstEffectiveDate
-                )
-        );
-        LocalDate secondEffectiveDate = LocalDate.of(2026, 10, 1);
-        long secondSuccessorId = recurringLessonService.changeRule(
-                firstSuccessorId,
-                new RecurringLessonChangeCommand(
-                        Set.of(DayOfWeek.WEDNESDAY),
-                        LocalTime.of(19, 0),
-                        null,
-                        secondEffectiveDate
-                )
-        );
-        LocalDate independentStartDate = LocalDate.of(2026, 9, 25);
-        RecurringLesson independentLesson = saveLesson(
-                Set.of(DayOfWeek.THURSDAY),
-                LocalTime.of(15, 0),
-                independentStartDate,
                 null
         );
         saveParticipation(
-                independentLesson,
+                lessonEndingToday,
                 child,
-                independentStartDate,
+                TODAY.minusDays(10),
                 null
         );
+        saveParticipation(
+                openLesson,
+                child,
+                TODAY.minusDays(9),
+                TODAY
+        );
+        saveParticipation(
+                endedYesterdayLesson,
+                child,
+                TODAY.minusDays(8),
+                null
+        );
+        saveParticipation(plannedLesson, child, TODAY.plusDays(1), null);
+        saveParticipation(openLesson, otherChild, TODAY.minusDays(7), null);
 
-        // when: 목록용 현재·예정 참여와 상세용 전체 참여를 각각 조회
-        ChildLessonOverview listOverview = childLessonQueryService
-                .findCurrentAndPlanned(List.of(child.getId()))
-                .get(child.getId());
-        ChildLessonOverview detailOverview = childLessonQueryService.findAll(child.getId());
+        // when: 학생 상세에 표시할 현재 수강 수업을 조회
+        List<LessonParticipation> result = childLessonQueryService.findActiveLessons(
+                child.getId()
+        );
 
-        // then: 목록은 각 계보의 가까운 예정만, 상세는 모든 후속 규칙을 보존
-        assertThat(listOverview.active())
-                .singleElement()
+        // then: 오늘 종료 경계는 포함하고 종료·예정·다른 학생 참여는 제외해 시작일 순으로 반환함
+        assertThat(result)
                 .extracting(LessonParticipation::lessonId)
-                .isEqualTo(originalLessonId);
-        assertThat(listOverview.planned())
-                .extracting(LessonParticipation::lessonId)
-                .containsExactly(firstSuccessorId, independentLesson.getId());
-        assertThat(listOverview.planned().getFirst().startDate())
-                .isEqualTo(firstEffectiveDate);
-        assertThat(listOverview.ended()).isEmpty();
-        assertThat(detailOverview.planned())
-                .extracting(LessonParticipation::lessonId)
-                .containsExactly(
-                        firstSuccessorId,
-                        independentLesson.getId(),
-                        secondSuccessorId
-                );
+                .containsExactly(lessonEndingToday.getId(), openLesson.getId());
+        assertThat(result.getFirst())
+                .satisfies(participation -> {
+                    assertThat(participation.effectiveEndDate()).isEqualTo(TODAY);
+                    assertThat(participation.weekdays())
+                            .containsExactly(DayOfWeek.MONDAY, DayOfWeek.THURSDAY);
+                    assertThat(participation.startTime()).isEqualTo(LocalTime.of(17, 0));
+                    assertThat(participation.startDate()).isEqualTo(TODAY.minusDays(10));
+                });
+        assertThat(result.getLast().effectiveEndDate()).isEqualTo(TODAY);
     }
 
     @Test
-    @DisplayName("적용일이 되면 이전 규칙 참여는 종료되고 후속 참여는 수강 중이 된다")
-    void findAllMovesPredecessorToHistoryOnSuccessorStartDate() {
-        // given: 오늘부터 후속 규칙이 적용되고 이전 참여가 어제 종료된 규칙 계보
-        Child child = saveChild("적용일 학생");
-        RecurringLesson predecessor = saveLesson(
-                Set.of(DayOfWeek.MONDAY),
-                LocalTime.of(17, 0),
-                TODAY.minusMonths(1),
-                TODAY.minusDays(1)
-        );
-        RecurringLesson successor = saveLesson(
-                Set.of(DayOfWeek.TUESDAY),
-                LocalTime.of(18, 0),
-                TODAY,
-                null
-        );
-        predecessor.markSucceededBy(successor.getId());
-        lessonRepository.saveAndFlush(predecessor);
-        RecurringLessonParticipation oldParticipation = saveParticipation(
-                predecessor,
-                child,
-                TODAY.minusMonths(1),
-                TODAY.minusDays(1)
-        );
-        RecurringLessonParticipation currentParticipation = saveParticipation(
-                successor,
-                child,
-                TODAY,
-                null
+    @DisplayName("수강 중인 수업이 없는 학생은 빈 목록을 반환한다")
+    void findActiveLessonsReturnsEmptyListWithoutActiveParticipation() {
+        // given: 수강 참여 이력이 없는 학생
+        Child child = saveChild("수강 없음 학생");
+
+        // when: 학생 상세에 표시할 현재 수강 수업을 조회
+        List<LessonParticipation> result = childLessonQueryService.findActiveLessons(
+                child.getId()
         );
 
-        // when: 후속 규칙 적용일에 학생의 전체 수강 상태를 조회
-        ChildLessonOverview overview = childLessonQueryService.findAll(child.getId());
-
-        // then: 이전 참여는 종료 이력, 오늘 시작한 후속 참여는 수강 중으로 구분
-        assertThat(overview.ended())
-                .singleElement()
-                .extracting(LessonParticipation::participationId)
-                .isEqualTo(oldParticipation.getId());
-        assertThat(overview.active())
-                .singleElement()
-                .extracting(LessonParticipation::participationId)
-                .isEqualTo(currentParticipation.getId());
-        assertThat(overview.planned()).isEmpty();
+        // then: 예정·이력용 자리 표시자 없이 빈 목록을 반환함
+        assertThat(result).isEmpty();
     }
 
     @Test
-    @DisplayName("학생 수가 늘어도 목록용 일정 조회는 한 번이고 참여 없는 학생도 포함한다")
-    void currentAndPlannedUsesOneQueryForAllChildren() {
-        // given: 같은 수업에 참여 중인 학생 15명과 참여가 없는 학생 1명
-        AppUser parent = appUserRepository.saveAndFlush(
-                AppUser.createInvitedParent("쿼리 학부모", null, null)
-        );
-        List<Child> participatingChildren = childRepository.saveAllAndFlush(
-                IntStream.range(0, 15)
-                        .mapToObj(index -> Child.create(parent, "쿼리 학생 " + index))
-                        .toList()
-        );
-        Child childWithoutLesson = childRepository.saveAndFlush(
-                Child.create(parent, "참여 없는 학생")
-        );
-        RecurringLesson lesson = saveLesson(
-                Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY),
-                LocalTime.of(17, 0),
-                TODAY.minusDays(1),
-                null
-        );
-        participationRepository.saveAllAndFlush(participatingChildren.stream()
-                .map(child -> RecurringLessonParticipation.create(
-                        lesson,
+    @DisplayName("현재 수업이 늘어도 수업과 요일을 한 쿼리로 조회한다")
+    void findActiveLessonsUsesOneQueryForEveryActiveLesson() {
+        // given: 서로 다른 12개 열린 반복수업을 현재 수강 중인 한 학생
+        Child child = saveChild("현재 수업 쿼리 학생");
+        List<RecurringLessonParticipation> participations = IntStream.range(0, 12)
+                .mapToObj(index -> RecurringLessonParticipation.create(
+                        saveLesson(
+                                Set.of(DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
+                                LocalTime.of(8 + index, 0),
+                                TODAY.minusMonths(1),
+                                null
+                        ),
                         child.getId(),
-                        TODAY.minusDays(1),
+                        TODAY.minusMonths(1),
                         null
                 ))
-                .toList());
-        List<Long> allChildIds = new ArrayList<>(participatingChildren.stream()
-                .map(Child::getId)
-                .toList());
-        allChildIds.add(childWithoutLesson.getId());
-        Statistics statistics = statistics();
-        statistics.clear();
-
-        // when: 학생 한 명과 전체 학생의 목록용 일정을 각각 일괄 조회
-        childLessonQueryService.findCurrentAndPlanned(List.of(
-                participatingChildren.getFirst().getId()
-        ));
-        long singleChildQueryCount = statistics.getPrepareStatementCount();
-        statistics.clear();
-        Map<Long, ChildLessonOverview> allOverviews = childLessonQueryService
-                .findCurrentAndPlanned(allChildIds);
-        long allChildrenQueryCount = statistics.getPrepareStatementCount();
-
-        // then: 학생 수와 무관하게 한 쿼리만 실행하고 참여가 없는 학생도 빈 결과로 반환
-        assertThat(singleChildQueryCount).isEqualTo(1);
-        assertThat(allChildrenQueryCount).isEqualTo(singleChildQueryCount);
-        assertThat(allOverviews).hasSize(16);
-        assertThat(allOverviews.get(childWithoutLesson.getId()))
-                .isEqualTo(new ChildLessonOverview(List.of(), List.of(), List.of()));
-        assertThat(allOverviews.get(participatingChildren.getLast().getId()).active())
-                .singleElement()
-                .satisfies(result -> assertThat(result.weekdays())
-                        .containsExactly(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY));
-    }
-
-    @Test
-    @DisplayName("상세용 전체 이력은 수업과 요일을 한 쿼리로 조회한다")
-    void findAllUsesOneQueryForEveryParticipation() {
-        // given: 서로 다른 12개 반복수업에 현재·과거 참여 이력이 있는 한 학생
-        Child child = saveChild("상세 쿼리 학생");
-        List<RecurringLessonParticipation> participations = IntStream.range(0, 12)
-                .mapToObj(index -> {
-                    LocalDate endDate = index % 2 == 0 ? TODAY.minusDays(1) : null;
-                    RecurringLesson lesson = saveLesson(
-                            Set.of(DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
-                            LocalTime.of(8 + index, 0),
-                            TODAY.minusMonths(1),
-                            endDate
-                    );
-                    return RecurringLessonParticipation.create(
-                            lesson,
-                            child.getId(),
-                            TODAY.minusMonths(1),
-                            null
-                    );
-                })
                 .toList();
         participationRepository.saveAllAndFlush(participations);
         Statistics statistics = statistics();
         statistics.clear();
 
-        // when: 학생 상세용 전체 참여 이력을 조회
-        ChildLessonOverview overview = childLessonQueryService.findAll(child.getId());
+        // when: 학생 상세에 표시할 현재 수강 수업을 조회
+        List<LessonParticipation> result = childLessonQueryService.findActiveLessons(
+                child.getId()
+        );
         long queryCount = statistics.getPrepareStatementCount();
 
-        // then: 참여 수와 요일 수에 관계없이 한 쿼리로 모든 현재·종료 이력을 반환
+        // then: 수업과 요일 수에 관계없이 한 쿼리로 정렬된 현재 수업만 반환함
         assertThat(queryCount).isEqualTo(1);
-        assertThat(overview.active()).hasSize(6);
-        assertThat(overview.ended()).hasSize(6);
-        assertThat(overview.planned()).isEmpty();
-        assertThat(overview.active())
-                .allSatisfy(result -> assertThat(result.weekdays())
+        assertThat(result).hasSize(12);
+        assertThat(result)
+                .allSatisfy(participation -> assertThat(participation.weekdays())
                         .containsExactly(DayOfWeek.MONDAY, DayOfWeek.THURSDAY));
     }
 
@@ -405,21 +219,20 @@ class ChildLessonQueryServiceIntegrationTest {
             LocalDate startDate,
             LocalDate endDate
     ) {
-        return lessonRepository.saveAndFlush(RecurringLesson.create(
-                startDate,
-                endDate,
-                startTime,
-                weekdays
-        ));
+        RecurringLesson lesson = RecurringLesson.create(startDate, startTime, weekdays);
+        if (endDate != null) {
+            lesson.closeOn(endDate);
+        }
+        return lessonRepository.saveAndFlush(lesson);
     }
 
-    private RecurringLessonParticipation saveParticipation(
+    private void saveParticipation(
             RecurringLesson lesson,
             Child child,
             LocalDate startDate,
             LocalDate endDate
     ) {
-        return participationRepository.saveAndFlush(RecurringLessonParticipation.create(
+        participationRepository.saveAndFlush(RecurringLessonParticipation.create(
                 lesson,
                 child.getId(),
                 startDate,

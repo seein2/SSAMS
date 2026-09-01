@@ -1,6 +1,7 @@
 package com.ssams.schedule.repository;
 
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,10 +12,12 @@ import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 import javax.sql.DataSource;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Testcontainers
 class ScheduleMigrationUpgradeTest {
@@ -50,9 +53,9 @@ class ScheduleMigrationUpgradeTest {
                 .load();
         flyway.migrate();
 
-        // then: 최신 V7과 반복 수업·일정·휴관일 및 슬롯 충돌 가드가 모두 생성
+        // then: 최신 V8과 반복 수업·일정·휴관일 및 슬롯 충돌 가드가 모두 생성
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("7");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("8");
         assertThat(tableCount(jdbcTemplate, "recurring_lesson")).isEqualTo(1);
         assertThat(tableCount(jdbcTemplate, "recurring_lesson_weekday")).isEqualTo(1);
         assertThat(tableCount(jdbcTemplate, "recurring_lesson_participation")).isEqualTo(1);
@@ -93,7 +96,7 @@ class ScheduleMigrationUpgradeTest {
                 )
                 """);
 
-        // when: 같은 스키마를 최신 V7로 업그레이드
+        // when: 같은 스키마를 최신 V8로 업그레이드
         Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")
@@ -163,7 +166,7 @@ class ScheduleMigrationUpgradeTest {
                 )
                 """);
 
-        // when: 데이터가 있는 스키마를 최신 V7로 업그레이드하고 일정과 대상을 저장
+        // when: 데이터가 있는 스키마를 최신 V8로 업그레이드하고 일정과 대상을 저장
         Flyway flyway = Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")
@@ -185,7 +188,7 @@ class ScheduleMigrationUpgradeTest {
                 """);
 
         // then: V3 데이터가 그대로 남고 최신 일정·대상 관계를 사용할 수 있음
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("7");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("8");
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT weekday FROM recurring_lesson_weekday WHERE recurring_lesson_id = 4101",
                 String.class
@@ -247,7 +250,7 @@ class ScheduleMigrationUpgradeTest {
                 VALUES (6203, 3201)
                 """);
 
-        // when: 기존 데이터가 있는 스키마를 최신 V7로 업그레이드
+        // when: 기존 데이터가 있는 스키마를 최신 V8로 업그레이드
         Flyway flyway = Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")
@@ -255,7 +258,7 @@ class ScheduleMigrationUpgradeTest {
         flyway.migrate();
 
         // then: 유형은 제목으로 변환되고 나머지 일정·대상·감사 이력은 그대로 보존
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("7");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("8");
         assertThat(jdbcTemplate.query("""
                 SELECT id, version, title, target_scope, start_at, status,
                        created_at, updated_at
@@ -309,6 +312,266 @@ class ScheduleMigrationUpgradeTest {
         )).isEqualTo(3201L);
     }
 
+    @Test
+    void v7DatabaseRemovesSuccessorMetadataWithoutLosingScheduleHistory() {
+        // given: V7 스키마에 과거 후속 계보·이력과 미래·오늘 종료 수업이 저장됨
+        migrateToV7();
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        LocalDate kstToday = databaseKstToday(jdbcTemplate);
+        LocalDate predecessorStart = kstToday.minusMonths(3);
+        LocalDate predecessorEnd = kstToday.minusMonths(2);
+        LocalDate successorStart = predecessorEnd.plusDays(1);
+        LocalDate successorEnd = kstToday.minusDays(1);
+        LocalDate futureEnd = kstToday.plusMonths(1);
+        jdbcTemplate.update("""
+                INSERT INTO app_user (
+                    id, role, login_id, password_hash, name,
+                    preferred_lang, status, created_at, updated_at
+                ) VALUES (
+                    2301, 'PARENT', 'v7-parent', '{noop}password', 'V7 학부모',
+                    'ko', 'ACTIVE', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6)
+                )
+                """);
+        jdbcTemplate.update("""
+                INSERT INTO child (
+                    id, parent_id, name, swim_level, status, created_at, updated_at
+                ) VALUES (
+                    3301, 2301, 'V7 학생', 'UNASSESSED', 'ACTIVE',
+                    UTC_TIMESTAMP(6), UTC_TIMESTAMP(6)
+                )
+                """);
+        jdbcTemplate.update("""
+                INSERT INTO recurring_lesson (
+                    id, start_date, end_date, start_time, successor_id,
+                    created_at, updated_at
+                ) VALUES (
+                    4302, CAST(? AS DATE), CAST(? AS DATE), '18:00:00', NULL,
+                    '2026-08-01 00:00:00', '2026-08-01 00:00:00'
+                )
+                """, successorStart, successorEnd);
+        jdbcTemplate.update("""
+                INSERT INTO recurring_lesson (
+                    id, start_date, end_date, start_time, successor_id,
+                    created_at, updated_at
+                ) VALUES (
+                    4301, CAST(? AS DATE), CAST(? AS DATE), '17:00:00', 4302,
+                    '2026-08-01 00:00:00', '2026-08-02 00:00:00'
+                )
+                """, predecessorStart, predecessorEnd);
+        jdbcTemplate.update("""
+                INSERT INTO recurring_lesson (
+                    id, start_date, end_date, start_time, successor_id,
+                    created_at, updated_at
+                ) VALUES
+                    (4303, CAST(? AS DATE), CAST(? AS DATE), '19:00:00', NULL,
+                     '2026-08-01 00:00:00', '2026-08-01 00:00:00'),
+                    (4304, CAST(? AS DATE), CAST(? AS DATE), '20:00:00', NULL,
+                     '2026-08-01 00:00:00', '2026-08-01 00:00:00')
+                """,
+                kstToday.minusMonths(1),
+                futureEnd,
+                kstToday.minusMonths(1),
+                kstToday);
+        jdbcTemplate.update("""
+                INSERT INTO recurring_lesson_weekday (recurring_lesson_id, weekday)
+                VALUES
+                    (4301, 'MONDAY'),
+                    (4302, 'TUESDAY'),
+                    (4303, 'WEDNESDAY'),
+                    (4304, 'THURSDAY')
+                """);
+        jdbcTemplate.update("""
+                INSERT INTO recurring_lesson_participation (
+                    id, recurring_lesson_id, child_id, start_date, end_date,
+                    created_at, updated_at
+                ) VALUES (
+                    5301, 4301, 3301, CAST(? AS DATE), CAST(? AS DATE),
+                    '2026-08-01 00:00:00', '2026-08-02 00:00:00'
+                )
+                """, predecessorStart, predecessorEnd);
+        jdbcTemplate.update("""
+                INSERT INTO recurring_lesson_occurrence (
+                    id, version, recurring_lesson_id, lesson_date, status,
+                    changed_start_time, created_at, updated_at
+                ) VALUES (
+                    6301, 0, 4301, CAST(? AS DATE), 'CANCELLED', NULL,
+                    '2026-08-01 00:00:00', '2026-08-02 00:00:00'
+                )
+                """, predecessorStart.plusDays(1));
+
+        // when: 같은 데이터베이스를 후속 규칙 계보가 제거된 최신 V8로 업그레이드
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+        flyway.migrate();
+
+        // then: 이력과 오늘 종료는 보존하고 미래 종료만 열며 successor 메타데이터를 제거함
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("8");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM recurring_lesson WHERE id BETWEEN 4301 AND 4304",
+                Long.class
+        )).isEqualTo(4L);
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT CONCAT(recurring_lesson_id, ':', weekday)
+                FROM recurring_lesson_weekday
+                WHERE recurring_lesson_id IN (4301, 4302)
+                ORDER BY recurring_lesson_id
+                """, String.class)).containsExactly("4301:MONDAY", "4302:TUESDAY");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT end_date FROM recurring_lesson WHERE id = 4301",
+                java.sql.Date.class
+        ).toLocalDate()).isEqualTo(predecessorEnd);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT end_date FROM recurring_lesson WHERE id = 4302",
+                java.sql.Date.class
+        ).toLocalDate()).isEqualTo(successorEnd);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT end_date FROM recurring_lesson WHERE id = 4303",
+                java.sql.Date.class
+        )).isNull();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT end_date FROM recurring_lesson WHERE id = 4304",
+                java.sql.Date.class
+        ).toLocalDate()).isEqualTo(kstToday);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT child_id FROM recurring_lesson_participation WHERE id = 5301",
+                Long.class
+        )).isEqualTo(3301L);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT status FROM recurring_lesson_occurrence WHERE id = 6301",
+                String.class
+        )).isEqualTo("CANCELLED");
+        assertThat(columnCount(jdbcTemplate, "recurring_lesson", "successor_id")).isZero();
+        assertThat(constraintCount(
+                jdbcTemplate,
+                "recurring_lesson",
+                "fk_recurring_lesson_successor"
+        )).isZero();
+        assertThat(indexCount(
+                jdbcTemplate,
+                "recurring_lesson",
+                "uk_recurring_lesson_successor"
+        )).isZero();
+    }
+
+    @Test
+    void v7DatabaseWithFutureLessonStartFailsBeforeAnyV8Mutation() {
+        // given: V7 스키마에 미래 시작 수업과 미래 종료가 예약된 기존 수업이 함께 저장됨
+        migrateToV7();
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        LocalDate kstToday = databaseKstToday(jdbcTemplate);
+        LocalDate futureEnd = kstToday.plusMonths(1);
+        jdbcTemplate.update("""
+                INSERT INTO recurring_lesson (
+                    id, start_date, end_date, start_time, successor_id,
+                    created_at, updated_at
+                ) VALUES
+                    (4401, CAST(? AS DATE), CAST(? AS DATE), '17:00:00', NULL,
+                     UTC_TIMESTAMP(6), UTC_TIMESTAMP(6)),
+                    (4402, CAST(? AS DATE), NULL, '18:00:00', NULL,
+                     UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+                """,
+                kstToday.minusMonths(1),
+                futureEnd,
+                kstToday.plusDays(1));
+
+        // when: 미래 시작 의미를 자동 변경할 수 있는 V8 업그레이드를 실행
+        // then: named CHECK가 UPDATE·DDL 전에 중단하고 미래 종료와 successor 스키마를 유지함
+        assertThatThrownBy(() -> latestFlyway().migrate())
+                .isInstanceOf(FlywayException.class)
+                .hasStackTraceContaining("chk_recurring_lesson_v8_migration_safe");
+        assertThat(latestSuccessfulVersion(jdbcTemplate)).isEqualTo(7);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT end_date FROM recurring_lesson WHERE id = 4401",
+                java.sql.Date.class
+        ).toLocalDate()).isEqualTo(futureEnd);
+        assertV7SuccessorSchemaRemains(jdbcTemplate);
+    }
+
+    @Test
+    void v7DatabaseWithUnfinishedSuccessorChainFailsBeforeAnyV8Ddl() {
+        // given: 모든 시작일은 오늘 이하이나 이전 규칙이 오늘까지 유효한 V7 successor 계보
+        migrateToV7();
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        LocalDate kstToday = databaseKstToday(jdbcTemplate);
+        jdbcTemplate.update("""
+                INSERT INTO recurring_lesson (
+                    id, start_date, end_date, start_time, successor_id,
+                    created_at, updated_at
+                ) VALUES (
+                    4502, CAST(? AS DATE), NULL, '18:00:00', NULL,
+                    UTC_TIMESTAMP(6), UTC_TIMESTAMP(6)
+                )
+                """, kstToday.minusDays(1));
+        jdbcTemplate.update("""
+                INSERT INTO recurring_lesson (
+                    id, start_date, end_date, start_time, successor_id,
+                    created_at, updated_at
+                ) VALUES (
+                    4501, CAST(? AS DATE), CAST(? AS DATE), '17:00:00', 4502,
+                    UTC_TIMESTAMP(6), UTC_TIMESTAMP(6)
+                )
+                """, kstToday.minusMonths(1), kstToday);
+
+        // when: 아직 포함 경계가 끝나지 않은 계보의 successor 컬럼 제거를 실행
+        // then: named CHECK가 DDL 전에 중단하고 연결값·FK·유일 인덱스를 그대로 유지함
+        assertThatThrownBy(() -> latestFlyway().migrate())
+                .isInstanceOf(FlywayException.class)
+                .hasStackTraceContaining("chk_recurring_lesson_v8_migration_safe");
+        assertThat(latestSuccessfulVersion(jdbcTemplate)).isEqualTo(7);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT successor_id FROM recurring_lesson WHERE id = 4501",
+                Long.class
+        )).isEqualTo(4502L);
+        assertV7SuccessorSchemaRemains(jdbcTemplate);
+    }
+
+    private void migrateToV7() {
+        Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .target("7")
+                .load()
+                .migrate();
+    }
+
+    private Flyway latestFlyway() {
+        return Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+    }
+
+    private LocalDate databaseKstToday(JdbcTemplate jdbcTemplate) {
+        return jdbcTemplate.queryForObject(
+                "SELECT DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR))",
+                java.sql.Date.class
+        ).toLocalDate();
+    }
+
+    private int latestSuccessfulVersion(JdbcTemplate jdbcTemplate) {
+        return jdbcTemplate.queryForObject("""
+                SELECT MAX(CAST(version AS UNSIGNED))
+                FROM flyway_schema_history
+                WHERE success = 1
+                """, Integer.class);
+    }
+
+    private void assertV7SuccessorSchemaRemains(JdbcTemplate jdbcTemplate) {
+        assertThat(columnCount(jdbcTemplate, "recurring_lesson", "successor_id")).isOne();
+        assertThat(constraintCount(
+                jdbcTemplate,
+                "recurring_lesson",
+                "fk_recurring_lesson_successor"
+        )).isOne();
+        assertThat(indexCount(
+                jdbcTemplate,
+                "recurring_lesson",
+                "uk_recurring_lesson_successor"
+        )).isOne();
+    }
+
     private int tableCount(JdbcTemplate jdbcTemplate, String tableName) {
         return jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
@@ -330,6 +593,34 @@ class ScheduleMigrationUpgradeTest {
                   AND table_name = ?
                   AND column_name = ?
                 """, Integer.class, tableName, columnName);
+    }
+
+    private int constraintCount(
+            JdbcTemplate jdbcTemplate,
+            String tableName,
+            String constraintName
+    ) {
+        return jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM information_schema.table_constraints
+                WHERE constraint_schema = DATABASE()
+                  AND table_name = ?
+                  AND constraint_name = ?
+                """, Integer.class, tableName, constraintName);
+    }
+
+    private int indexCount(
+            JdbcTemplate jdbcTemplate,
+            String tableName,
+            String indexName
+    ) {
+        return jdbcTemplate.queryForObject("""
+                SELECT COUNT(DISTINCT index_name)
+                FROM information_schema.statistics
+                WHERE table_schema = DATABASE()
+                  AND table_name = ?
+                  AND index_name = ?
+                """, Integer.class, tableName, indexName);
     }
 
     private record MigratedEvent(

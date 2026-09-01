@@ -13,7 +13,7 @@
 <main class="page-shell">
     <section class="card form-card">
         <h1 th:text="#{schedule.create.heading}">수업 추가</h1>
-        <p class="muted" th:text="#{schedule.create.description}">요일, 시간과 기간을 입력해 반복 수업을 만듭니다.</p>
+        <p class="muted" th:text="#{schedule.create.description}">요일, 시간과 시작일을 입력해 반복 수업을 만듭니다.</p>
 
         <form class="stack" th:action="@{/admin/schedule/lessons}" method="post"
               th:object="${recurringLessonCreateForm}" novalidate data-submit-once
@@ -45,23 +45,13 @@
             <p id="startTime-error" class="field-error" th:if="${#fields.hasErrors('startTime')}"
                th:errors="*{startTime}"></p>
 
-            <label for="startDate" th:text="#{schedule.field.startDate}">시작일</label>
-            <input id="startDate" type="date" th:field="*{startDate}" required
+            <label for="startDate" th:text="#{schedule.field.startDate}">수업 시작일</label>
+            <input id="startDate" type="date" th:field="*{startDate}" th:max="${scheduleToday}" required
                    th:attr="aria-invalid=${#fields.hasErrors('startDate')} ? 'true' : null,
-                            aria-describedby=${#fields.hasErrors('startDate')} ? 'startDate-error' : null">
+                            aria-describedby=${#fields.hasErrors('startDate')} ? 'startDate-help startDate-error' : 'startDate-help'">
+            <p id="startDate-help" class="field-help" th:text="#{schedule.field.startDateHelp}">오늘 날짜가 기본으로 입력되며, 이미 시작한 수업은 과거 날짜를 선택할 수 있습니다.</p>
             <p id="startDate-error" class="field-error" th:if="${#fields.hasErrors('startDate')}"
                th:errors="*{startDate}"></p>
-
-            <label for="endDate"><span th:text="#{schedule.field.endDate}">종료일</span>
-                <span class="optional" th:text="#{common.optional}">선택</span></label>
-            <input id="endDate" type="date" th:field="*{endDate}"
-                   th:attr="aria-invalid=${#fields.hasErrors('endDate') or #fields.hasErrors('dateRangeValid')} ? 'true' : null,
-                            aria-describedby=${#fields.hasErrors('endDate')} ? 'endDate-help endDate-error' : (${#fields.hasErrors('dateRangeValid')} ? 'endDate-help dateRange-error' : 'endDate-help')">
-            <p id="endDate-help" class="field-help" th:text="#{schedule.field.endDateHelp}">비워 두면 종료일 없이 계속됩니다.</p>
-            <p id="endDate-error" class="field-error" th:if="${#fields.hasErrors('endDate')}"
-               th:errors="*{endDate}"></p>
-            <p id="dateRange-error" class="field-error" th:if="${#fields.hasErrors('dateRangeValid')}"
-               th:errors="*{dateRangeValid}"></p>
 
             <button class="button primary full" type="submit" th:text="#{schedule.create.submit}">수업 저장</button>
         </form>

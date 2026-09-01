@@ -29,7 +29,6 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -636,8 +635,7 @@ class ScheduleEventServiceIntegrationTest {
         long lessonId = lessonService.create(new RecurringLessonCommand(
                 Set.of(DayOfWeek.FRIDAY),
                 LocalTime.of(17, 0),
-                LocalDate.of(2026, 9, 1),
-                LocalDate.of(2026, 9, 30)
+                LocalDate.of(2026, 9, 1)
         ));
         occurrenceService.changeTime(
                 lessonId,

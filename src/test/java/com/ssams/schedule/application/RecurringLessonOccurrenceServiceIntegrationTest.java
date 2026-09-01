@@ -31,6 +31,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.ENDED_RULE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_OCCURRENCE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -84,7 +85,7 @@ class RecurringLessonOccurrenceServiceIntegrationTest {
                 Set.of(DayOfWeek.MONDAY),
                 LocalTime.of(17, 0),
                 LocalDate.of(2026, 9, 7),
-                LocalDate.of(2026, 9, 21)
+                null
         );
         occurrenceService.cancel(lessonId, LocalDate.of(2026, 9, 7));
         occurrenceService.changeTime(
@@ -154,7 +155,7 @@ class RecurringLessonOccurrenceServiceIntegrationTest {
                 Set.of(DayOfWeek.THURSDAY),
                 LocalTime.of(17, 0),
                 LocalDate.of(2026, 9, 1),
-                LocalDate.of(2026, 9, 17)
+                null
         );
         RecurringLesson lesson = lessonRepository.findById(lessonId).orElseThrow();
         participationRepository.save(RecurringLessonParticipation.create(
@@ -237,7 +238,7 @@ class RecurringLessonOccurrenceServiceIntegrationTest {
                 Set.of(DayOfWeek.MONDAY),
                 LocalTime.of(17, 0),
                 LocalDate.of(2026, 9, 1),
-                LocalDate.of(2026, 9, 30)
+                null
         );
 
         // when: 실제 회차가 아닌 화요일을 취소하려고 요청
@@ -305,6 +306,42 @@ class RecurringLessonOccurrenceServiceIntegrationTest {
     }
 
     @Test
+    void endedLessonRejectsAllOccurrenceMutations() {
+        // given: 9월 14일 회차까지 운영하고 종료된 월요일 수업과 저장된 시간 변경 예외
+        LocalDate lessonDate = LocalDate.of(2026, 9, 14);
+        long lessonId = createLesson(
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                lessonDate
+        );
+        RecurringLesson lesson = lessonRepository.findByIdWithWeekdays(lessonId).orElseThrow();
+        RecurringLessonOccurrence occurrence = RecurringLessonOccurrence.create(
+                lesson,
+                lessonDate
+        );
+        occurrence.changeStartTime(LocalTime.of(18, 0));
+        occurrenceRepository.save(occurrence);
+
+        // when: 종료된 수업의 회차를 휴강·시간 변경·원래 규칙 복원하려고 요청
+        // then: 세 변경을 모두 ENDED_RULE로 거부하고 기존 예외 회차를 그대로 유지
+        assertEndedRule(() -> occurrenceService.cancel(lessonId, lessonDate));
+        assertEndedRule(() -> occurrenceService.changeTime(
+                lessonId,
+                lessonDate,
+                LocalTime.of(19, 0)
+        ));
+        assertEndedRule(() -> occurrenceService.restore(lessonId, lessonDate));
+        assertThat(occurrenceRepository.findAll())
+                .singleElement()
+                .satisfies(stored -> {
+                    assertThat(stored.getStatus())
+                            .isEqualTo(RecurringLessonOccurrence.Status.TIME_CHANGED);
+                    assertThat(stored.getChangedStartTime()).isEqualTo(LocalTime.of(18, 0));
+                });
+    }
+
+    @Test
     void concurrentOccurrenceChangesKeepOneRowPerLessonDate() throws Exception {
         // given: 같은 월요일 회차를 취소·시간변경하려는 두 동시 요청
         long lessonId = createLesson(
@@ -356,7 +393,7 @@ class RecurringLessonOccurrenceServiceIntegrationTest {
                 Set.of(DayOfWeek.THURSDAY),
                 LocalTime.of(17, 0),
                 LocalDate.of(2026, 9, 10),
-                LocalDate.of(2026, 9, 24)
+                null
         );
         RecurringLesson lesson = lessonRepository.findById(lessonId).orElseThrow();
         participationRepository.save(RecurringLessonParticipation.create(
@@ -446,13 +483,13 @@ class RecurringLessonOccurrenceServiceIntegrationTest {
 
     @Test
     void sundayLessonRemainsVisibleWithoutAnExplicitClosure() {
-        // given: 일요일에 열리며 해당 날짜에 공식·자체 휴관이 없는 반복수업
+        // given: 과거부터 일요일에 열리며 해당 날짜에 공식·자체 휴관이 없는 반복수업
         LocalDate sunday = LocalDate.of(2026, 9, 13);
         long lessonId = createLesson(
                 Set.of(DayOfWeek.SUNDAY),
                 LocalTime.of(10, 0),
-                sunday,
-                sunday
+                LocalDate.of(2026, 9, 1),
+                null
         );
 
         // when: 일요일 하루의 실제 수업을 조회
@@ -474,12 +511,19 @@ class RecurringLessonOccurrenceServiceIntegrationTest {
             LocalDate startDate,
             LocalDate endDate
     ) {
-        return lessonRepository.save(RecurringLesson.create(
-                startDate,
-                endDate,
-                startTime,
-                weekdays
-        )).getId();
+        RecurringLesson lesson = RecurringLesson.create(startDate, startTime, weekdays);
+        if (endDate != null) {
+            lesson.closeOn(endDate);
+        }
+        return lessonRepository.save(lesson).getId();
+    }
+
+    private void assertEndedRule(Runnable mutation) {
+        assertThatThrownBy(mutation::run)
+                .isInstanceOfSatisfying(
+                        ScheduleValidationException.class,
+                        exception -> assertThat(exception.getReason()).isEqualTo(ENDED_RULE)
+                );
     }
 
     private Child saveChild(String name) {

@@ -15,7 +15,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -29,10 +28,6 @@ import java.util.Set;
 @Entity
 @Table(
         name = "recurring_lesson",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_recurring_lesson_successor",
-                columnNames = "successor_id"
-        ),
         indexes = {
                 @Index(
                         name = "idx_recurring_lesson_period",
@@ -59,9 +54,6 @@ public class RecurringLesson extends BaseTimeEntity {
     @Column(name = "start_time", nullable = false)
     private LocalTime startTime;
 
-    @Column(name = "successor_id", unique = true)
-    private Long successorId;
-
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(
             name = "recurring_lesson_weekday",
@@ -85,30 +77,15 @@ public class RecurringLesson extends BaseTimeEntity {
 
     public static RecurringLesson create(
             LocalDate startDate,
-            LocalDate endDate,
             LocalTime startTime,
             Set<DayOfWeek> weekdays
     ) {
         RecurringLesson lesson = new RecurringLesson();
-        lesson.changeRule(startDate, endDate, startTime, weekdays);
-        return lesson;
-    }
-
-    public void changeRule(
-            LocalDate startDate,
-            LocalDate endDate,
-            LocalTime startTime,
-            Set<DayOfWeek> weekdays
-    ) {
-        this.startDate = Objects.requireNonNull(startDate, "startDate must not be null");
-        if (endDate != null && endDate.isBefore(startDate)) {
-            throw new IllegalArgumentException("endDate must not be before startDate");
-        }
-        this.endDate = endDate;
-        this.startTime = requireMinutePrecision(startTime);
+        lesson.startDate = Objects.requireNonNull(startDate, "startDate must not be null");
+        lesson.startTime = requireMinutePrecision(startTime);
         LinkedHashSet<DayOfWeek> requiredWeekdays = requireWeekdays(weekdays);
-        this.weekdays.clear();
-        this.weekdays.addAll(requiredWeekdays);
+        lesson.weekdays.addAll(requiredWeekdays);
+        return lesson;
     }
 
     public void closeOn(LocalDate lastDate) {
@@ -126,21 +103,6 @@ public class RecurringLesson extends BaseTimeEntity {
 
     public boolean occursOn(LocalDate date) {
         return includes(date) && weekdays.contains(date.getDayOfWeek());
-    }
-
-    public void markSucceededBy(Long replacementId) {
-        Objects.requireNonNull(replacementId, "replacementId must not be null");
-        if (id != null && id.equals(replacementId)) {
-            throw new IllegalArgumentException("lesson cannot succeed itself");
-        }
-        if (successorId != null) {
-            throw new IllegalStateException("lesson already has a successor");
-        }
-        successorId = replacementId;
-    }
-
-    public boolean hasSuccessor() {
-        return successorId != null;
     }
 
     public Long getId() {
@@ -161,10 +123,6 @@ public class RecurringLesson extends BaseTimeEntity {
 
     public Set<DayOfWeek> getWeekdays() {
         return Set.copyOf(weekdays);
-    }
-
-    public Long getSuccessorId() {
-        return successorId;
     }
 
     private static LinkedHashSet<DayOfWeek> requireWeekdays(Set<DayOfWeek> weekdays) {
