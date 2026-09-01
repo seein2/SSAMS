@@ -117,6 +117,8 @@ class AdminScheduleEventWebIntegrationTest {
         mockMvc.perform(get(LIST_PATH).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/admin/events/list"))
+                .andExpect(content().string(containsString("href=\"/css/admin-app.css\"")))
+                .andExpect(content().string(containsString("href=\"/css/admin-schedule.css\"")))
                 .andExpect(content().string(containsString("특별 일정 관리")))
                 .andExpect(content().string(containsString("특별 일정 추가")))
                 .andExpect(content().string(containsString(

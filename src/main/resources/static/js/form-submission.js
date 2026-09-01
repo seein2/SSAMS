@@ -26,13 +26,13 @@
     forms.forEach((form) => {
         reset(form);
         form.addEventListener('submit', (event) => {
-            const confirmationMessage = form.dataset.confirmMessage;
-            if (confirmationMessage && !window.confirm(confirmationMessage)) {
+            if (form.dataset.submitting === 'true') {
                 event.preventDefault();
                 return;
             }
 
-            if (form.dataset.submitting === 'true') {
+            const confirmationMessage = form.dataset.confirmMessage;
+            if (confirmationMessage && !window.confirm(confirmationMessage)) {
                 event.preventDefault();
                 return;
             }

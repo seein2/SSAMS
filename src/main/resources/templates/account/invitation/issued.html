@@ -1,54 +1,46 @@
 <!DOCTYPE html>
 <html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="referrer" content="no-referrer">
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{invitation.issued.title}"
            th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.title']},
                     data-i18n-en=${inPlaceMessagesEn['invitation.issued.title']}">초대 코드 재발급</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/admin-child.css}">
     <script defer th:src="@{/js/language-switch.js}"></script>
 </head>
-<body class="app-layout">
+<body class="app-layout admin-app-page">
 <div th:replace="~{fragments/app-header :: appHeader(${invitationReturnPath}, true, ${invitationActiveNav}, null)}"></div>
 <main class="page-shell">
-    <section class="card">
-        <h1 th:text="#{invitation.issued.heading}"
-            th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.heading']},
-                     data-i18n-en=${inPlaceMessagesEn['invitation.issued.heading']}">초대 코드가 재발급되었습니다.</h1>
-        <div class="alert warning" role="alert" th:text="#{invitation.issued.warning}"
-             th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.warning']},
-                      data-i18n-en=${inPlaceMessagesEn['invitation.issued.warning']}">
-            이 코드는 이 화면에서만 확인할 수 있습니다. 안전한 별도 채널로 학부모에게 전달해 주세요.
-        </div>
-
-        <div class="secret-panel">
-            <span class="secret-label" th:text="#{invitation.code}"
-                  th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.code']},
-                           data-i18n-en=${inPlaceMessagesEn['invitation.code']}">초대 코드</span>
-            <code class="secret-code" th:text="${issuedInvitation.invitationCode}"></code>
-            <span class="field-help">
-                <span th:text="#{invitation.issued.expiresAt}"
-                      th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.expiresAt']},
-                               data-i18n-en=${inPlaceMessagesEn['invitation.issued.expiresAt']}">만료 시각(UTC):</span>
-                <time th:text="${issuedInvitation.expiresAt}"></time>
+    <section class="child-admin-content child-result-page-content">
+        <div class="child-result-surface">
+            <span class="child-result-icon child-result-icon--success" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="m5 12 4 4L19 6"></path>
+                </svg>
             </span>
-        </div>
-
-        <p class="muted" th:text="#{invitation.issued.notice}"
-           th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.notice']},
-                    data-i18n-en=${inPlaceMessagesEn['invitation.issued.notice']}">다시 재발급하면 이 코드를 포함한 기존 미사용 초대는 취소됩니다.</p>
-        <div class="actions">
-            <a class="button primary" th:if="${returnChildId != null}"
-               th:href="@{/admin/children/{childId}(childId=${returnChildId})}"
-               th:text="#{child.management.backToDetail}"
-               th:attr="data-i18n-ko=${inPlaceMessagesKo['child.management.backToDetail']},
-                        data-i18n-en=${inPlaceMessagesEn['child.management.backToDetail']}">학생 상세로 돌아가기</a>
-            <a class="button primary" th:if="${returnChildId == null}"
-               th:href="@{/admin}" th:text="#{common.backToAdmin}"
-               th:attr="data-i18n-ko=${inPlaceMessagesKo['common.backToAdmin']},
-                        data-i18n-en=${inPlaceMessagesEn['common.backToAdmin']}">관리자 화면으로 돌아가기</a>
+            <h1 th:text="#{invitation.issued.heading}"
+                th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.heading']},
+                         data-i18n-en=${inPlaceMessagesEn['invitation.issued.heading']}">초대 코드가 재발급되었습니다.</h1>
+            <div class="child-result-body">
+                <div class="alert warning" role="alert" th:text="#{invitation.issued.warning}"
+                     th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.warning']},
+                              data-i18n-en=${inPlaceMessagesEn['invitation.issued.warning']}">
+                    이 코드는 이 화면에서만 확인할 수 있습니다. 안전한 별도 채널로 학부모에게 전달해 주세요.
+                </div>
+                <div th:replace="~{child/admin/fragments/invitation-secret :: panel(
+                        ${issuedInvitation.invitationCode}, ${issuedInvitation.expiresAt})}"></div>
+            </div>
+            <div class="admin-page-actions child-result-actions">
+                <a class="button primary" th:if="${returnChildId != null}"
+                   th:href="@{/admin/children/{childId}(childId=${returnChildId})}"
+                   th:text="#{child.management.backToDetail}"
+                   th:attr="data-i18n-ko=${inPlaceMessagesKo['child.management.backToDetail']},
+                            data-i18n-en=${inPlaceMessagesEn['child.management.backToDetail']}">학생 상세로 돌아가기</a>
+                <a class="button primary" th:if="${returnChildId == null}"
+                   th:href="@{/admin}" th:text="#{common.backToAdmin}"
+                   th:attr="data-i18n-ko=${inPlaceMessagesKo['common.backToAdmin']},
+                            data-i18n-en=${inPlaceMessagesEn['common.backToAdmin']}">관리자 화면으로 돌아가기</a>
+            </div>
         </div>
     </section>
 </main>

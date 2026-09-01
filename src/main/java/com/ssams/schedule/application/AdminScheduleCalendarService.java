@@ -48,8 +48,23 @@ public class AdminScheduleCalendarService {
     }
 
     @Transactional(readOnly = true)
+    public CalendarDay findToday() {
+        LocalDate today = currentDate();
+        Map<LocalDate, List<CalendarEntry>> entriesByDate = findEntriesByDate(today, today);
+        List<CalendarEntry> entries = List.copyOf(entriesByDate.getOrDefault(today, List.of()));
+        return new CalendarDay(
+                today,
+                true,
+                true,
+                true,
+                entries.stream().anyMatch(entry -> entry.kind() == EntryKind.CLOSURE),
+                entries
+        );
+    }
+
+    @Transactional(readOnly = true)
     public CalendarMonth findMonth(LocalDate requestedDate) {
-        LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
+        LocalDate today = currentDate();
         LocalDate focusDate = requestedDate == null ? today : requestedDate;
         requireSupportedDate(focusDate);
 
@@ -59,6 +74,32 @@ public class AdminScheduleCalendarService {
         LocalDate rangeEnd = clampSupported(displayMonth.atEndOfMonth()
                 .with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)));
 
+        Map<LocalDate, List<CalendarEntry>> entriesByDate = findEntriesByDate(
+                rangeStart,
+                rangeEnd
+        );
+
+        return new CalendarMonth(
+                focusDate,
+                today,
+                displayMonth,
+                adjacentMonthDate(displayMonth, -1),
+                adjacentMonthDate(displayMonth, 1),
+                buildWeeks(
+                        rangeStart,
+                        rangeEnd,
+                        focusDate,
+                        today,
+                        displayMonth,
+                        entriesByDate
+                )
+        );
+    }
+
+    private Map<LocalDate, List<CalendarEntry>> findEntriesByDate(
+            LocalDate rangeStart,
+            LocalDate rangeEnd
+    ) {
         List<FacilityClosureService.ActiveClosure> activeClosures =
                 closureService.findActiveBetween(rangeStart, rangeEnd);
         Set<LocalDate> closureDates = activeClosures.stream()
@@ -81,22 +122,11 @@ public class AdminScheduleCalendarService {
         eventService.findInRange(rangeStart, rangeEnd)
                 .forEach(event -> addEntry(entriesByDate, CalendarEntry.event(event)));
         entriesByDate.values().forEach(entries -> entries.sort(CalendarEntry.ORDER));
+        return entriesByDate;
+    }
 
-        return new CalendarMonth(
-                focusDate,
-                today,
-                displayMonth,
-                adjacentMonthDate(displayMonth, -1),
-                adjacentMonthDate(displayMonth, 1),
-                buildWeeks(
-                        rangeStart,
-                        rangeEnd,
-                        focusDate,
-                        today,
-                        displayMonth,
-                        entriesByDate
-                )
-        );
+    private LocalDate currentDate() {
+        return LocalDate.now(clock.withZone(BUSINESS_ZONE));
     }
 
     private static List<CalendarWeek> buildWeeks(

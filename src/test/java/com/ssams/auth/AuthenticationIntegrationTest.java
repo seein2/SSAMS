@@ -236,8 +236,8 @@ class AuthenticationIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("관리자 메뉴는 관리자·강사·학생 관리·일정 관리 순서와 이름을 사용한다")
-	void adminNavigationUsesRequestedLabelsAndOrder() throws Exception {
+	@DisplayName("관리자 메뉴는 강사 경로 없이 관리자·학생 관리·일정 관리 순서를 사용한다")
+	void adminNavigationOmitsCoachAndUsesRequestedLabelsAndOrder() throws Exception {
 		// given: 관리자 화면에 접근할 수 있는 ACTIVE 관리자 세션
 		String loginId = "navigation-admin";
 		String rawPassword = "Navigation-password-123!";
@@ -249,31 +249,46 @@ class AuthenticationIntegrationTest {
 			.andExpect(status().isOk())
 			.andReturn();
 		String html = result.getResponse().getContentAsString();
+		int navigationStart = html.indexOf("<nav class=\"app-navigation\"");
+		int navigationEnd = html.indexOf("</nav>", navigationStart);
+		String navigationHtml = html.substring(navigationStart, navigationEnd);
 
-		// then: 메뉴 이름과 순서가 관리자·강사·학생 관리·일정 관리이고 통합 목록 링크를 사용함
-		int adminIndex = html.indexOf("app-navigation-icon--admin");
-		int coachIndex = html.indexOf("app-navigation-icon--coach");
-		int childrenIndex = html.indexOf("app-navigation-icon--children");
-		int lessonIndex = html.indexOf("app-navigation-icon--schedule");
+		// then: 강사 경로 없이 관리자·학생 관리·일정 관리 순서이고 통합 목록 링크를 사용함
+		int adminIndex = navigationHtml.indexOf("app-navigation-icon--admin");
+		int coachIndex = navigationHtml.indexOf("app-navigation-icon--coach");
+		int childrenIndex = navigationHtml.indexOf("app-navigation-icon--children");
+		int lessonIndex = navigationHtml.indexOf("app-navigation-icon--schedule");
 		assertThat(adminIndex).isGreaterThanOrEqualTo(0);
-		assertThat(coachIndex).isGreaterThan(adminIndex);
-		assertThat(childrenIndex).isGreaterThan(coachIndex);
+		assertThat(coachIndex).isEqualTo(-1);
+		assertThat(childrenIndex).isGreaterThan(adminIndex);
 		assertThat(lessonIndex).isGreaterThan(childrenIndex);
-		assertThat(html)
+		assertThat(navigationHtml)
 			.contains(
-				"data-i18n-ko=\"관리자\" data-i18n-en=\"Admin\"",
-				"data-i18n-ko=\"강사\" data-i18n-en=\"Coach\"",
-				"data-i18n-ko=\"학생 관리\" data-i18n-en=\"Students\"",
+					"data-i18n-ko=\"관리자\" data-i18n-en=\"Admin\"",
+					"data-i18n-ko=\"학생 관리\" data-i18n-en=\"Students\"",
 				"data-i18n-ko=\"일정 관리\" data-i18n-en=\"Schedule\"",
 				"href=\"/admin/children\"",
 				"href=\"/admin/schedule\""
 			)
 			.doesNotContain(
-				"href=\"/admin/children/new\"",
+					"data-i18n-ko=\"강사\" data-i18n-en=\"Coach\"",
+					"href=\"/coach\"",
+					"href=\"/admin/children/new\"",
 				"href=\"/admin/schedule/lessons\"",
 				"href=\"/admin/schedule/events\""
+			);
+		assertThat(html)
+			.contains(
+				"href=\"/css/admin-app.css\"",
+				"class=\"admin-dashboard-page\"",
+				"오늘의 일정",
+				"출석관리"
 			)
-			.doesNotContain("class=\"eyebrow\"");
+			.doesNotContain(
+				"class=\"eyebrow\"",
+				"class=\"admin-quick-actions\"",
+				"href=\"/admin/children/new\""
+			);
 	}
 
 	@Test
@@ -436,6 +451,8 @@ class AuthenticationIntegrationTest {
 		// then: 경로를 별도로 전달받지 않아도 초대 코드 계정 설정 화면을 찾을 수 있음
 		assertThat(result.getResponse().getContentAsString())
 			.contains(
+				"href=\"/css/auth-app.css\"",
+				"auth-app-page auth-login-page",
 				"class=\"site-header\"",
 				"class=\"site-logo\"",
 				">로고</span>",
@@ -445,7 +462,11 @@ class AuthenticationIntegrationTest {
 				"href=\"/invitations/complete\"",
 				"초대 코드로 계정 만들기"
 			)
-			.doesNotContain("language-switcher-label", ">SSAMS</a>");
+			.doesNotContain(
+				"로그인 ID와 비밀번호를 입력해 주세요.",
+				"language-switcher-label",
+				">SSAMS</a>"
+			);
 	}
 
 	@Test

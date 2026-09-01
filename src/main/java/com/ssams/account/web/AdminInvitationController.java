@@ -29,7 +29,6 @@ public class AdminInvitationController {
             "invitation.issued.warning",
             "invitation.code",
             "invitation.issued.expiresAt",
-            "invitation.issued.notice",
             "child.management.backToDetail",
             "common.backToAdmin"
     };

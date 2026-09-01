@@ -1,19 +1,17 @@
 <!DOCTYPE html>
 <html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="referrer" content="no-referrer">
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{schedule.detail.title}">수업 상세</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
     <link rel="stylesheet" th:href="@{/css/schedule-calendar.css}">
+    <link rel="stylesheet" th:href="@{/css/admin-schedule.css}">
     <script defer th:src="@{/js/form-submission.js}"></script>
 </head>
-<body class="app-layout">
+<body class="app-layout admin-app-page admin-schedule-page">
 <div th:replace="~{fragments/app-header :: appHeader(${scheduleLessonLanguageReturnTo}, false, 'lesson-management', null)}"></div>
 <main class="page-shell">
-    <section class="card schedule-card">
-        <div class="section-heading">
+    <section class="card schedule-card schedule-page-content">
+        <div class="admin-page-heading">
             <div>
                 <h1 th:text="#{schedule.detail.heading}">수업 상세</h1>
                 <p class="schedule-rule-title">
@@ -29,10 +27,7 @@
                   th:text="#{schedule.lesson.lifecycle.__${lesson.lifecycle}__}">진행 중</span>
         </div>
 
-        <div th:if="${scheduleSuccess}" class="alert success" role="status"
-             th:text="${scheduleSuccess}"></div>
-        <div th:if="${scheduleError}" class="alert error" role="alert"
-             th:text="${scheduleError}"></div>
+        <th:block th:replace="~{fragments/admin-feedback :: messages(${scheduleSuccess}, ${scheduleError})}"></th:block>
         <dl class="schedule-facts">
             <div>
                 <dt th:text="#{schedule.field.startDate}">수업 시작일</dt>
@@ -47,7 +42,7 @@
         <p class="muted" th:if="${lesson.lifecycle.name() == 'ACTIVE'}"
            th:text="#{schedule.detail.changeHelp}">요일이나 시간을 변경하려면 현재 수업을 종료한 뒤 새 수업을 등록해 주세요.</p>
 
-        <div class="actions">
+        <div class="admin-page-actions schedule-page-actions schedule-detail-actions">
             <a class="button danger" th:if="${lesson.lifecycle.name() == 'ACTIVE'}"
                th:href="@{/admin/schedule/lessons/{id}/end(id=${lesson.id})}"
                th:text="#{schedule.detail.end}">수업 종료</a>
@@ -58,7 +53,7 @@
         <section id="lesson-occurrence" class="schedule-section"
                  th:if="${managedOccurrence != null}"
                  aria-labelledby="lesson-occurrence-heading">
-            <div class="section-heading">
+            <div class="admin-page-heading admin-page-heading--subsection">
                 <div>
                     <h2 id="lesson-occurrence-heading"
                         th:text="#{scheduleCalendar.occurrence.heading}">수업 회차 관리</h2>
@@ -118,7 +113,7 @@
                   th:if="${lesson.lifecycle.name() == 'ACTIVE' and !#lists.isEmpty(lesson.candidates)}"
                   th:action="@{/admin/schedule/lessons/{id}/participations(id=${lesson.id})}"
                   method="post" th:object="${participationStartForm}" data-submit-once>
-                <div class="alert error" role="alert" th:if="${#fields.hasAnyErrors()}">
+                <div class="alert error" role="alert" tabindex="-1" th:if="${#fields.hasAnyErrors()}">
                     <p th:text="#{schedule.validation.summary}">입력 내용을 확인해 주세요.</p>
                 </div>
                 <label for="childId" th:text="#{schedule.participation.child}">학생</label>
@@ -172,6 +167,7 @@
                               method="post" data-submit-once
                               th:attr="data-confirm-message=#{schedule.participation.cancelConfirm}">
                             <button class="button danger" type="submit"
+                                    th:attr="aria-label=${#messages.msg('schedule.participation.cancel') + ' · ' + participation.childName}"
                                     th:text="#{schedule.participation.cancel}">수강 취소</button>
                         </form>
 
@@ -186,6 +182,7 @@
                                    th:value="${participationEndErrorId == participation.id and participationEndDate != null ? participationEndDate : participation.defaultEndDate}"
                                    th:min="${participation.startDate}" th:max="${lesson.endDate}" required>
                             <button class="button secondary" type="submit"
+                                    th:attr="aria-label=${#messages.msg('schedule.participation.end') + ' · ' + participation.childName}"
                                     th:text="#{schedule.participation.end}">수강 종료</button>
                         </form>
                     </article>

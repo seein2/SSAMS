@@ -1,42 +1,45 @@
 <!DOCTYPE html>
 <html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="referrer" content="no-referrer">
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{child.management.list.title}">학생 관리</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/admin-child.css}">
 </head>
-<body class="app-layout">
+<body class="app-layout admin-app-page">
 <div th:replace="~{fragments/app-header :: appHeader('/admin/children', false, 'child-management', null)}"></div>
 <main class="page-shell">
-    <section class="card child-management-card">
-        <div class="section-heading">
-            <div>
-                <h1 th:text="#{child.management.list.heading}">학생 관리</h1>
-                <p class="muted" th:text="#{child.management.list.description}">
-                    학생 이름·상태·현재 수영 단계를 확인합니다.
-                </p>
-            </div>
-            <a class="button primary" th:href="@{/admin/children/new}"
-               th:text="#{child.management.list.add}">학생 추가</a>
+    <section class="child-management-page">
+        <div class="admin-page-heading child-management-heading">
+            <h1 th:text="#{child.management.list.heading}">학생 관리</h1>
+            <a class="button primary child-add-button" th:href="@{/admin/children/new}">
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+                    <path d="M12 5v14M5 12h14"></path>
+                </svg>
+                <span th:text="#{child.management.list.add}">학생 추가</span>
+            </a>
         </div>
 
         <form class="child-management-search" role="search"
               th:action="@{/admin/children}" method="get"
               th:attr="aria-label=#{child.management.search.label}">
             <div class="child-management-search-field">
-                <label for="childNameQuery"
+                <label class="visually-hidden" for="childNameQuery"
                        th:text="#{child.management.search.name}">학생 이름</label>
-                <input id="childNameQuery" type="search" name="name" maxlength="100"
-                       autocomplete="off" th:value="${childNameQuery}"
-                       th:placeholder="#{child.management.search.namePlaceholder}">
+                <span class="child-management-search-input">
+                    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path d="m20 20-4-4"></path>
+                    </svg>
+                    <input id="childNameQuery" type="search" name="name" maxlength="100"
+                           autocomplete="off" th:value="${childNameQuery}"
+                           th:placeholder="#{child.management.search.namePlaceholder}">
+                </span>
             </div>
             <div class="child-management-search-field">
-                <label for="childStatusQuery"
+                <label class="visually-hidden" for="childStatusQuery"
                        th:text="#{child.management.search.status}">학생 상태</label>
                 <select id="childStatusQuery" name="status">
-                    <option value="" th:text="#{child.management.search.allStatuses}">전체</option>
+                    <option value="" th:text="#{child.management.search.allStatuses}">상태</option>
                     <option th:each="childStatus : ${childStatuses}"
                             th:value="${childStatus}"
                             th:selected="${childStatus == selectedChildStatus}"
@@ -44,11 +47,8 @@
                 </select>
             </div>
             <div class="child-management-search-actions">
-                <button class="button primary" type="submit"
+                <button class="button secondary" type="submit"
                         th:text="#{child.management.search.submit}">검색</button>
-                <a class="button secondary" th:if="${searchActive}"
-                   th:href="@{/admin/children}"
-                   th:text="#{child.management.search.clear}">초기화</a>
             </div>
         </form>
 
@@ -57,11 +57,16 @@
         <p class="empty-state" th:if="${#lists.isEmpty(children) and searchActive}"
            th:text="#{child.management.search.empty}">검색 조건에 맞는 학생이 없습니다.</p>
 
+        <p class="child-management-count" th:unless="${#lists.isEmpty(children)}"
+           th:text="#{child.management.list.count(${#lists.size(children)})}">학생 7명</p>
+
         <div class="child-management-columns" aria-hidden="true"
              th:unless="${#lists.isEmpty(children)}">
             <span th:text="#{child.management.field.name}">학생 이름</span>
             <span th:text="#{child.management.field.status}">학생 상태</span>
             <span th:text="#{child.management.field.swimLevel}">현재 수영 단계</span>
+            <span th:text="#{child.management.parent.heading}">대표 학부모</span>
+            <span></span>
         </div>
         <ul class="child-management-list" th:unless="${#lists.isEmpty(children)}">
             <li class="child-management-item" th:each="child : ${children}"
@@ -79,8 +84,19 @@
                     </span>
                     <span class="child-summary-level">
                         <span class="visually-hidden" th:text="#{child.management.field.swimLevel}">현재 수영 단계</span>
-                        <span th:text="#{swim.level.__${child.swimLevel}__}">미정</span>
+                        <span class="swim-level-indicator"
+                              th:classappend="${' swim-level-indicator--' + child.swimLevel.name()}"
+                              th:text="#{swim.level.__${child.swimLevel}__}">미정</span>
                     </span>
+                    <span class="child-summary-parent">
+                        <span class="visually-hidden" th:text="#{child.management.parent.heading}">대표 학부모</span>
+                        <span class="child-summary-parent-compact" aria-hidden="true"
+                              th:text="#{child.management.parent.compact}">대표학부모</span>
+                        <span th:text="${child.representativeParentName}">대표 학부모 이름</span>
+                    </span>
+                    <svg class="child-summary-chevron" aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+                        <path d="m9 18 6-6-6-6"></path>
+                    </svg>
                 </a>
             </li>
         </ul>

@@ -3,6 +3,12 @@
         const selected = document.querySelector(`input[name="${inputName}"]:checked`);
         const selectedValue = selected ? selected.value : null;
 
+        document.querySelectorAll(`input[name="${inputName}"]`).forEach((input) => {
+            if (input.hasAttribute('aria-controls')) {
+                input.setAttribute('aria-expanded', String(input === selected));
+            }
+        });
+
         document.querySelectorAll(`[${panelAttribute}]`).forEach((panel) => {
             const active = panel.getAttribute(panelAttribute) === selectedValue;
             panel.disabled = !active;
@@ -27,7 +33,12 @@
     );
     if (eventDate && closureConfirmationPanel) {
         const clearStaleClosureConfirmation = () => {
-            if (eventDate.value === closureConfirmationPanel.dataset.closureDate) {
+            const matchesClosureDate = (
+                eventDate.value === closureConfirmationPanel.dataset.closureDate
+            );
+            closureConfirmationPanel.disabled = !matchesClosureDate;
+            closureConfirmationPanel.hidden = !matchesClosureDate;
+            if (matchesClosureDate) {
                 return;
             }
             const confirmation = closureConfirmationPanel.querySelector(
@@ -42,8 +53,6 @@
             if (confirmedDate) {
                 confirmedDate.value = '';
             }
-            closureConfirmationPanel.disabled = true;
-            closureConfirmationPanel.hidden = true;
         };
         eventDate.addEventListener('change', clearStaleClosureConfirmation);
         clearStaleClosureConfirmation();

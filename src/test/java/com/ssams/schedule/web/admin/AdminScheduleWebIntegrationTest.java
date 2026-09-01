@@ -128,6 +128,11 @@ class AdminScheduleWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/admin/calendar"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().string(containsString("href=\"/css/admin-app.css\"")))
+                .andExpect(content().string(containsString("href=\"/css/admin-schedule.css\"")))
+                .andExpect(content().string(containsString(
+                        "class=\"app-layout admin-app-page admin-schedule-page\""
+                )))
                 .andExpect(content().string(containsString("수업 관리")))
                 .andExpect(content().string(containsString(
                         "href=\"/admin/schedule/lessons\""
@@ -143,18 +148,15 @@ class AdminScheduleWebIntegrationTest {
                 .andExpect(content().string(containsString(
                         "href=\"/admin/schedule/closures?date=2026-09-10\""
                 )))
-                .andExpect(content().string(containsString("data-calendar-manage-lessons")))
-                .andExpect(content().string(containsString("data-calendar-manage-events")))
-                .andExpect(content().string(containsString("data-calendar-manage-closures")))
                 .andExpect(content().string(stringContainsInOrder(
-                        "data-calendar-previous-month",
+                        "href=\"/admin/schedule?date=2026-08-01\"",
                         "id=\"calendar-month-heading\"",
-                        "data-calendar-next-month"
+                        "href=\"/admin/schedule?date=2026-10-01\""
                 )))
                 .andExpect(content().string(stringContainsInOrder(
-                        "data-calendar-filter-group",
+                        "class=\"admin-calendar-filter\"",
                         "class=\"admin-calendar-focus-date\"",
-                        "data-calendar-today"
+                        "href=\"/admin/schedule?date=2026-09-10\""
                 )))
                 .andExpect(content().string(containsString(
                         "href=\"/admin/schedule?date=2026-09-10\""
@@ -166,7 +168,7 @@ class AdminScheduleWebIntegrationTest {
                 .andExpect(content().string(containsString(
                         "data-calendar-closure-manage-url=\"/admin/schedule/closures?date=2026-09-10\""
                 )))
-                .andExpect(content().string(containsString("data-calendar-mobile-preview")))
+                .andExpect(content().string(containsString("class=\"admin-calendar-mobile-preview\"")))
                 .andExpect(content().string(containsString("data-calendar-preview-kind=\"LESSON\"")))
                 .andExpect(content().string(containsString("data-calendar-preview-kind=\"EVENT\"")))
                 .andExpect(content().string(containsString("data-calendar-preview-kind=\"CLOSURE\"")))
@@ -174,7 +176,7 @@ class AdminScheduleWebIntegrationTest {
                 .andExpect(content().string(containsString("data-calendar-day-dialog")))
                 .andExpect(content().string(containsString("aria-labelledby=\"calendar-dialog-title\"")))
                 .andExpect(content().string(containsString("data-calendar-dialog-close")))
-                .andExpect(content().string(containsString("data-calendar-mobile-fallback")))
+                .andExpect(content().string(containsString("class=\"admin-calendar-mobile-fallback\"")))
                 .andExpect(content().string(containsString("aria-label=\"2026년 9월 10일 목요일 일정 목록\"")))
                 .andExpect(content().string(containsString("시간 변경")))
                 .andExpect(content().string(containsString("휴강")))

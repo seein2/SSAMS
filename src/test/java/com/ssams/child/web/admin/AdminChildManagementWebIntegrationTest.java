@@ -102,8 +102,8 @@ class AdminChildManagementWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("학생 관리 목록은 기본정보만 표시하고 INACTIVE 항목을 구분한다")
-    void listShowsOnlyBasicChildInformationAndDistinguishesInactiveItems()
+    @DisplayName("학생 관리 목록은 대표 학부모를 표시하고 INACTIVE 항목을 구분한다")
+    void listShowsRepresentativeParentAndDistinguishesInactiveItems()
             throws Exception {
         // given: 서로 다른 학부모와 현재 수강·미래 참여·종료 이력을 둔 ACTIVE·INACTIVE 학생
         AppUser activeParent = saveActiveParent(
@@ -156,7 +156,7 @@ class AdminChildManagementWebIntegrationTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andReturn();
 
-        // then: 이름·상태·수영 단계만 보이고 학부모·수업은 숨겨지며 INACTIVE 행이 구분됨
+        // then: 이름·상태·수영 단계·대표 학부모가 보이고 연락처·수업은 숨겨지며 INACTIVE 행이 구분됨
         String html = result.getResponse().getContentAsString();
         assertThat(html)
                 .contains(
@@ -166,19 +166,20 @@ class AdminChildManagementWebIntegrationTest {
                         "비활성",
                         "BLUE",
                         "RED",
+                        "활성 학생 학부모",
+                        "비활성 학생 학부모",
+                        "대표 학부모",
                         "href=\"/admin/children/new\"",
                         "class=\"child-management-link\"",
                         "href=\"/admin/children/" + inactiveChild.getId() + "\"",
                         "child-management-item--inactive"
                 )
                 .doesNotContain(
-                        "활성 학생 학부모",
-                        "비활성 학생 학부모",
                         "010-1111-1111",
                         "010-2222-2222",
                         "active-list@example.test",
                         "inactive-list@example.test",
-                        "대표 학부모",
+                        "활성·비활성 학생의 이름, 상태, 현재 수영 단계를 한눈에 확인합니다.",
                         "현재·예정 수업",
                         "수강 중",
                         "참여 예정",
@@ -196,8 +197,8 @@ class AdminChildManagementWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("학생 목록은 이름·상태 GET 검색과 초기화 링크를 표시한다")
-    void listRendersNameAndStatusGetSearchFormWithResetLink() throws Exception {
+    @DisplayName("학생 목록은 이름·상태·검색 버튼만 한 검색 폼에 표시한다")
+    void listRendersNameStatusAndSubmitInOneSearchForm() throws Exception {
         // given: 검색 폼과 학생 목록을 표시할 등록 학생
         saveManagedChild(
                 "form",
@@ -215,7 +216,7 @@ class AdminChildManagementWebIntegrationTest {
                 .andExpect(view().name("child/admin/list"))
                 .andReturn();
 
-        // then: 이름·상태를 GET으로 전송하는 폼과 조건 초기화 링크가 표시됨
+        // then: 이름·상태를 GET으로 전송하는 폼과 검색 버튼만 표시되고 초기화는 없음
         assertThat(result.getResponse().getContentAsString())
                 .contains(
                         "action=\"/admin/children\"",
@@ -228,10 +229,10 @@ class AdminChildManagementWebIntegrationTest {
                         "value=\"ACTIVE\"",
                         "value=\"INACTIVE\"",
                         "selected=\"selected\"",
-                        "href=\"/admin/children\"",
-                        "검색",
-                        "초기화"
-                );
+                        "value=\"\">상태</option>",
+                        "class=\"button secondary\" type=\"submit\">검색</button>"
+                )
+                .doesNotContain("초기화", "Clear filters");
     }
 
     @Test
@@ -306,8 +307,8 @@ class AdminChildManagementWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("검색 결과가 없으면 전용 문구와 초기화 링크를 표시한다")
-    void listShowsFilteredEmptyMessageAndResetLinkWhenSearchHasNoMatches()
+    @DisplayName("검색 결과가 없으면 전용 문구만 표시한다")
+    void listShowsFilteredEmptyMessageWithoutResetWhenSearchHasNoMatches()
             throws Exception {
         // given: 검색어와 일치하지 않는 학생은 등록된 상태
         saveManagedChild("empty", "가람", ChildStatus.ACTIVE, SwimLevel.YELLOW);
@@ -320,14 +321,10 @@ class AdminChildManagementWebIntegrationTest {
                 .andExpect(view().name("child/admin/list"))
                 .andReturn();
 
-        // then: 일반 미등록 안내 대신 검색 결과 전용 문구와 초기화 링크가 표시됨
+        // then: 일반 미등록 안내 대신 검색 결과 전용 문구만 표시되고 초기화는 없음
         assertThat(result.getResponse().getContentAsString())
-                .contains(
-                        "검색 조건에 맞는 학생이 없습니다.",
-                        "href=\"/admin/children\"",
-                        "초기화"
-                )
-                .doesNotContain("등록된 학생이 없습니다.", "가람");
+                .contains("검색 조건에 맞는 학생이 없습니다.")
+                .doesNotContain("등록된 학생이 없습니다.", "가람", "초기화");
     }
 
     @Test
@@ -460,6 +457,10 @@ class AdminChildManagementWebIntegrationTest {
                 + "/invitations/reissue";
         assertThat(invitedHtml)
                 .contains(
+                        "href=\"/css/admin-app.css\"",
+                        "href=\"/css/admin-child.css\"",
+                        "admin-page-heading",
+                        "child-detail-grid",
                         "초대 대기 학부모",
                         "010-3333-3333",
                         "invited-detail@example.test",
@@ -471,7 +472,13 @@ class AdminChildManagementWebIntegrationTest {
                         "data-confirm-message=\"현재 사용할 수 있는 기존 초대 코드를 모두 무효화하고",
                         "학생 정보 수정"
                 )
-                .doesNotContain("loginId", "password", "계정 #");
+                .doesNotContain(
+                        "loginId",
+                        "password",
+                        "계정 #",
+                        "학생 기본정보와 현재 수강 중인 반복수업을 확인합니다.",
+                        "재발급하면 현재 사용할 수 있는 모든 기존 초대 코드가"
+                );
         assertThat(activeResult.getResponse().getContentAsString())
                 .contains("활성 학부모", "010-4444-4444", "active-detail@example.test")
                 .doesNotContain(
@@ -480,6 +487,10 @@ class AdminChildManagementWebIntegrationTest {
                 );
         assertThat(editResult.getResponse().getContentAsString())
                 .contains(
+                        "href=\"/css/admin-app.css\"",
+                        "href=\"/css/admin-child.css\"",
+                        "admin-page-heading",
+                        "child-edit-layout",
                         "초대 대기 학부모",
                         "010-3333-3333",
                         "invited-detail@example.test",
@@ -493,7 +504,10 @@ class AdminChildManagementWebIntegrationTest {
                         "name=\"representativeParentName\"",
                         "name=\"representativeParentPhone\"",
                         "name=\"representativeParentEmail\"",
-                        reissueAction
+                        reissueAction,
+                        "학생 기본정보만 수정합니다.",
+                        "비활성으로 바꿔도 기존 수강",
+                        "대표 학부모 정보는 이 화면에서 변경할 수 없습니다."
                 );
     }
 
@@ -580,6 +594,7 @@ class AdminChildManagementWebIntegrationTest {
         assertThat(result.getResponse().getContentAsString())
                 .contains(
                         "id=\"child-edit-error-summary\"",
+                        "tabindex=\"-1\"",
                         "id=\"name-error\"",
                         "aria-invalid=\"true\"",
                         "학생 상태를 다시 선택해 주세요."

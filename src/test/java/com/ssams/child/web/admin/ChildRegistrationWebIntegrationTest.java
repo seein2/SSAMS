@@ -146,6 +146,7 @@ class ChildRegistrationWebIntegrationTest {
     @Test
     void formFiltersEligibleParentsAndUsesSafeDefaultsWithoutCredentialFields()
             throws Exception {
+        // given: 노출 가능한 학부모와 제외해야 할 계정이 함께 저장된 상태
         AppUser activeParent = saveActiveParent(
                 "eligible.active",
                 "가나다 활성 학부모",
@@ -163,6 +164,7 @@ class ChildRegistrationWebIntegrationTest {
                 AppUser.createCoach("hidden.coach", "{noop}coach-password", "숨김 강사")
         );
 
+        // when: 관리자가 학생 등록 화면을 조회
         MvcResult result = mockMvc.perform(get(FORM_PATH).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("child/admin/register"))
@@ -176,6 +178,7 @@ class ChildRegistrationWebIntegrationTest {
                 .andExpect(content().string(containsString("name=\"_csrf\"")))
                 .andReturn();
 
+        // then: 적격 학부모만 표시하고 내부 계정 순번과 자격증명 입력은 노출하지 않음
         ChildRegistrationForm form = (ChildRegistrationForm) result.getModelAndView()
                 .getModel()
                 .get("childRegistrationForm");
@@ -203,12 +206,14 @@ class ChildRegistrationWebIntegrationTest {
                         "name=\"passwordConfirmation\"",
                         "name=\"birthDate\"",
                         "name=\"gender\"",
-                        "name=\"healthNote\""
+                        "name=\"healthNote\"",
+                        "계정 #",
+                        "Account #"
                 );
     }
 
     @Test
-    void emptyEligibleParentStateDefaultsToNewParentAndExplainsTheAvailableFlow()
+    void emptyEligibleParentStateDefaultsToNewParentWithoutGuidanceCopy()
             throws Exception {
         // given: 기존 INVITED 또는 ACTIVE 학부모 계정이 없는 상태
 
@@ -216,22 +221,20 @@ class ChildRegistrationWebIntegrationTest {
         MvcResult result = mockMvc.perform(get(FORM_PATH).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("child/admin/register"))
-                .andExpect(content().string(containsString(
-                        "선택 가능한 기존 학부모가 없습니다. 새 학부모 등록을 선택해 주세요."
-                )))
                 .andReturn();
 
-        // then: 새 학부모 동시 생성이 기본값이고 빈 상태 안내가 기존 학부모 선택과 연결된다
+        // then: 새 학부모 동시 생성이 기본값이고 제거한 안내문·ARIA 참조가 남지 않음
         ChildRegistrationForm form = (ChildRegistrationForm) result.getModelAndView()
                 .getModel()
                 .get("childRegistrationForm");
         assertThat(form.getParentMode()).isEqualTo(ParentSelectionMode.NEW);
-        assertElementHasAttributes(
-                result.getResponse().getContentAsString(),
-                "select",
-                "existingParentId",
-                "aria-describedby=\"existingParent-help\""
-        );
+        assertThat(result.getResponse().getContentAsString())
+                .contains("id=\"existingParentId\"")
+                .doesNotContain(
+                        "existingParent-help",
+                        "선택 가능한 기존 학부모가 없습니다.",
+                        "Only invited or active accounts"
+                );
     }
 
     @Test
@@ -275,6 +278,41 @@ class ChildRegistrationWebIntegrationTest {
     }
 
     @Test
+    void registrationFormUsesUnifiedLayoutWithoutDescription() throws Exception {
+        // given: 학생 등록 화면을 열 수 있는 관리자
+
+        // when: 관리자가 새 학생 등록 화면을 조회
+        MvcResult result = mockMvc.perform(get(FORM_PATH).with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("child/admin/register"))
+                .andReturn();
+
+        // then: 안내문 없이 공통 등록 레이아웃과 등록·취소 순서의 동작을 표시
+        String html = result.getResponse().getContentAsString();
+        assertThat(html)
+                .contains(
+                        "href=\"/css/admin-app.css\"",
+                        "child-registration-page-content",
+                        "child-registration-grid",
+                        "child-registration-actions",
+                        "href=\"/admin/children\"",
+                        "취소",
+                        "학생 등록"
+                )
+                .doesNotContain(
+                        "학생 정보와 대표 학부모를 한 번에 저장합니다.",
+                        "학생 관리로 돌아가기",
+                        "평가 전 학생은",
+                        "PARENT 역할의 초대 대기 또는 활성 계정만 표시됩니다.",
+                        "로그인 ID와 비밀번호는 받지 않습니다."
+                );
+        assertThat(html).containsSubsequence(
+                "class=\"button primary\" type=\"submit\">학생 등록</button>",
+                "class=\"button secondary\" href=\"/admin/children\">취소</a>"
+        );
+    }
+
+    @Test
     void validationErrorsAreProgrammaticallyAssociatedWithRegistrationFields()
             throws Exception {
         // given: 새 학부모 방식에서 필수 학생 정보와 학부모 이름이 없고 이메일 형식도 잘못된 입력
@@ -301,6 +339,13 @@ class ChildRegistrationWebIntegrationTest {
         );
         assertElementHasAttributes(
                 html,
+                "div",
+                "registration-error-summary",
+                "role=\"alert\"",
+                "tabindex=\"-1\""
+        );
+        assertElementHasAttributes(
+                html,
                 "input",
                 "childName",
                 "aria-invalid=\"true\"",
@@ -318,7 +363,7 @@ class ChildRegistrationWebIntegrationTest {
                 "select",
                 "swimLevel",
                 "aria-invalid=\"true\"",
-                "aria-describedby=\"swimLevel-help swimLevel-error\""
+                "aria-describedby=\"swimLevel-error\""
         );
         assertElementHasAttributes(
                 html,
@@ -339,11 +384,10 @@ class ChildRegistrationWebIntegrationTest {
                 "입력 내용을 확인해 주세요. 오류가 표시된 항목을 수정한 뒤 다시 제출해 주세요.",
                 "id=\"childName-error\"",
                 "id=\"childStatus-error\"",
-                "id=\"swimLevel-help\"",
                 "id=\"swimLevel-error\"",
                 "id=\"parentMode-error\"",
                 "id=\"newParentEmail-error\""
-        );
+        ).doesNotContain("id=\"swimLevel-help\"");
     }
 
     @Test
@@ -398,6 +442,9 @@ class ChildRegistrationWebIntegrationTest {
         assertThat(registrationResult.getParentId()).isEqualTo(existingParent.getId());
         assertThat(result.getResponse().getContentAsString())
                 .contains(
+                        "href=\"/css/admin-app.css\"",
+                        "href=\"/css/admin-child.css\"",
+                        "child-result-surface",
                         "href=\"/admin/children\"",
                         "href=\"/admin/children/" + registrationResult.getChildId() + "\""
                 );
@@ -577,10 +624,12 @@ class ChildRegistrationWebIntegrationTest {
 
     @Test
     void tamperedSubmissionTokenIsRejectedBeforeAnyWrite() throws Exception {
+        // given: 관리자 등록 폼에서 발급된 제출 토큰을 변조한 요청
         RegistrationFlow flow = openAdminForm();
         String tamperedToken = tamper(flow.submissionToken());
 
-        mockMvc.perform(basePost(flow, tamperedToken)
+        // when: 유효한 학생·학부모 값과 변조 토큰을 함께 제출
+        MvcResult result = mockMvc.perform(basePost(flow, tamperedToken)
                         .param("childName", "토큰 변조 학생")
                         .param("childStatus", "ACTIVE")
                         .param("swimLevel", "YELLOW")
@@ -592,8 +641,21 @@ class ChildRegistrationWebIntegrationTest {
                 .andExpect(content().string(containsString(
                         "이미 처리했거나 만료된 등록 요청입니다."
                 )))
-                .andExpect(content().string(not(containsString("name=\"submissionToken\""))));
+                .andExpect(content().string(not(containsString("name=\"submissionToken\""))))
+                .andReturn();
 
+        // then: 저장 없이 통일된 stale 화면을 표시하고 불필요한 안내문은 렌더링하지 않음
+        assertThat(result.getResponse().getContentAsString())
+                .contains(
+                        "href=\"/css/admin-app.css\"",
+                        "href=\"/css/admin-child.css\"",
+                        "child-result-surface",
+                        "href=\"/admin/children\""
+                )
+                .doesNotContain(
+                        "중복 등록을 방지하기 위해 이전 입력은 다시 제출할 수 없습니다.",
+                        "class=\"button secondary\" href=\"/admin\""
+                );
         assertThat(childRepository.count()).isZero();
         assertThat(invitationRepository.count()).isZero();
         assertThat(appUserRepository.count()).isZero();
