@@ -11,14 +11,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -31,6 +34,8 @@ import static com.ssams.schedule.application.ScheduleValidationException.Reason.
 public class RecurringLessonOccurrenceService {
 
     private static final long MAX_QUERY_DAYS = 366;
+    private static final LocalDate MAX_SUPPORTED_DATE = LocalDate.of(9999, 12, 31);
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Seoul");
 
     private final RecurringLessonRepository lessonRepository;
     private final RecurringLessonParticipationRepository participationRepository;
@@ -179,10 +184,7 @@ public class RecurringLessonOccurrenceService {
                         occurrence.lessonId(),
                         occurrence.lessonDate()
                 ));
-                if ((exception == null
-                        || exception.getStatus()
-                        != RecurringLessonOccurrence.Status.CANCELLED)
-                        && !requiredClosureDates.contains(occurrence.lessonDate())
+                if (isEffectiveDate(occurrence.lessonDate(), exception, requiredClosureDates)
                         && periods.stream().anyMatch(
                                 period -> period.includes(occurrence.lessonDate())
                         )) {
@@ -190,19 +192,130 @@ public class RecurringLessonOccurrenceService {
                             occurrence,
                             exception
                     );
-                    result.add(new ChildLessonOccurrence(
-                            effective.lessonId(),
-                            effective.lessonDate(),
-                            effective.startTime(),
-                            lesson.getWeekdays().stream()
-                                    .sorted(Comparator.comparingInt(DayOfWeek::getValue))
-                                    .toList()
-                    ));
+                    result.add(toChildOccurrence(lesson, effective));
                 }
             }
         }
         result.sort(ChildLessonOccurrence.ORDER);
         return List.copyOf(result);
+    }
+
+    Optional<ChildLessonOccurrence> findNextForChild(long childId, Instant now) {
+        LocalDate today = now.atZone(BUSINESS_ZONE).toLocalDate();
+        List<RecurringLessonParticipation> participations = participationRepository
+                .findAllForChildOverlapping(childId, today, MAX_SUPPORTED_DATE);
+        if (participations.isEmpty()) {
+            return Optional.empty();
+        }
+        List<RecurringLesson> lessons = participations.stream()
+                .map(RecurringLessonParticipation::getRecurringLesson)
+                .distinct()
+                .toList();
+        Map<OccurrenceKey, RecurringLessonOccurrence> exceptions = findExceptions(
+                lessons,
+                today,
+                MAX_SUPPORTED_DATE
+        );
+        Set<LocalDate> closureDates = closureService
+                .findActiveBetween(today, MAX_SUPPORTED_DATE).stream()
+                .map(FacilityClosureService.ActiveClosure::closureDate)
+                .collect(Collectors.toSet());
+
+        return participations.stream()
+                .map(period -> nextForParticipation(period, today, now, exceptions, closureDates))
+                .flatMap(Optional::stream)
+                .min(ChildLessonOccurrence.ORDER);
+    }
+
+    private static Optional<ChildLessonOccurrence> nextForParticipation(
+            RecurringLessonParticipation participation,
+            LocalDate today,
+            Instant now,
+            Map<OccurrenceKey, RecurringLessonOccurrence> exceptions,
+            Set<LocalDate> closureDates
+    ) {
+        RecurringLesson lesson = participation.getRecurringLesson();
+        LocalDate firstDate = today;
+        if (lesson.getStartDate().isAfter(firstDate)) {
+            firstDate = lesson.getStartDate();
+        }
+        if (participation.getStartDate().isAfter(firstDate)) {
+            firstDate = participation.getStartDate();
+        }
+        LocalDate lastDate = MAX_SUPPORTED_DATE;
+        if (lesson.getEndDate() != null && lesson.getEndDate().isBefore(lastDate)) {
+            lastDate = lesson.getEndDate();
+        }
+        if (participation.getEndDate() != null
+                && participation.getEndDate().isBefore(lastDate)) {
+            lastDate = participation.getEndDate();
+        }
+        Set<DayOfWeek> weekdays = lesson.getWeekdays();
+        LocalDate date = nextScheduledDate(firstDate, lastDate, weekdays);
+        while (date != null) {
+            RecurringLessonOccurrence exception = exceptions.get(
+                    new OccurrenceKey(lesson.getId(), date)
+            );
+            if (isEffectiveDate(date, exception, closureDates)) {
+                LessonOccurrence effective = toEffectiveOccurrence(
+                        new LessonOccurrence(lesson.getId(), date, lesson.getStartTime()),
+                        exception
+                );
+                Instant effectiveStart = date.atTime(effective.startTime())
+                        .atZone(BUSINESS_ZONE).toInstant();
+                if (!effectiveStart.isBefore(now)) {
+                    return Optional.of(toChildOccurrence(lesson, effective));
+                }
+            }
+            if (!date.isBefore(lastDate)) {
+                break;
+            }
+            // Only stored cancellations/closures and a past start today can reject a candidate.
+            date = nextScheduledDate(date.plusDays(1), lastDate, weekdays);
+        }
+        return Optional.empty();
+    }
+
+    private static LocalDate nextScheduledDate(
+            LocalDate fromDate,
+            LocalDate lastDate,
+            Set<DayOfWeek> weekdays
+    ) {
+        if (fromDate.isAfter(lastDate)) {
+            return null;
+        }
+        int currentWeekday = fromDate.getDayOfWeek().getValue();
+        int daysUntilNext = weekdays.stream()
+                .mapToInt(weekday -> Math.floorMod(weekday.getValue() - currentWeekday, 7))
+                .min()
+                .orElseThrow();
+        return daysUntilNext > ChronoUnit.DAYS.between(fromDate, lastDate)
+                ? null
+                : fromDate.plusDays(daysUntilNext);
+    }
+
+    private static boolean isEffectiveDate(
+            LocalDate date,
+            RecurringLessonOccurrence exception,
+            Set<LocalDate> closureDates
+    ) {
+        return (exception == null
+                || exception.getStatus() != RecurringLessonOccurrence.Status.CANCELLED)
+                && !closureDates.contains(date);
+    }
+
+    private static ChildLessonOccurrence toChildOccurrence(
+            RecurringLesson lesson,
+            LessonOccurrence effective
+    ) {
+        return new ChildLessonOccurrence(
+                effective.lessonId(),
+                effective.lessonDate(),
+                effective.startTime(),
+                lesson.getWeekdays().stream()
+                        .sorted(Comparator.comparingInt(DayOfWeek::getValue))
+                        .toList()
+        );
     }
 
     private Set<LocalDate> activeClosureDates(LocalDate fromDate, LocalDate toDate) {
