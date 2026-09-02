@@ -23,11 +23,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
@@ -35,6 +37,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.stringContainsInOrder;
@@ -128,10 +131,16 @@ class AdminScheduleWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/admin/calendar"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
-                .andExpect(content().string(containsString("href=\"/css/admin-app.css\"")))
-                .andExpect(content().string(containsString("href=\"/css/admin-schedule.css\"")))
+                .andExpect(content().string(stringContainsInOrder(
+                        "href=\"/css/admin-app.css\"",
+                        "href=\"/css/schedule-calendar.css\"",
+                        "href=\"/css/admin-schedule.css\""
+                )))
                 .andExpect(content().string(containsString(
-                        "class=\"app-layout admin-app-page admin-schedule-page\""
+                        "class=\"app-layout admin-app-page admin-schedule-page schedule-calendar-page\""
+                )))
+                .andExpect(content().string(containsString(
+                        "class=\"card admin-calendar-card schedule-calendar-card\""
                 )))
                 .andExpect(content().string(containsString("수업 관리")))
                 .andExpect(content().string(containsString(
@@ -153,6 +162,12 @@ class AdminScheduleWebIntegrationTest {
                         "id=\"calendar-month-heading\"",
                         "href=\"/admin/schedule?date=2026-10-01\""
                 )))
+                .andExpect(content().string(containsString(
+                        "admin-calendar-month-navigation schedule-calendar-month-navigation"
+                )))
+                .andExpect(content().string(containsString(
+                        "admin-calendar-month-button schedule-calendar-month-button"
+                )))
                 .andExpect(content().string(stringContainsInOrder(
                         "class=\"admin-calendar-filter\"",
                         "class=\"admin-calendar-focus-date\"",
@@ -164,6 +179,24 @@ class AdminScheduleWebIntegrationTest {
                 .andExpect(content().string(containsString("data-calendar-filter=\"ALL\"")))
                 .andExpect(content().string(containsString(
                         "data-calendar-day-url=\"/admin/schedule?date=2026-09-10\""
+                )))
+                .andExpect(content().string(containsString(
+                        "admin-calendar-grid schedule-calendar-grid"
+                )))
+                .andExpect(content().string(containsString(
+                        "admin-calendar-weekdays schedule-calendar-weekdays"
+                )))
+                .andExpect(content().string(containsString(
+                        "admin-calendar-week schedule-calendar-week"
+                )))
+                .andExpect(content().string(containsString(
+                        "admin-calendar-day schedule-calendar-day"
+                )))
+                .andExpect(content().string(containsString(
+                        "admin-calendar-day-header schedule-calendar-day-header"
+                )))
+                .andExpect(content().string(containsString(
+                        "class=\"admin-calendar-day-number schedule-calendar-day-number\""
                 )))
                 .andExpect(content().string(containsString(
                         "data-calendar-closure-manage-url=\"/admin/schedule/closures?date=2026-09-10\""
@@ -234,6 +267,69 @@ class AdminScheduleWebIntegrationTest {
                         "href=\"/admin/schedule/events/new"
                 ))));
         verify(calendarService).findMonth(null);
+    }
+
+    @Test
+    @DisplayName("관리자 달력은 학부모 달력과 같은 격자와 모바일 날짜 표시 크기를 사용한다")
+    void calendarStylesShareParentVisualContract() throws Exception {
+        // given: 공통 달력 골격, 관리자 달력 상호작용, 관리 화면 규칙을 나눠 담은 CSS 리소스
+        String css = new ClassPathResource("static/css/schedule-calendar.css")
+                .getContentAsString(StandardCharsets.UTF_8);
+        String adminCss = new ClassPathResource("static/css/admin-schedule.css")
+                .getContentAsString(StandardCharsets.UTF_8);
+
+        // when: 관리자 전용 모바일 규칙과 파일 끝의 공통 모바일·390px 계약을 구분해 확인
+        int sharedMobileStart = css.lastIndexOf("@media (max-width: 767px)");
+        String adminMobile = css.substring(
+                css.indexOf("@media (max-width: 767px)"),
+                sharedMobileStart
+        );
+        String sharedMobile = css.substring(sharedMobileStart);
+        String narrow = css.substring(css.lastIndexOf("@media (max-width: 390px)"));
+
+        // then: 공통 CSS가 달력 골격을 소유하고 관리자는 버튼 우선순위·미리보기 공간과 관리 화면만 보완함
+        assertThat(css).contains(
+                ".schedule-calendar-card {\n    width: min(100%, 1180px);",
+                ".admin-app-page.admin-schedule-page .schedule-calendar-month-button {",
+                ".schedule-calendar-grid {\n    min-width: 0;\n    overflow: hidden;",
+                ".schedule-calendar-day {\n    min-width: 0;\n    min-height: 142px;",
+                ".schedule-calendar-day-number {\n    width: 36px;\n"
+                        + "    min-width: 36px;\n    height: 36px;\n    min-height: 36px;",
+                ".schedule-calendar-day.is-focused .schedule-calendar-day-number",
+                ".admin-calendar-day {\n    padding: 6px;",
+                ".admin-calendar-day-link:focus-visible {\n    outline: 3px solid var(--focus-ring-color);\n"
+                        + "    outline-offset: -3px;"
+        );
+        assertThat(adminMobile).contains(
+                ".schedule-calendar-day.admin-calendar-day {\n        min-height: 88px;",
+                ".admin-calendar-day-link {\n        width: 44px;\n"
+                        + "        min-width: 44px;\n        min-height: 44px;"
+        );
+        assertThat(sharedMobile).contains(
+                ".schedule-calendar-day {\n        min-height: 80px;",
+                ".schedule-calendar-day-number {\n        width: 34px;\n"
+                        + "        min-width: 34px;\n        height: 34px;\n        min-height: 34px;"
+        );
+        assertThat(narrow).contains(
+                ".schedule-calendar-day {\n        min-height: 76px;",
+                ".schedule-calendar-day.admin-calendar-day {\n        min-height: 84px;"
+        );
+        assertThat(adminCss).contains(
+                ".admin-schedule-page .calendar-management-card {",
+                ".admin-schedule-page .compact-schedule-facts {",
+                ".admin-schedule-page .calendar-occurrence-actions {",
+                ".admin-schedule-page .calendar-time-change-form {",
+                ".admin-schedule-page .calendar-closure-create-form {",
+                ".admin-schedule-page .calendar-closure-list {"
+        );
+        assertThat(css).doesNotContain(
+                ".calendar-management-card {",
+                ".compact-schedule-facts {",
+                ".calendar-occurrence-actions {",
+                ".calendar-time-change-form {",
+                ".calendar-closure-create-form {",
+                ".calendar-closure-list {"
+        );
     }
 
     private static CalendarMonth emptyMonth(LocalDate focusDate) {

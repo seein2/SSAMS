@@ -222,6 +222,7 @@ class LanguagePreferenceWebIntegrationTest {
     @ValueSource(strings = {
             "/login",
             "/parent/children/42",
+            "/parent/children/42/schedule?date=2026-09-15",
             "/admin/children",
             "/admin/children/new",
             "/admin/children/42",
@@ -286,6 +287,9 @@ class LanguagePreferenceWebIntegrationTest {
             "/\\evil.example/path",
             "/parent/../admin",
             "/parent/%2e%2e/admin",
+            "/parent/children/42/schedule",
+            "/parent/children/42/schedule?date=not-a-date",
+            "/parent/children/42/schedule?date=2026-09-15&next=https://evil.example",
             "/admin/children/not-a-number",
             "/admin/children/42/delete",
             "/admin/schedule?date=not-a-date",

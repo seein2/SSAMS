@@ -7,10 +7,10 @@
     <link rel="stylesheet" th:href="@{/css/admin-schedule.css}">
     <script defer th:src="@{/js/schedule/admin-calendar.js}"></script>
 </head>
-<body class="app-layout admin-app-page admin-schedule-page">
+<body class="app-layout admin-app-page admin-schedule-page schedule-calendar-page">
 <div th:replace="~{fragments/app-header :: appHeader(${scheduleCalendarReturnTo}, false, 'lesson-management', null)}"></div>
 <main class="page-shell calendar-page-shell">
-    <section class="card admin-calendar-card">
+    <section class="card admin-calendar-card schedule-calendar-card">
         <div class="admin-page-heading admin-calendar-heading">
             <div>
                 <h1 th:text="#{scheduleCalendar.heading}">일정 관리</h1>
@@ -32,14 +32,14 @@
         <th:block th:replace="~{fragments/admin-feedback :: messages(${scheduleSuccess}, ${scheduleError})}"></th:block>
 
         <div class="admin-calendar-toolbar">
-            <nav class="admin-calendar-month-navigation"
+            <nav class="admin-calendar-month-navigation schedule-calendar-month-navigation"
                  th:attr="aria-label=#{scheduleCalendar.monthNavigation}">
-                <a class="button secondary compact-button admin-calendar-month-button"
+                <a class="button secondary compact-button admin-calendar-month-button schedule-calendar-month-button"
                    th:href="@{/admin/schedule(date=${calendar.previousMonthDate})}"
                    th:attr="aria-label=#{scheduleCalendar.previousMonth}">‹</a>
                 <h2 id="calendar-month-heading"
                     th:text="${#temporals.format(calendar.displayMonth.atDay(1), #messages.msg('scheduleCalendar.monthPattern'))}">2026년 8월</h2>
-                <a class="button secondary compact-button admin-calendar-month-button"
+                <a class="button secondary compact-button admin-calendar-month-button schedule-calendar-month-button"
                    th:href="@{/admin/schedule(date=${calendar.nextMonthDate})}"
                    th:attr="aria-label=#{scheduleCalendar.nextMonth}">›</a>
             </nav>
@@ -65,9 +65,9 @@
                th:text="#{scheduleCalendar.today}">오늘</a>
         </div>
 
-        <div class="admin-calendar-grid" role="region"
+        <div class="admin-calendar-grid schedule-calendar-grid" role="region"
              aria-labelledby="calendar-month-heading">
-            <div class="admin-calendar-weekdays">
+            <div class="admin-calendar-weekdays schedule-calendar-weekdays">
                 <span class="is-sunday" th:text="#{scheduleCalendar.weekday.SUNDAY}">일</span>
                 <span th:text="#{scheduleCalendar.weekday.MONDAY}">월</span>
                 <span th:text="#{scheduleCalendar.weekday.TUESDAY}">화</span>
@@ -77,8 +77,8 @@
                 <span class="is-saturday" th:text="#{scheduleCalendar.weekday.SATURDAY}">토</span>
             </div>
 
-            <div class="admin-calendar-week" th:each="week : ${calendar.weeks}">
-                <article class="admin-calendar-day" th:each="day : ${week.days}"
+            <div class="admin-calendar-week schedule-calendar-week" th:each="week : ${calendar.weeks}">
+                <article class="admin-calendar-day schedule-calendar-day" th:each="day : ${week.days}"
                          th:classappend="${(!day.inDisplayMonth ? ' is-outside-month' : '')
                              + (day.today ? ' is-today' : '')
                              + (day.focused ? ' is-focused' : '')
@@ -89,11 +89,12 @@
                                   data-calendar-day-label=${#temporals.format(day.date, #messages.msg('scheduleCalendar.dateFullPattern'))},
                                   data-calendar-focus-label=${#temporals.format(day.date, #messages.msg('scheduleCalendar.focusDatePattern'))},
                                   data-calendar-closure-manage-url=@{/admin/schedule/closures(date=${day.date})}">
-                    <header class="admin-calendar-day-header">
+                    <header class="admin-calendar-day-header schedule-calendar-day-header">
                         <a class="admin-calendar-day-link"
                            th:href="@{/admin/schedule(date=${day.date})}"
                            th:attr="aria-label=#{scheduleCalendar.selectDate(${#temporals.format(day.date, #messages.msg('scheduleCalendar.dateFullPattern'))})}">
-                            <time th:datetime="${day.date}"
+                            <time class="admin-calendar-day-number schedule-calendar-day-number"
+                                  th:datetime="${day.date}"
                                   th:text="${#temporals.format(day.date, 'd')}">30</time>
                             <span class="admin-calendar-mobile-date"
                                   th:text="${#temporals.format(day.date, #messages.msg('scheduleCalendar.mobileDatePattern'))}">8월 30일 일요일</span>

@@ -779,7 +779,7 @@ class ScheduleEventServiceIntegrationTest {
     }
 
     @Test
-    void selectedEventExcludesInactiveChildWhileFutureButKeepsPastHistory() {
+    void selectedEventKeepsExplicitTargetRegardlessOfCurrentChildStatus() {
         // given: 선택 일정의 대상으로 저장된 뒤 INACTIVE가 된 학생과 미래 일정
         Child child = saveChild("선택 이력 보존 학생", ChildStatus.ACTIVE);
         long eventId = eventService.create(command(
@@ -796,8 +796,8 @@ class ScheduleEventServiceIntegrationTest {
         setEventStartAt(eventId, "2026-09-09 23:30:00.000000");
         List<Long> pastIds = eventIdsFor(child);
 
-        // then: 미래 일정에서는 제외하고 이미 지난 일정의 선택 대상 이력은 유지
-        assertThat(futureIds).isEmpty();
+        // then: SELECTED 명시 관계는 미래·과거 모두 현재 학생 상태로 다시 계산하지 않음
+        assertThat(futureIds).containsExactly(eventId);
         assertThat(pastIds).containsExactly(eventId);
     }
 

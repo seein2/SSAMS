@@ -165,9 +165,18 @@ class AdminFacilityClosureWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/admin/closures"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
-                .andExpect(content().string(containsString("href=\"/css/admin-app.css\"")))
-                .andExpect(content().string(containsString("href=\"/css/admin-schedule.css\"")))
+                .andExpect(content().string(stringContainsInOrder(
+                        "href=\"/css/admin-app.css\"",
+                        "href=\"/css/schedule-calendar.css\"",
+                        "href=\"/css/admin-schedule.css\""
+                )))
                 .andExpect(content().string(containsString("2026년 9월")))
+                .andExpect(content().string(containsString(
+                        "admin-calendar-month-navigation schedule-calendar-month-navigation"
+                )))
+                .andExpect(content().string(containsString(
+                        "admin-calendar-month-button schedule-calendar-month-button"
+                )))
                 .andExpect(content().string(containsString(
                         "href=\"/admin/schedule/closures?date=2026-08-01\""
                 )))

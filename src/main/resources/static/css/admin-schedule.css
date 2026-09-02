@@ -636,3 +636,204 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.admin-schedule-page .calendar-management-card {
+    width: min(100%, 1060px);
+    margin: 0 auto;
+    padding: var(--space-section);
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-panel);
+    background: var(--admin-surface);
+    box-shadow: none;
+}
+
+.admin-schedule-page .compact-schedule-facts {
+    margin-top: 18px;
+}
+
+.admin-schedule-page .calendar-occurrence-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: end;
+    margin-top: 18px;
+}
+
+.admin-schedule-page .calendar-time-change-form {
+    display: grid;
+    grid-template-columns: minmax(130px, 180px) auto;
+    gap: 8px;
+    align-items: end;
+}
+
+.admin-schedule-page .calendar-time-change-form label {
+    grid-column: 1 / -1;
+}
+
+.admin-schedule-page .calendar-closure-create-form {
+    display: grid;
+    grid-template-columns: minmax(160px, 0.75fr) minmax(220px, 1.5fr) auto;
+    gap: 12px;
+    align-items: end;
+    margin-top: 18px;
+    padding: 18px;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-control);
+    background: var(--admin-surface-soft);
+}
+
+.admin-schedule-page .calendar-closure-create-form > div {
+    display: grid;
+    gap: 7px;
+}
+
+.admin-schedule-page .calendar-closure-list {
+    display: grid;
+    gap: 10px;
+    margin: 18px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.admin-schedule-page .calendar-closure-list > li {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 12px;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-control);
+    background: var(--admin-surface);
+}
+
+.admin-schedule-page .calendar-closure-edit-form {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    grid-template-columns: minmax(145px, 0.65fr) minmax(180px, 1.35fr);
+    gap: 8px;
+    align-items: center;
+}
+
+.admin-schedule-page .calendar-closure-list > li > div.calendar-closure-edit-form {
+    grid-template-columns: minmax(145px, 0.65fr) minmax(180px, 1.35fr) auto;
+}
+
+.admin-schedule-page .calendar-closure-row-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+}
+
+.admin-schedule-page .calendar-closure-row-actions form {
+    margin: 0;
+}
+
+.admin-schedule-page .calendar-closure-return {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 24px;
+    padding-top: 18px;
+    border-top: 1px solid var(--admin-border);
+}
+
+@media (max-width: 900px) {
+    .admin-schedule-page .calendar-closure-create-form {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 767px) {
+    .admin-schedule-page .calendar-management-card {
+        padding: 18px 12px;
+        border: 1px solid var(--admin-border);
+        border-radius: var(--radius-panel);
+        box-shadow: none;
+    }
+
+    .admin-schedule-page .calendar-occurrence-actions,
+    .admin-schedule-page .calendar-occurrence-actions form,
+    .admin-schedule-page .calendar-occurrence-actions .button,
+    .admin-schedule-page .calendar-time-change-form,
+    .admin-schedule-page .calendar-closure-create-form {
+        width: 100%;
+    }
+
+    .admin-schedule-page .calendar-occurrence-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .admin-schedule-page .calendar-time-change-form {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-schedule-page .calendar-closure-create-form {
+        padding: 16px 12px;
+    }
+
+    .admin-schedule-page .calendar-closure-list > li {
+        width: 100%;
+        display: grid;
+        grid-template-columns: minmax(116px, 0.85fr) minmax(0, 1.15fr);
+        gap: 6px;
+        align-items: center;
+        padding: 10px 8px;
+    }
+
+    .admin-schedule-page .calendar-closure-list > li > form.calendar-closure-edit-form {
+        width: 100%;
+        grid-column: 1 / -1;
+        grid-template-columns: minmax(116px, 0.85fr) minmax(0, 1.15fr);
+        gap: 6px;
+    }
+
+    .admin-schedule-page .calendar-closure-edit-form input {
+        min-width: 0;
+        min-height: var(--control-compact-size);
+        padding: 7px 6px;
+    }
+
+    .admin-schedule-page .calendar-closure-row-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+        gap: 6px;
+    }
+
+    .admin-schedule-page .calendar-closure-row-actions .button {
+        width: auto;
+        min-width: 48px;
+        min-height: var(--control-compact-size);
+        padding: 6px 10px;
+        font-size: var(--font-size-caption);
+    }
+
+    .admin-schedule-page .calendar-closure-list > li > div.calendar-closure-edit-form {
+        width: 100%;
+        grid-column: 1 / -1;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 8px;
+    }
+
+    .admin-schedule-page .calendar-closure-return {
+        margin-top: 20px;
+        padding-top: 14px;
+    }
+
+    .admin-schedule-page .calendar-closure-return .button {
+        width: auto;
+    }
+}
+
+@media (max-width: 480px) {
+    .admin-schedule-page .calendar-closure-list > li,
+    .admin-schedule-page .calendar-closure-list > li > form.calendar-closure-edit-form {
+        grid-template-columns: minmax(124px, 0.92fr) minmax(0, 1.08fr);
+    }
+}
+
+@media (max-width: 390px) {
+    .admin-schedule-page .calendar-closure-list > li > form.calendar-closure-edit-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
