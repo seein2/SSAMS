@@ -13,10 +13,12 @@ import com.ssams.schedule.application.ParentScheduleCalendarService.CalendarEntr
 import com.ssams.schedule.application.ParentScheduleCalendarService.CalendarMonth;
 import com.ssams.schedule.domain.FacilityClosure;
 import com.ssams.schedule.domain.RecurringLesson;
+import com.ssams.schedule.domain.RecurringLessonAttendance;
 import com.ssams.schedule.domain.RecurringLessonOccurrence;
 import com.ssams.schedule.domain.RecurringLessonParticipation;
 import com.ssams.schedule.domain.ScheduleEvent;
 import com.ssams.schedule.repository.FacilityClosureRepository;
+import com.ssams.schedule.repository.RecurringLessonAttendanceRepository;
 import com.ssams.schedule.repository.RecurringLessonOccurrenceRepository;
 import com.ssams.schedule.repository.RecurringLessonParticipationRepository;
 import com.ssams.schedule.repository.RecurringLessonRepository;
@@ -90,6 +92,9 @@ class ParentScheduleCalendarServiceIntegrationTest {
     RecurringLessonOccurrenceRepository occurrenceRepository;
 
     @Autowired
+    RecurringLessonAttendanceRepository attendanceRepository;
+
+    @Autowired
     FacilityClosureRepository closureRepository;
 
     @Autowired
@@ -110,6 +115,7 @@ class ParentScheduleCalendarServiceIntegrationTest {
         jdbcTemplate.update("DELETE FROM schedule_event");
         jdbcTemplate.update("DELETE FROM facility_closure");
         jdbcTemplate.update("DELETE FROM holiday_sync_state");
+        jdbcTemplate.update("DELETE FROM recurring_lesson_attendance");
         jdbcTemplate.update("DELETE FROM recurring_lesson_occurrence");
         jdbcTemplate.update("DELETE FROM recurring_lesson_participation");
         jdbcTemplate.update("DELETE FROM recurring_lesson_weekday");
@@ -390,6 +396,74 @@ class ParentScheduleCalendarServiceIntegrationTest {
                         "등록 전 시작 일정",
                         "숨긴 선택 일정"
                 );
+    }
+
+    @Test
+    @DisplayName("정규수업에는 선택 자녀의 출석 상태만 병합하고 개별 일정은 제외한다")
+    void regularLessonsExposeOnlySelectedChildAttendance() {
+        // given: 같은 정규수업의 선택 자녀는 출석, 형제 자녀는 결석이고 선택 자녀의 개별 일정도 존재함
+        AppUser parent = saveActiveParent("parent.attendance", "출석 조회 학부모");
+        Child selectedChild = saveChild(parent, "선택 학생", ChildStatus.ACTIVE);
+        Child sibling = saveChild(parent, "형제 학생", ChildStatus.ACTIVE);
+        RecurringLesson lesson = saveLesson(
+                selectedChild,
+                Set.of(DayOfWeek.MONDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 9, 30),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 9, 30)
+        );
+        participationRepository.saveAndFlush(RecurringLessonParticipation.create(
+                lesson,
+                sibling.getId(),
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 9, 30)
+        ));
+        LocalDate attendedDate = LocalDate.of(2026, 9, 7);
+        RecurringLessonOccurrence occurrence = occurrenceRepository.saveAndFlush(
+                RecurringLessonOccurrence.create(lesson, attendedDate)
+        );
+        attendanceRepository.saveAndFlush(RecurringLessonAttendance.create(
+                occurrence,
+                selectedChild.getId(),
+                RecurringLessonAttendance.Status.PRESENT
+        ));
+        attendanceRepository.saveAndFlush(RecurringLessonAttendance.create(
+                occurrence,
+                sibling.getId(),
+                RecurringLessonAttendance.Status.ABSENT
+        ));
+        saveSelectedEvent(
+                "출석 비대상 일정",
+                attendedDate,
+                LocalTime.of(19, 0),
+                selectedChild.getId(),
+                false
+        );
+
+        // when: 학부모가 선택 자녀의 9월 일정을 조회
+        CalendarMonth calendar = calendarService.findMonth(
+                parent.getId(),
+                selectedChild.getId(),
+                attendedDate
+        );
+
+        // then: 해당 수업은 출석, 다음 수업은 미입력이고 형제의 결석과 개별 일정에는 출석 상태가 노출되지 않음
+        assertThat(day(calendar, attendedDate).entries())
+                .extracting(CalendarEntry::kind, CalendarEntry::attendanceState)
+                .containsExactly(
+                        tuple(ParentScheduleCalendarService.EntryKind.REGULAR,
+                                AttendanceState.PRESENT),
+                        tuple(ParentScheduleCalendarService.EntryKind.EVENT, null)
+                );
+        assertThat(day(calendar, LocalDate.of(2026, 9, 14)).entries())
+                .singleElement()
+                .extracting(CalendarEntry::attendanceState)
+                .isEqualTo(AttendanceState.UNRECORDED);
+        assertThat(allEntries(calendar))
+                .extracting(CalendarEntry::attendanceState)
+                .doesNotContain(AttendanceState.ABSENT);
     }
 
     @Test

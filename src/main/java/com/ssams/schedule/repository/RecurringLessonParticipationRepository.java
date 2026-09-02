@@ -74,4 +74,17 @@ public interface RecurringLessonParticipationRepository
             @Param("toDate") LocalDate toDate
     );
 
+    @Query("""
+            SELECT participation
+            FROM RecurringLessonParticipation participation
+            WHERE participation.recurringLesson.id = :lessonId
+              AND participation.startDate <= :lessonDate
+              AND (participation.endDate IS NULL OR participation.endDate >= :lessonDate)
+            ORDER BY participation.childId, participation.id
+            """)
+    List<RecurringLessonParticipation> findAllIncludedOnDate(
+            @Param("lessonId") Long lessonId,
+            @Param("lessonDate") LocalDate lessonDate
+    );
+
 }

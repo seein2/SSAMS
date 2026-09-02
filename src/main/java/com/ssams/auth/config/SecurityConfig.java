@@ -66,6 +66,8 @@ public class SecurityConfig {
 					"/css/**", "/js/**", "/images/**", "/favicon.ico",
 					"/actuator/health", "/actuator/health/**"
 				).permitAll()
+				.requestMatchers("/attendance", "/attendance/**")
+					.hasAnyRole("ADMIN", "COACH")
 				.requestMatchers("/admin", "/admin/**").hasRole("ADMIN")
 				.requestMatchers("/coach", "/coach/**").hasAnyRole("ADMIN", "COACH")
 				.requestMatchers("/parent", "/parent/**").hasRole("PARENT")

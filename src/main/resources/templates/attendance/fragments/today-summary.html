@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="todaySummary(attendanceToday)">
+    <div class="attendance-summary-header">
+        <div>
+            <h2 id="attendance-today-heading" th:text="#{attendance.home.heading}">출석관리</h2>
+            <p class="attendance-summary-date">
+                <time th:datetime="${attendanceToday.date}"
+                      th:text="${#temporals.format(attendanceToday.date, #messages.msg('attendance.home.datePattern'))}">
+                    2026년 9월 2일 수요일
+                </time>
+            </p>
+        </div>
+    </div>
+
+    <p class="attendance-summary-empty" th:if="${#lists.isEmpty(attendanceToday.lessons)}"
+       th:text="#{attendance.home.noLesson}">
+        오늘 출석을 입력할 정규수업이 없습니다.
+    </p>
+
+    <div class="attendance-summary-list" th:unless="${#lists.isEmpty(attendanceToday.lessons)}">
+        <article class="attendance-summary-lesson" th:each="lesson : ${attendanceToday.lessons}">
+            <p class="attendance-summary-time"
+               th:text="#{attendance.home.lessonTime(${#temporals.format(lesson.effectiveStartTime, 'HH:mm')})}">
+                16:00 수업
+            </p>
+            <dl class="attendance-counts">
+                <div class="attendance-count">
+                    <dt th:text="#{attendance.count.PRESENT}">출석</dt>
+                    <dd th:text="${lesson.presentCount}">0</dd>
+                </div>
+                <div class="attendance-count">
+                    <dt th:text="#{attendance.count.ABSENT}">결석</dt>
+                    <dd th:text="${lesson.absentCount}">0</dd>
+                </div>
+                <div class="attendance-count">
+                    <dt th:text="#{attendance.count.UNRECORDED}">미입력</dt>
+                    <dd th:text="${lesson.unrecordedCount}">30</dd>
+                </div>
+            </dl>
+            <a class="button primary attendance-summary-action"
+               th:href="@{/attendance/lessons/{lessonId}/occurrences/{lessonDate}(lessonId=${lesson.lessonId},lessonDate=${lesson.lessonDate})}"
+               th:text="${lesson.unrecordedCount == 0
+                   ? #messages.msg('attendance.home.review')
+                   : (lesson.unrecordedCount == lesson.totalCount
+                       ? #messages.msg('attendance.home.start')
+                       : #messages.msg('attendance.home.continue'))}">
+                출석 입력
+            </a>
+        </article>
+    </div>
+</th:block>
+</body>
+</html>

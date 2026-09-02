@@ -27,6 +27,11 @@ public interface RecurringLessonOccurrenceRepository
             @Param("lessonDate") LocalDate lessonDate
     );
 
+    Optional<RecurringLessonOccurrence> findByRecurringLesson_IdAndLessonDate(
+            Long lessonId,
+            LocalDate lessonDate
+    );
+
     @Query("""
             SELECT occurrence
             FROM RecurringLessonOccurrence occurrence

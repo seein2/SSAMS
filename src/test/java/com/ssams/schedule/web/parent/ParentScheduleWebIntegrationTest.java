@@ -15,6 +15,7 @@ import com.ssams.child.domain.SwimLevel;
 import com.ssams.global.i18n.LanguageSession;
 import com.ssams.global.i18n.LocalizedMessages;
 import com.ssams.global.web.SafeHtmlNotFoundForwarder;
+import com.ssams.schedule.application.AttendanceState;
 import com.ssams.schedule.application.ParentScheduleCalendarService;
 import com.ssams.schedule.application.ParentScheduleCalendarService.CalendarDay;
 import com.ssams.schedule.application.ParentScheduleCalendarService.CalendarEntry;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -250,7 +252,7 @@ class ParentScheduleWebIntegrationTest {
         // given: 공식·자체 휴관과 실제 시간이 반영된 수업, HTML 형태 제목의 일정
 
         // when: PARENT가 해당 날짜의 월간 일정을 조회
-        // then: 셀 전체 링크와 모달에 휴관명·반복요일·실제 시간만 표시하고 민감한 관리 정보는 숨김
+        // then: 셀 전체 링크와 모달에 휴관명·반복요일·실제 시간·출석 결과를 표시하고 민감한 관리 정보는 숨김
         mockMvc.perform(get(PATH)
                         .queryParam("date", FOCUS_DATE.toString())
                         .locale(Locale.KOREAN)
@@ -272,6 +274,7 @@ class ParentScheduleWebIntegrationTest {
                         "월",
                         "수",
                         "18:00",
+                        "출석",
                         "일정",
                         "&lt;script&gt;대회&lt;/script&gt;",
                         "19:00"
@@ -303,6 +306,39 @@ class ParentScheduleWebIntegrationTest {
                 .andExpect(content().string(not(containsString("resourceId"))))
                 .andExpect(content().string(not(containsString("lessonId"))));
         verify(calendarService).findMonth(PARENT_ID, CHILD_ID, FOCUS_DATE);
+    }
+
+    @ParameterizedTest(name = "[{index}] 출석 상태 {0}")
+    @EnumSource(AttendanceState.class)
+    @DisplayName("학부모 수업 상세는 출석·결석 결과만 표시하고 미입력 및 개별 일정의 배지는 숨긴다")
+    void attendanceBadgeOnlyRendersRecordedLessonState(AttendanceState attendanceState) throws Exception {
+        // given: 각 출석 상태의 정규수업과 출석 대상이 아닌 개별 일정이 있는 날짜
+        when(calendarService.findMonth(PARENT_ID, CHILD_ID, FOCUS_DATE))
+                .thenReturn(populatedCalendar(attendanceState));
+
+        // when: 학부모가 해당 날짜의 일정 상세를 조회
+        String body = mockMvc.perform(get(PATH)
+                        .queryParam("date", FOCUS_DATE.toString())
+                        .locale(Locale.KOREAN)
+                        .with(user(parentPrincipal)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // then: 입력된 수업만 결과 한 단어를 표시하고 미입력·공통 라벨·개별 일정의 배지는 없음
+        assertThat(body).doesNotContain("출석 상태", "미입력");
+        long badgeCount = Pattern.compile("class=\"parent-schedule-attendance(?:\\s[^\"]*)?\"")
+                .matcher(body).results().count();
+        if (attendanceState == AttendanceState.UNRECORDED) {
+            assertThat(badgeCount).isZero();
+        } else {
+            String expectedLabel = attendanceState == AttendanceState.PRESENT ? "출석" : "결석";
+            assertThat(badgeCount).isEqualTo(1);
+            assertThat(body).containsPattern(
+                    "<span class=\"parent-schedule-attendance\\s+is-"
+                            + attendanceState.name().toLowerCase(Locale.ROOT)
+                            + "\"[^>]*>\\s*<strong>" + expectedLabel + "</strong>\\s*</span>"
+            );
+        }
     }
 
     @Test
@@ -436,6 +472,10 @@ class ParentScheduleWebIntegrationTest {
     }
 
     private static CalendarMonth populatedCalendar() {
+        return populatedCalendar(AttendanceState.PRESENT);
+    }
+
+    private static CalendarMonth populatedCalendar(AttendanceState attendanceState) {
         List<Closure> closures = List.of(
                 new Closure("추석"),
                 new Closure("시설 보수")
@@ -446,14 +486,16 @@ class ParentScheduleWebIntegrationTest {
                         null,
                         new LessonLabel(List.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)),
                         FOCUS_DATE,
-                        LocalTime.of(18, 0)
+                        LocalTime.of(18, 0),
+                        attendanceState
                 ),
                 new CalendarEntry(
                         EntryKind.EVENT,
                         "<script>대회</script>",
                         null,
                         FOCUS_DATE,
-                        LocalTime.of(19, 0)
+                        LocalTime.of(19, 0),
+                        null
                 )
         );
         CalendarDay focusedDay = new CalendarDay(

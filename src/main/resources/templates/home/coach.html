@@ -1,17 +1,28 @@
 <!DOCTYPE html>
 <html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{coach.home.title}">강사 홈</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/attendance.css}">
 </head>
-<body class="app-layout">
+<body class="app-layout admin-app-page">
 <div th:replace="~{fragments/app-header :: appHeader('/coach', false, 'coach-home', null)}"></div>
 <main class="page-shell">
-    <section class="card">
-        <h1 th:text="#{coach.home.heading}">강사 화면</h1>
-        <p class="lead" th:text="#{coach.home.description}">강사 업무 화면입니다.</p>
+    <section class="admin-dashboard-page">
+        <div class="admin-page-heading">
+            <div>
+                <h1 th:text="#{coach.home.heading}">강사 화면</h1>
+                <p class="attendance-register-help" th:text="#{coach.home.description}">
+                    강사 업무 화면입니다.
+                </p>
+            </div>
+        </div>
+        <div class="coach-dashboard-content">
+            <section class="admin-dashboard-card attendance-summary-card"
+                     aria-labelledby="attendance-today-heading">
+                <th:block th:replace="~{attendance/fragments/today-summary :: todaySummary(${attendanceToday})}"></th:block>
+            </section>
+        </div>
     </section>
 </main>
 </body>

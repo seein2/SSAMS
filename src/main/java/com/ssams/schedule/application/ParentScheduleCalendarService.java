@@ -33,6 +33,7 @@ public class ParentScheduleCalendarService {
 
     private final ParentChildDashboardService dashboardService;
     private final RecurringLessonOccurrenceService lessonOccurrenceService;
+    private final RecurringLessonAttendanceService attendanceService;
     private final ScheduleEventService eventService;
     private final FacilityClosureService closureService;
     private final Clock clock;
@@ -40,12 +41,14 @@ public class ParentScheduleCalendarService {
     public ParentScheduleCalendarService(
             ParentChildDashboardService dashboardService,
             RecurringLessonOccurrenceService lessonOccurrenceService,
+            RecurringLessonAttendanceService attendanceService,
             ScheduleEventService eventService,
             FacilityClosureService closureService,
             Clock clock
     ) {
         this.dashboardService = dashboardService;
         this.lessonOccurrenceService = lessonOccurrenceService;
+        this.attendanceService = attendanceService;
         this.eventService = eventService;
         this.closureService = closureService;
         this.clock = clock;
@@ -126,6 +129,12 @@ public class ParentScheduleCalendarService {
         Set<LocalDate> closureDates = activeClosures.stream()
                 .map(FacilityClosureService.ActiveClosure::closureDate)
                 .collect(java.util.stream.Collectors.toCollection(HashSet::new));
+        Map<RecurringLessonAttendanceService.LessonDateKey, AttendanceState>
+                attendanceByLessonDate = attendanceService.findForChild(
+                        childId,
+                        fromDate,
+                        toDate
+                );
 
         List<SortableEntry> entries = new ArrayList<>();
         lessonOccurrenceService.findForChildWithRule(
@@ -134,7 +143,16 @@ public class ParentScheduleCalendarService {
                         toDate,
                         closureDates
                 )
-                .forEach(occurrence -> entries.add(SortableEntry.regular(occurrence)));
+                .forEach(occurrence -> entries.add(SortableEntry.regular(
+                        occurrence,
+                        attendanceByLessonDate.getOrDefault(
+                                new RecurringLessonAttendanceService.LessonDateKey(
+                                        occurrence.lessonId(),
+                                        occurrence.lessonDate()
+                                ),
+                                AttendanceState.UNRECORDED
+                        )
+                )));
         eventService.findForChild(childId, fromDate, toDate)
                 .forEach(event -> entries.add(SortableEntry.event(event)));
         entries.sort(SortableEntry.ORDER);
@@ -317,7 +335,8 @@ public class ParentScheduleCalendarService {
             String title,
             LessonLabel lessonLabel,
             LocalDate date,
-            LocalTime time
+            LocalTime time,
+            AttendanceState attendanceState
     ) {
 
         @Override
@@ -345,7 +364,8 @@ public class ParentScheduleCalendarService {
             LessonLabel lessonLabel,
             LocalDate date,
             LocalTime time,
-            long sourceId
+            long sourceId,
+            AttendanceState attendanceState
     ) {
 
         private static final Comparator<SortableEntry> ORDER = Comparator
@@ -355,7 +375,8 @@ public class ParentScheduleCalendarService {
                 .thenComparingLong(SortableEntry::sourceId);
 
         private static SortableEntry regular(
-                RecurringLessonOccurrenceService.ChildLessonOccurrence occurrence
+                RecurringLessonOccurrenceService.ChildLessonOccurrence occurrence,
+                AttendanceState attendanceState
         ) {
             return new SortableEntry(
                     EntryKind.REGULAR,
@@ -363,7 +384,8 @@ public class ParentScheduleCalendarService {
                     new LessonLabel(occurrence.weekdays()),
                     occurrence.lessonDate(),
                     occurrence.startTime(),
-                    occurrence.lessonId()
+                    occurrence.lessonId(),
+                    attendanceState
             );
         }
 
@@ -374,12 +396,20 @@ public class ParentScheduleCalendarService {
                     null,
                     event.eventDate(),
                     event.startTime(),
-                    event.id()
+                    event.id(),
+                    null
             );
         }
 
         private CalendarEntry toCalendarEntry() {
-            return new CalendarEntry(kind, title, lessonLabel, date, time);
+            return new CalendarEntry(
+                    kind,
+                    title,
+                    lessonLabel,
+                    date,
+                    time,
+                    attendanceState
+            );
         }
     }
 

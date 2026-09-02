@@ -248,6 +248,31 @@
     font-weight: 700;
 }
 
+.parent-schedule-attendance {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    color: var(--app-muted);
+    background: var(--app-surface-soft);
+    font-size: var(--font-size-caption);
+}
+
+.parent-schedule-attendance strong {
+    color: inherit;
+}
+
+.parent-schedule-attendance.is-present {
+    color: var(--app-success);
+    background: var(--app-success-soft);
+}
+
+.parent-schedule-attendance.is-absent {
+    color: var(--app-danger);
+    background: var(--app-danger-soft);
+}
+
 .parent-calendar-day-dialog {
     position: fixed;
     inset: 0;

@@ -3,6 +3,7 @@
 <head>
     <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{admin.home.title}">관리자 홈</title>
+    <link rel="stylesheet" th:href="@{/css/attendance.css}">
 </head>
 <body class="app-layout admin-app-page">
 <div th:replace="~{fragments/app-header :: appHeader('/admin', false, 'admin-home', null)}"></div>
@@ -71,9 +72,9 @@
                 </ul>
             </section>
 
-            <section class="admin-dashboard-card" aria-labelledby="admin-attendance-heading">
-                <h2 id="admin-attendance-heading"
-                    th:text="#{admin.home.attendanceManagement}">출석관리</h2>
+            <section class="admin-dashboard-card attendance-summary-card"
+                     aria-labelledby="attendance-today-heading">
+                <th:block th:replace="~{attendance/fragments/today-summary :: todaySummary(${attendanceToday})}"></th:block>
             </section>
         </div>
     </section>

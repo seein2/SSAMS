@@ -64,6 +64,9 @@ public class LanguageController {
     private static final Pattern ADMIN_SCHEDULE_CLOSURE_PATH = Pattern.compile(
             "/admin/schedule/closures\\?date=\\d{4}-\\d{2}-\\d{2}"
     );
+    private static final Pattern ATTENDANCE_REGISTER_PATH = Pattern.compile(
+            "/attendance/lessons/[1-9][0-9]{0,18}/occurrences/\\d{4}-\\d{2}-\\d{2}"
+    );
 
     private final LanguageSession languageSession;
     private final AccountLanguagePreferenceService preferenceService;
@@ -117,6 +120,7 @@ public class LanguageController {
                 || RECURRING_LESSON_DATE_PATH.matcher(returnTo).matches()
                 || ADMIN_SCHEDULE_CLOSURE_PATH.matcher(returnTo).matches()
                 || ADMIN_SCHEDULE_PATH.matcher(returnTo).matches()
+                || ATTENDANCE_REGISTER_PATH.matcher(returnTo).matches()
                 || SCHEDULE_EVENT_CREATE_PATH.matcher(returnTo).matches()
                 || SCHEDULE_EVENT_PATH.matcher(returnTo).matches()) {
             return returnTo;

@@ -3,6 +3,7 @@ package com.ssams.schedule.application;
 import com.ssams.schedule.domain.RecurringLesson;
 import com.ssams.schedule.domain.RecurringLessonOccurrence;
 import com.ssams.schedule.domain.RecurringLessonParticipation;
+import com.ssams.schedule.repository.RecurringLessonAttendanceRepository;
 import com.ssams.schedule.repository.RecurringLessonOccurrenceRepository;
 import com.ssams.schedule.repository.RecurringLessonParticipationRepository;
 import com.ssams.schedule.repository.RecurringLessonRepository;
@@ -22,6 +23,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.ENDED_RULE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.ATTENDANCE_EXISTS;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_OCCURRENCE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_RULE;
 
@@ -33,17 +35,20 @@ public class RecurringLessonOccurrenceService {
     private final RecurringLessonRepository lessonRepository;
     private final RecurringLessonParticipationRepository participationRepository;
     private final RecurringLessonOccurrenceRepository occurrenceRepository;
+    private final RecurringLessonAttendanceRepository attendanceRepository;
     private final FacilityClosureService closureService;
 
     public RecurringLessonOccurrenceService(
             RecurringLessonRepository lessonRepository,
             RecurringLessonParticipationRepository participationRepository,
             RecurringLessonOccurrenceRepository occurrenceRepository,
+            RecurringLessonAttendanceRepository attendanceRepository,
             FacilityClosureService closureService
     ) {
         this.lessonRepository = lessonRepository;
         this.participationRepository = participationRepository;
         this.occurrenceRepository = occurrenceRepository;
+        this.attendanceRepository = attendanceRepository;
         this.closureService = closureService;
     }
 
@@ -52,6 +57,9 @@ public class RecurringLessonOccurrenceService {
         RecurringLesson lesson = lockActiveLesson(lessonId);
         requireScheduledDate(lesson, lessonDate);
         RecurringLessonOccurrence occurrence = findOrCreate(lesson, lessonDate);
+        if (hasAttendance(occurrence)) {
+            throw new ScheduleValidationException(ATTENDANCE_EXISTS);
+        }
         occurrence.cancel();
         occurrenceRepository.save(occurrence);
     }
@@ -66,7 +74,7 @@ public class RecurringLessonOccurrenceService {
         requireScheduledDate(lesson, lessonDate);
         LocalTime requiredStartTime = requireStartTime(changedStartTime);
         if (lesson.getStartTime().equals(requiredStartTime)) {
-            deleteIfPresent(lessonId, lessonDate);
+            restoreOrDelete(lessonId, lessonDate);
             return;
         }
         RecurringLessonOccurrence occurrence = findOrCreate(lesson, lessonDate);
@@ -78,7 +86,7 @@ public class RecurringLessonOccurrenceService {
     public void restore(long lessonId, LocalDate lessonDate) {
         RecurringLesson lesson = lockActiveLesson(lessonId);
         requireScheduledDate(lesson, lessonDate);
-        deleteIfPresent(lessonId, lessonDate);
+        restoreOrDelete(lessonId, lessonDate);
     }
 
     @Transactional(readOnly = true)
@@ -225,9 +233,21 @@ public class RecurringLessonOccurrenceService {
         ).orElseGet(() -> RecurringLessonOccurrence.create(lesson, lessonDate));
     }
 
-    private void deleteIfPresent(long lessonId, LocalDate lessonDate) {
+    private void restoreOrDelete(long lessonId, LocalDate lessonDate) {
         occurrenceRepository.findByLessonAndDateForUpdate(lessonId, lessonDate)
-                .ifPresent(occurrenceRepository::delete);
+                .ifPresent(occurrence -> {
+                    if (hasAttendance(occurrence)
+                            || occurrence.getAttendanceRevision() > 0) {
+                        occurrence.restore();
+                        return;
+                    }
+                    occurrenceRepository.delete(occurrence);
+                });
+    }
+
+    private boolean hasAttendance(RecurringLessonOccurrence occurrence) {
+        return occurrence.getId() != null
+                && attendanceRepository.existsByOccurrence_Id(occurrence.getId());
     }
 
     private static List<LessonOccurrence> calculate(

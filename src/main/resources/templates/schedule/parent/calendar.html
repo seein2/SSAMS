@@ -156,6 +156,12 @@
                             </h3>
                             <time th:datetime="${entry.time}"
                                   th:text="${#temporals.format(entry.time, 'HH:mm')}">18:00</time>
+                            <span class="parent-schedule-attendance"
+                                  th:if="${entry.kind.name() == 'REGULAR'
+                                      and entry.attendanceState.name() != 'UNRECORDED'}"
+                                  th:classappend="${' is-' + #strings.toLowerCase(entry.attendanceState.name())}">
+                                <strong th:text="#{parentSchedule.attendance.__${entry.attendanceState}__}">출석</strong>
+                            </span>
                         </div>
                     </article>
                 </li>
