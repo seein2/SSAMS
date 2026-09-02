@@ -152,7 +152,38 @@ class ParentScheduleWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/parent/calendar"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"))
-                .andExpect(content().string(containsString("href=\"/css/parent-schedule.css\"")))
+                .andExpect(content().string(stringContainsInOrder(
+                        "href=\"/css/app.css\"",
+                        "href=\"/css/schedule-calendar.css\"",
+                        "href=\"/css/parent-schedule.css\""
+                )))
+                .andExpect(content().string(containsString(
+                        "class=\"app-layout parent-schedule-page schedule-calendar-page\""
+                )))
+                .andExpect(content().string(containsString(
+                        "class=\"card parent-schedule-card schedule-calendar-card\""
+                )))
+                .andExpect(content().string(containsString(
+                        "parent-calendar-month-navigation schedule-calendar-month-navigation"
+                )))
+                .andExpect(content().string(containsString(
+                        "parent-calendar-month-button schedule-calendar-month-button"
+                )))
+                .andExpect(content().string(containsString(
+                        "parent-calendar-grid schedule-calendar-grid"
+                )))
+                .andExpect(content().string(containsString(
+                        "parent-calendar-weekdays schedule-calendar-weekdays"
+                )))
+                .andExpect(content().string(containsString(
+                        "parent-calendar-week schedule-calendar-week"
+                )))
+                .andExpect(content().string(containsString(
+                        "parent-calendar-day schedule-calendar-day"
+                )))
+                .andExpect(content().string(containsString(
+                        "parent-calendar-day-header schedule-calendar-day-header"
+                )))
                 .andExpect(content().string(containsString(
                         "href=\"/parent/children/42/schedule?date=2026-09-10\""
                 )))
@@ -321,47 +352,74 @@ class ParentScheduleWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("모바일 일정은 셀을 낮추고 날짜 원만 줄이면서 셀 전체 포커스를 유지한다")
+    @DisplayName("학부모 일정은 공통 달력 격자와 전용 모달·모바일 도구 모음을 조합한다")
     void mobileCalendarStylesKeepLayoutAndAccessibleTargets() throws Exception {
-        // given: 학부모 일정 전용 CSS 리소스
-        String css = new ClassPathResource("static/css/parent-schedule.css")
+        // given: 관리자와 공유하는 달력 CSS 및 학부모 일정 전용 CSS 리소스
+        String sharedCss = new ClassPathResource("static/css/schedule-calendar.css")
+                .getContentAsString(StandardCharsets.UTF_8);
+        String parentCss = new ClassPathResource("static/css/parent-schedule.css")
                 .getContentAsString(StandardCharsets.UTF_8);
 
-        // when: 767px 모바일 규칙과 390px 보정 규칙을 구분해 확인
-        String mobile = css.substring(css.indexOf("@media (max-width: 767px)"));
-        String narrow = css.substring(css.indexOf("@media (max-width: 390px)"));
+        // when: 공통 모바일 계약과 학부모 전용 모바일·390px 보정 규칙을 구분해 확인
+        String sharedMobile = sharedCss.substring(
+                sharedCss.lastIndexOf("@media (max-width: 767px)")
+        );
+        String sharedNarrow = sharedCss.substring(
+                sharedCss.lastIndexOf("@media (max-width: 390px)")
+        );
+        String parentMobile = parentCss.substring(
+                parentCss.indexOf("@media (max-width: 767px)")
+        );
+        String parentNarrow = parentCss.substring(
+                parentCss.indexOf("@media (max-width: 390px)")
+        );
 
-        // then: 7열 가로 넘침을 막고 80·76px 셀, 중앙 월 제목과 전체 셀 focus-visible을 적용함
-        assertThat(css)
+        // then: 공통 CSS가 격자·최소 크기를 소유하고 학부모 CSS는 고정 높이·전체 셀 링크·모달을 보완함
+        assertThat(sharedCss)
+                .contains(
+                        ".schedule-calendar-card {\n    width: min(100%, 1180px);",
+                        ".schedule-calendar-grid {\n    min-width: 0;\n    overflow: hidden;",
+                        "grid-template-columns: repeat(7, minmax(0, 1fr));",
+                        ".schedule-calendar-day {\n    min-width: 0;\n    min-height: 142px;",
+                        ".schedule-calendar-day-number {\n    width: 36px;\n"
+                                + "    min-width: 36px;\n    height: 36px;\n    min-height: 36px;",
+                        ".schedule-calendar-day.is-focused .schedule-calendar-day-number"
+                );
+        assertThat(parentCss)
                 .contains(
                         ".parent-schedule-page .child-selector .selector-label {\n    display: none;",
-                        ".parent-calendar-grid {\n    min-width: 0;\n    overflow: hidden;",
-                        "grid-template-columns: repeat(7, minmax(0, 1fr));",
-                        ".parent-calendar-day-number {\n    width: 36px;\n"
-                                + "    min-width: 36px;\n    min-height: 36px;",
                         ".parent-calendar-day-link {\n    min-width: 0;\n    height: 100%;",
                         ".parent-calendar-day-link:focus-visible",
                         "outline: 3px solid var(--focus-ring-color);",
                         ".parent-calendar-day-dialog {",
                         "overflow-x: hidden;",
                         "body.has-parent-calendar-dialog"
+                )
+                .doesNotContain(
+                        ".parent-calendar-grid {",
+                        ".parent-calendar-week {",
+                        ".parent-calendar-day-number {"
                 );
-        assertThat(mobile).contains(
+        assertThat(sharedMobile).contains(
+                ".schedule-calendar-day {\n        min-height: 80px;",
+                ".schedule-calendar-day-number {\n        width: 34px;\n"
+                        + "        min-width: 34px;\n        height: 34px;\n        min-height: 34px;"
+        );
+        assertThat(sharedNarrow).contains(
+                ".schedule-calendar-day {\n        min-height: 76px;"
+        );
+        assertThat(parentMobile).contains(
                 ".parent-calendar-toolbar {\n        grid-template-columns: 1fr auto 1fr;",
                 ".parent-calendar-month-navigation {\n        grid-column: 2;",
                 ".parent-calendar-today-button {\n        grid-column: 3;\n"
                         + "        grid-row: 1;\n        justify-self: end;",
                 ".parent-calendar-day {\n        height: 80px;\n        min-height: 80px;",
-                ".parent-calendar-day-link {\n        height: 100%;",
-                ".parent-calendar-day-number {\n        width: 34px;\n        min-width: 34px;\n        min-height: 34px;"
+                ".parent-calendar-day-link {\n        height: 100%;"
         );
-        assertThat(narrow).contains(
+        assertThat(parentNarrow).contains(
+                ".parent-calendar-day {\n        height: 76px;\n        min-height: 76px;",
                 ".parent-schedule-shell {\n        min-width: 0;",
-                ".parent-schedule-card {\n        min-width: 0;",
-                "grid-template-columns: 44px minmax(0, auto) 44px;",
-                ".parent-calendar-month-button {\n        width: 44px;\n        min-width: 44px;\n        min-height: 44px;"
-        ).contains(
-                ".parent-calendar-day {\n        height: 76px;\n        min-height: 76px;"
+                ".parent-schedule-card {\n        min-width: 0;"
         );
     }
 

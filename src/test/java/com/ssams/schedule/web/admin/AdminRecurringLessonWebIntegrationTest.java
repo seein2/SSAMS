@@ -274,6 +274,10 @@ class AdminRecurringLessonWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/admin/detail"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().string(containsString("href=\"/css/admin-schedule.css\"")))
+                .andExpect(content().string(not(containsString(
+                        "href=\"/css/schedule-calendar.css\""
+                ))))
                 .andExpect(content().string(containsString("월")))
                 .andExpect(content().string(containsString("수")))
                 .andExpect(content().string(containsString("금")))
@@ -321,6 +325,9 @@ class AdminRecurringLessonWebIntegrationTest {
                 .containsOnlyOnce("<dt>시간</dt>")
                 .contains(
                         "<dd>17:00</dd>",
+                        "class=\"schedule-facts compact-schedule-facts\"",
+                        "class=\"calendar-occurrence-actions\"",
+                        "class=\"calendar-time-change-form\"",
                         "href=\"" + LIST_PATH + "/" + lessonId + "/end\"",
                         ">휴강</button>",
                         "id=\"changedStartTime\" type=\"time\"",

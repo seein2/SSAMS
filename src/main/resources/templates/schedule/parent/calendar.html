@@ -6,14 +6,15 @@
     <meta name="referrer" content="no-referrer">
     <title th:text="#{parentSchedule.title}">일정</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/schedule-calendar.css}">
     <link rel="stylesheet" th:href="@{/css/parent-schedule.css}">
     <script defer th:src="@{/js/schedule/parent-calendar.js}"></script>
 </head>
-<body class="app-layout parent-schedule-page">
+<body class="app-layout parent-schedule-page schedule-calendar-page">
 <div th:replace="~{fragments/app-header :: appHeader(
         ${parentScheduleReturnTo}, false, 'parent-schedule', ${parentHomePath})}"></div>
 <main class="page-shell parent-schedule-shell">
-    <section class="card parent-schedule-card">
+    <section class="card parent-schedule-card schedule-calendar-card">
         <header class="parent-schedule-heading">
             <div>
                 <h1 th:text="#{parentSchedule.heading}">일정</h1>
@@ -25,9 +26,9 @@
                 ${parentScheduleSectionSuffix})}"></div>
 
         <div class="parent-calendar-toolbar">
-            <nav class="parent-calendar-month-navigation"
+            <nav class="parent-calendar-month-navigation schedule-calendar-month-navigation"
                  th:attr="aria-label=#{parentSchedule.monthNavigation}">
-                <a class="parent-calendar-month-button"
+                <a class="parent-calendar-month-button schedule-calendar-month-button"
                    th:href="@{/parent/children/{childId}/schedule(
                         childId=${calendar.selectedChildId},date=${calendar.previousMonthDate})}"
                    th:attr="aria-label=#{parentSchedule.previousMonth}">‹</a>
@@ -35,7 +36,7 @@
                     th:text="${#temporals.format(
                         calendar.displayMonth.atDay(1),
                         #messages.msg('parentSchedule.monthPattern'))}">2026년 9월</h2>
-                <a class="parent-calendar-month-button"
+                <a class="parent-calendar-month-button schedule-calendar-month-button"
                    th:href="@{/parent/children/{childId}/schedule(
                         childId=${calendar.selectedChildId},date=${calendar.nextMonthDate})}"
                    th:attr="aria-label=#{parentSchedule.nextMonth}">›</a>
@@ -46,9 +47,9 @@
                th:text="#{parentSchedule.today}">오늘</a>
         </div>
 
-        <div class="parent-calendar-grid" role="region"
+        <div class="parent-calendar-grid schedule-calendar-grid" role="region"
              aria-labelledby="parent-calendar-month-heading">
-            <div class="parent-calendar-weekdays" aria-hidden="true">
+            <div class="parent-calendar-weekdays schedule-calendar-weekdays" aria-hidden="true">
                 <span class="is-sunday" th:text="#{parentSchedule.weekday.SUNDAY}">일</span>
                 <span th:text="#{parentSchedule.weekday.MONDAY}">월</span>
                 <span th:text="#{parentSchedule.weekday.TUESDAY}">화</span>
@@ -58,8 +59,8 @@
                 <span class="is-saturday" th:text="#{parentSchedule.weekday.SATURDAY}">토</span>
             </div>
 
-            <div class="parent-calendar-week" th:each="week : ${calendar.weeks}">
-                <article class="parent-calendar-day" th:each="day : ${week.days}"
+            <div class="parent-calendar-week schedule-calendar-week" th:each="week : ${calendar.weeks}">
+                <article class="parent-calendar-day schedule-calendar-day" th:each="day : ${week.days}"
                          th:classappend="${(!day.inDisplayMonth ? ' is-outside-month' : '')
                              + (day.today ? ' is-today' : '')
                              + (day.focused ? ' is-focused' : '')
@@ -70,8 +71,8 @@
                        th:attr="aria-label=#{parentSchedule.selectDate(
                             ${#temporals.format(day.date, #messages.msg('parentSchedule.dateFullPattern'))})},
                             aria-current=${day.focused} ? 'date' : null">
-                        <header class="parent-calendar-day-header">
-                            <time class="parent-calendar-day-number"
+                        <header class="parent-calendar-day-header schedule-calendar-day-header">
+                            <time class="parent-calendar-day-number schedule-calendar-day-number"
                                   th:datetime="${day.date}"
                                   th:text="${#temporals.format(day.date, 'd')}">10</time>
                         </header>

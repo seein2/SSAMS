@@ -20,13 +20,13 @@
         <th:block th:replace="~{fragments/admin-feedback :: messages(${scheduleSuccess}, ${scheduleError})}"></th:block>
 
         <div class="admin-calendar-toolbar">
-            <nav class="admin-calendar-month-navigation"
+            <nav class="admin-calendar-month-navigation schedule-calendar-month-navigation"
                  th:attr="aria-label=#{scheduleCalendar.monthNavigation}">
-                <a class="button secondary compact-button admin-calendar-month-button"
+                <a class="button secondary compact-button admin-calendar-month-button schedule-calendar-month-button"
                    th:href="@{/admin/schedule/closures(date=${closureMonth.previousMonthDate})}"
                    th:attr="aria-label=#{scheduleCalendar.previousMonth}">‹</a>
                 <h2 th:text="${#temporals.format(closureMonth.displayMonth.atDay(1), #messages.msg('scheduleCalendar.monthPattern'))}">2026년 8월</h2>
-                <a class="button secondary compact-button admin-calendar-month-button"
+                <a class="button secondary compact-button admin-calendar-month-button schedule-calendar-month-button"
                    th:href="@{/admin/schedule/closures(date=${closureMonth.nextMonthDate})}"
                    th:attr="aria-label=#{scheduleCalendar.nextMonth}">›</a>
             </nav>

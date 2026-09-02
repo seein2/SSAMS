@@ -1,27 +1,16 @@
 .parent-schedule-page {
-    --parent-calendar-lesson: #08748f;
-    --parent-calendar-lesson-soft: #eef8fb;
-    --parent-calendar-event: #624ba0;
-    --parent-calendar-event-soft: #f4f1fc;
-    --parent-calendar-closure: #ad3543;
-    --parent-calendar-closure-soft: #fff0f1;
-    --parent-calendar-sunday: #a52c3a;
-    --parent-calendar-saturday: #28628f;
+    --parent-calendar-lesson: var(--schedule-calendar-lesson);
+    --parent-calendar-lesson-soft: var(--schedule-calendar-lesson-soft);
+    --parent-calendar-event: var(--schedule-calendar-event);
+    --parent-calendar-event-soft: var(--schedule-calendar-event-soft);
+    --parent-calendar-closure: var(--schedule-calendar-closure);
+    --parent-calendar-closure-soft: var(--schedule-calendar-closure-soft);
 }
 
 .parent-schedule-shell {
     width: auto;
     place-items: start center;
     background: var(--app-canvas);
-}
-
-.parent-schedule-card {
-    width: min(100%, 1180px);
-    padding: var(--space-section);
-    border: 1px solid var(--app-border);
-    border-radius: var(--radius-panel);
-    background: var(--app-surface);
-    box-shadow: none;
 }
 
 .parent-schedule-heading h1 {
@@ -51,119 +40,14 @@
     margin: 28px 0 12px;
 }
 
-.parent-calendar-month-navigation {
-    display: grid;
-    grid-template-columns: 44px minmax(0, auto) 44px;
-    gap: 10px;
-    align-items: center;
-    justify-content: center;
-}
-
-.parent-calendar-month-navigation h2 {
-    margin: 0;
-    font-size: clamp(1.4rem, 3vw, 1.9rem);
-    letter-spacing: -0.03em;
-    text-align: center;
-    white-space: nowrap;
-}
-
-.parent-calendar-month-button {
-    width: 44px;
-    min-width: 44px;
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid var(--app-border);
-    border-radius: 999px;
-    color: var(--app-primary-strong);
-    background: var(--app-surface-soft);
-    font-size: 1.45rem;
-    line-height: 1;
-    text-decoration: none;
-}
-
-.parent-calendar-month-button:hover,
-.parent-calendar-month-button:focus-visible {
-    border-color: var(--app-control-hover-border);
-    background: var(--app-primary-soft);
-}
-
 .parent-calendar-today-button {
     min-height: var(--control-target-size);
     padding: 8px 15px;
     white-space: nowrap;
 }
 
-.parent-calendar-grid {
-    min-width: 0;
-    overflow: hidden;
-    border: 1px solid var(--app-border);
-    border-radius: var(--radius-panel);
-    background: var(--app-surface);
-}
-
-.parent-calendar-weekdays,
-.parent-calendar-week {
-    min-width: 0;
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-}
-
-.parent-calendar-weekdays {
-    border-bottom: 1px solid var(--app-border);
-    background: var(--app-surface-soft);
-}
-
-.parent-calendar-weekdays > span {
-    min-width: 0;
-    padding: 10px 3px;
-    color: var(--app-muted);
-    text-align: center;
-    font-size: var(--font-size-caption);
-    font-weight: 750;
-}
-
-.parent-calendar-weekdays .is-sunday {
-    color: var(--parent-calendar-sunday);
-}
-
-.parent-calendar-weekdays .is-saturday {
-    color: var(--parent-calendar-saturday);
-}
-
-.parent-calendar-week + .parent-calendar-week {
-    border-top: 1px solid var(--app-border);
-}
-
-.parent-calendar-day {
-    min-width: 0;
-    min-height: 142px;
-    overflow: hidden;
-    background: var(--app-surface);
-}
-
-.parent-calendar-day + .parent-calendar-day {
-    border-left: 1px solid var(--app-border);
-}
-
-.parent-calendar-day.is-outside-month {
-    background: var(--app-surface-soft);
-}
-
 .parent-calendar-day.is-outside-month .parent-calendar-day-link > :not(.parent-calendar-day-header) {
     opacity: 0.5;
-}
-
-.parent-calendar-day.is-closure-day {
-    background: #fffafa;
-}
-
-.parent-calendar-day-header {
-    display: flex;
-    min-height: 44px;
-    align-items: center;
-    justify-content: flex-start;
 }
 
 .parent-calendar-day-link {
@@ -181,47 +65,9 @@
     background: var(--app-primary-soft);
 }
 
-.parent-calendar-day-number {
-    width: 36px;
-    min-width: 36px;
-    min-height: 36px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 999px;
-    font-weight: 800;
-}
-
-.parent-calendar-day:nth-child(1) .parent-calendar-day-number {
-    color: var(--parent-calendar-sunday);
-}
-
-.parent-calendar-day:nth-child(7) .parent-calendar-day-number {
-    color: var(--parent-calendar-saturday);
-}
-
-.parent-calendar-day.is-today .parent-calendar-day-number {
-    box-shadow: inset 0 0 0 1.5px var(--app-primary);
-}
-
-.parent-calendar-day.is-focused .parent-calendar-day-number {
-    color: var(--app-surface);
-    background: var(--app-primary);
-    box-shadow: none;
-}
-
-.parent-calendar-day.is-today.is-focused .parent-calendar-day-number {
-    box-shadow: inset 0 0 0 2px var(--app-surface), 0 0 0 1px var(--app-primary);
-}
-
 .parent-calendar-day-link:focus-visible {
     outline: 3px solid var(--focus-ring-color);
     outline-offset: -3px;
-}
-
-.parent-calendar-month-button:focus-visible {
-    outline: 3px solid var(--focus-ring-color);
-    outline-offset: 2px;
 }
 
 .parent-calendar-closures,
@@ -484,11 +330,6 @@ body.has-parent-calendar-dialog {
 
     .parent-calendar-month-navigation {
         grid-column: 2;
-        gap: 4px;
-    }
-
-    .parent-calendar-month-navigation h2 {
-        font-size: 1.18rem;
     }
 
     .parent-calendar-today-button {
@@ -500,9 +341,9 @@ body.has-parent-calendar-dialog {
         font-size: 0.75rem;
     }
 
-    .parent-calendar-weekdays > span {
-        padding: 7px 1px;
-        font-size: 0.68rem;
+    .parent-calendar-day-header {
+        min-height: 38px;
+        justify-content: center;
     }
 
     .parent-calendar-day {
@@ -510,22 +351,11 @@ body.has-parent-calendar-dialog {
         min-height: 80px;
     }
 
-    .parent-calendar-day-header {
-        min-height: 38px;
-        justify-content: center;
-    }
-
     .parent-calendar-day-link {
         height: 100%;
         min-height: 0;
         padding: 2px 1px 3px;
         font-size: 0.82rem;
-    }
-
-    .parent-calendar-day-number {
-        width: 34px;
-        min-width: 34px;
-        min-height: 34px;
     }
 
     .parent-calendar-closures,
@@ -602,6 +432,11 @@ body.has-parent-calendar-dialog {
 }
 
 @media (max-width: 390px) {
+    .parent-calendar-day {
+        height: 76px;
+        min-height: 76px;
+    }
+
     .parent-schedule-shell {
         min-width: 0;
         padding-right: 4px;
@@ -614,22 +449,4 @@ body.has-parent-calendar-dialog {
         padding-left: 7px;
     }
 
-    .parent-calendar-month-navigation {
-        grid-template-columns: 44px minmax(0, auto) 44px;
-    }
-
-    .parent-calendar-month-button {
-        width: 44px;
-        min-width: 44px;
-        min-height: 44px;
-    }
-
-    .parent-calendar-month-navigation h2 {
-        font-size: 1.08rem;
-    }
-
-    .parent-calendar-day {
-        height: 76px;
-        min-height: 76px;
-    }
 }
