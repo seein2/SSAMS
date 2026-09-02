@@ -142,7 +142,9 @@
     padding: 0 4px;
     overflow: hidden;
     color: var(--admin-text);
+    font-size: 1.1rem;
     font-weight: 700;
+    line-height: 1.4;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -221,9 +223,14 @@
 }
 
 .attendance-save-state {
+    min-width: 0;
     margin: 0;
     color: var(--admin-muted);
     font-size: var(--font-size-label);
+}
+
+.attendance-save-bar .button {
+    flex-shrink: 0;
 }
 
 @media (max-width: 767px) {
@@ -249,17 +256,18 @@
 
     .attendance-save-bar {
         bottom: calc(var(--mobile-navigation-height) + 10px + env(safe-area-inset-bottom));
+        gap: 12px;
+    }
+
+    .attendance-save-state {
+        white-space: pre-line;
+        word-break: keep-all;
     }
 }
 
 @media (max-width: 390px) {
-    .attendance-summary-header,
-    .attendance-save-bar {
+    .attendance-summary-header {
         align-items: stretch;
         flex-direction: column;
-    }
-
-    .attendance-save-bar .button {
-        width: 100%;
     }
 }

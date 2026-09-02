@@ -105,7 +105,7 @@ class RecurringLessonAttendanceWebTest {
         mockMvc.perform(get(PATH)
                         .with(user("staff").roles(role))
                         .locale(Locale.KOREAN))
-                // then: no-store와 CSRF 폼을 제공하고 상태 DOM 순서를 출석·결석·미입력으로 유지
+                // then: no-store·CSRF 폼과 짧은 저장 문구를 제공하고 출석·결석·미입력 순서를 유지
                 .andExpect(status().isOk())
                 .andExpect(view().name("attendance/manage"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
@@ -117,11 +117,13 @@ class RecurringLessonAttendanceWebTest {
                 .andExpect(content().string(containsString("src=\"/js/attendance-form.js\"")))
                 .andExpect(content().string(containsString("data-attendance-student=\"true\"")))
                 .andExpect(content().string(containsString(
-                        "data-unchanged-message=\"변경할 출석 상태를 선택해 주세요.\""
+                        "data-unchanged-message=\"변경할 출석 상태를\n선택해 주세요.\""
                 )))
                 .andExpect(content().string(containsString(
                         "data-pending-message=\"선택한 변경사항이 아직 저장되지 않았습니다.\""
                 )))
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .containsPattern("<button\\b[^>]*data-attendance-submit[^>]*>\\s*저장\\s*</button>"))
                 .andExpect(content().string(stringContainsInOrder(
                         "attendance-11-present",
                         "attendance-11-absent",
