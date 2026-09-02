@@ -15,6 +15,7 @@ import com.ssams.child.domain.SwimLevel;
 import com.ssams.global.i18n.LanguageSession;
 import com.ssams.global.i18n.LocalizedMessages;
 import com.ssams.global.web.SafeHtmlNotFoundForwarder;
+import com.ssams.schedule.application.AttendanceState;
 import com.ssams.schedule.application.ParentScheduleCalendarService;
 import com.ssams.schedule.application.ParentScheduleCalendarService.CalendarDay;
 import com.ssams.schedule.application.ParentScheduleCalendarService.CalendarEntry;
@@ -272,6 +273,8 @@ class ParentScheduleWebIntegrationTest {
                         "월",
                         "수",
                         "18:00",
+                        "출석 상태",
+                        "출석",
                         "일정",
                         "&lt;script&gt;대회&lt;/script&gt;",
                         "19:00"
@@ -446,14 +449,16 @@ class ParentScheduleWebIntegrationTest {
                         null,
                         new LessonLabel(List.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)),
                         FOCUS_DATE,
-                        LocalTime.of(18, 0)
+                        LocalTime.of(18, 0),
+                        AttendanceState.PRESENT
                 ),
                 new CalendarEntry(
                         EntryKind.EVENT,
                         "<script>대회</script>",
                         null,
                         FOCUS_DATE,
-                        LocalTime.of(19, 0)
+                        LocalTime.of(19, 0),
+                        null
                 )
         );
         CalendarDay focusedDay = new CalendarDay(

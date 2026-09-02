@@ -55,6 +55,12 @@ public final class ScheduleValidationException extends RuntimeException {
         INVALID_NAME,
         INVALID_RANGE,
         INVALID_YEAR,
-        DUPLICATE_CUSTOM_DATE
+        DUPLICATE_CUSTOM_DATE,
+        INVALID_ATTENDANCE,
+        ATTENDANCE_FUTURE_DATE,
+        ATTENDANCE_NOT_AVAILABLE,
+        ATTENDANCE_ROSTER_MISMATCH,
+        ATTENDANCE_STALE,
+        ATTENDANCE_EXISTS
     }
 }

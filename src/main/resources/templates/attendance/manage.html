@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title th:text="#{attendance.page.title}">출석부</title>
+    <link rel="stylesheet" th:href="@{/css/attendance.css}">
+    <script defer th:src="@{/js/attendance-form.js}"></script>
+</head>
+<body class="app-layout admin-app-page attendance-page">
+<div th:replace="~{fragments/app-header :: appHeader(${attendanceReturnTo}, false, null, null)}"></div>
+<main class="page-shell">
+    <section class="attendance-page-content">
+        <div class="attendance-register-card">
+            <header class="attendance-register-header">
+                <div>
+                    <h1 th:text="#{attendance.page.heading}">출석부</h1>
+                    <p class="attendance-register-date">
+                        <time th:datetime="${attendanceRegister.lessonDate}"
+                              th:text="${#temporals.format(attendanceRegister.lessonDate, #messages.msg('attendance.page.datePattern'))}">
+                            2026년 9월 2일 수요일
+                        </time>
+                        <span aria-hidden="true"> · </span>
+                        <span th:text="#{attendance.page.lessonTime(${#temporals.format(attendanceRegister.effectiveStartTime, 'HH:mm')})}">
+                            16:00 수업
+                        </span>
+                    </p>
+                    <p class="attendance-register-help" th:text="#{attendance.page.help}">
+                        학생별 상태를 선택한 뒤 한 번에 저장해 주세요.
+                    </p>
+                </div>
+                <div class="attendance-register-actions">
+                    <a class="button secondary" th:href="@{/}"
+                       th:text="#{attendance.page.backHome}">홈으로 돌아가기</a>
+                </div>
+            </header>
+
+            <th:block th:replace="~{fragments/admin-feedback :: messages(${attendanceSuccess}, ${attendanceError})}"></th:block>
+
+            <p class="empty-state" th:if="${#lists.isEmpty(attendanceRegister.students)}"
+               th:text="#{attendance.register.empty}">
+                이 수업일의 출석 대상 학생이 없습니다.
+            </p>
+
+            <form th:unless="${#lists.isEmpty(attendanceRegister.students)}"
+                  th:action="@{/attendance/lessons/{lessonId}/occurrences/{lessonDate}(lessonId=${attendanceRegister.lessonId},lessonDate=${attendanceRegister.lessonDate})}"
+                  th:object="${attendanceForm}" method="post" data-attendance-form>
+                <input type="hidden" th:field="*{expectedRevision}">
+
+                <div class="attendance-register-overview">
+                    <dl class="attendance-counts" aria-live="polite">
+                        <div class="attendance-count">
+                            <dt th:text="#{attendance.count.PRESENT}">출석</dt>
+                            <dd data-attendance-count="PRESENT"
+                                th:text="${attendanceCounts.present}">0</dd>
+                        </div>
+                        <div class="attendance-count">
+                            <dt th:text="#{attendance.count.ABSENT}">결석</dt>
+                            <dd data-attendance-count="ABSENT"
+                                th:text="${attendanceCounts.absent}">0</dd>
+                        </div>
+                        <div class="attendance-count">
+                            <dt th:text="#{attendance.count.UNRECORDED}">미입력</dt>
+                            <dd data-attendance-count="UNRECORDED"
+                                th:text="${attendanceCounts.unrecorded}">30</dd>
+                        </div>
+                    </dl>
+                    <button class="button secondary" type="button"
+                            data-attendance-unrecorded-present
+                            th:text="#{attendance.bulk.markUnrecordedPresent}">
+                        미입력 학생 모두 출석
+                    </button>
+                </div>
+
+                <div class="attendance-roster">
+                    <fieldset class="attendance-student"
+                              th:each="student, studentStat : ${attendanceRegister.students}"
+                              th:attr="data-initial-state=${student.state.name()}"
+                              data-attendance-student="true">
+                        <legend th:text="${student.childName}">김학생</legend>
+                        <input type="hidden"
+                               th:name="${'entries[' + studentStat.index + '].childId'}"
+                               th:value="${student.childId}">
+                        <div class="attendance-state-options">
+                            <input class="attendance-state-input" type="radio" value="PRESENT"
+                                   th:name="${'entries[' + studentStat.index + '].state'}"
+                                   th:id="${'attendance-' + student.childId + '-present'}"
+                                   th:checked="${student.state.name() == 'PRESENT'}">
+                            <label class="attendance-state-label"
+                                   th:for="${'attendance-' + student.childId + '-present'}"
+                                   th:text="#{attendance.status.PRESENT}">출석</label>
+
+                            <input class="attendance-state-input" type="radio" value="ABSENT"
+                                   th:name="${'entries[' + studentStat.index + '].state'}"
+                                   th:id="${'attendance-' + student.childId + '-absent'}"
+                                   th:checked="${student.state.name() == 'ABSENT'}">
+                            <label class="attendance-state-label"
+                                   th:for="${'attendance-' + student.childId + '-absent'}"
+                                   th:text="#{attendance.status.ABSENT}">결석</label>
+
+                            <input class="attendance-state-input" type="radio" value="UNRECORDED"
+                                   th:name="${'entries[' + studentStat.index + '].state'}"
+                                   th:id="${'attendance-' + student.childId + '-unrecorded'}"
+                                   th:checked="${student.state.name() == 'UNRECORDED'}">
+                            <label class="attendance-state-label"
+                                   th:for="${'attendance-' + student.childId + '-unrecorded'}"
+                                   th:text="#{attendance.status.UNRECORDED}">미입력</label>
+                        </div>
+                    </fieldset>
+                </div>
+
+                <div class="attendance-save-bar">
+                    <p class="attendance-save-state"
+                       th:attr="data-unchanged-message=#{attendance.save.unchanged},
+                                data-pending-message=#{attendance.save.pending}"
+                       th:text="#{attendance.save.unchanged}">
+                        변경할 출석 상태를 선택해 주세요.
+                    </p>
+                    <button class="button primary" type="submit" data-attendance-submit
+                            th:text="#{attendance.save}">변경사항 저장</button>
+                </div>
+            </form>
+        </div>
+    </section>
+</main>
+</body>
+</html>

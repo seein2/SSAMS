@@ -20,6 +20,7 @@ public final class SafeHtmlNotFoundForwarder {
 
     private static final Set<String> PROTECTED_NAMESPACES = Set.of(
             "/admin",
+            "/attendance",
             "/coach",
             "/parent",
             "/common",

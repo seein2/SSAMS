@@ -1,0 +1,265 @@
+.attendance-summary-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.attendance-summary-date,
+.attendance-summary-time,
+.attendance-register-date,
+.attendance-register-help {
+    margin: 4px 0 0;
+    color: var(--app-muted);
+    font-size: var(--font-size-label);
+}
+
+.attendance-summary-list {
+    display: grid;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.attendance-summary-lesson {
+    padding: 14px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-control);
+    background: var(--app-surface-soft);
+}
+
+.attendance-summary-time {
+    margin-top: 0;
+    color: var(--app-text);
+    font-weight: 700;
+}
+
+.attendance-counts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0 0;
+}
+
+.attendance-count {
+    min-width: 0;
+    margin: 0;
+    padding: 9px 7px;
+    border-radius: 8px;
+    background: var(--app-surface);
+    text-align: center;
+}
+
+.attendance-count dt {
+    color: var(--app-muted);
+    font-size: var(--font-size-caption);
+    font-weight: 600;
+}
+
+.attendance-count dd {
+    margin: 3px 0 0;
+    color: var(--app-text);
+    font-size: 1.05rem;
+    font-weight: 750;
+}
+
+.attendance-summary-action {
+    width: 100%;
+    margin-top: 12px;
+}
+
+.attendance-summary-empty {
+    margin: 16px 0 0;
+    color: var(--app-muted);
+    line-height: 1.55;
+}
+
+.coach-dashboard-content {
+    width: min(100%, 520px);
+    margin-top: var(--space-section);
+}
+
+.attendance-page-content {
+    width: min(100%, 1160px);
+    margin: 0 auto;
+}
+
+.attendance-register-card {
+    padding: 22px;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-panel);
+    background: var(--admin-surface);
+}
+
+.attendance-register-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.attendance-register-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.attendance-register-overview {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 22px;
+    padding: 14px;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-control);
+    background: var(--admin-surface-soft);
+}
+
+.attendance-register-overview .attendance-counts {
+    width: min(100%, 360px);
+    margin: 0;
+}
+
+.attendance-roster {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 18px 0 0;
+}
+
+.attendance-student {
+    min-width: 0;
+    margin: 0;
+    padding: 13px;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-control);
+    background: var(--admin-surface);
+}
+
+.attendance-student legend {
+    max-width: 100%;
+    padding: 0 4px;
+    overflow: hidden;
+    color: var(--admin-text);
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.attendance-state-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.attendance-state-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+
+.attendance-state-label {
+    min-width: 0;
+    min-height: var(--control-target-size);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 5px;
+    border: 1px solid var(--admin-control-border);
+    border-radius: 8px;
+    color: var(--admin-muted);
+    background: var(--admin-surface);
+    cursor: pointer;
+    font-size: var(--font-size-label);
+    font-weight: 650;
+    text-align: center;
+}
+
+.attendance-state-input:focus-visible + .attendance-state-label {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: 2px;
+}
+
+.attendance-state-input[value="PRESENT"]:checked + .attendance-state-label {
+    border-color: var(--admin-success);
+    color: var(--admin-success);
+    background: var(--admin-success-soft);
+}
+
+.attendance-state-input[value="ABSENT"]:checked + .attendance-state-label {
+    border-color: var(--admin-danger);
+    color: var(--admin-danger);
+    background: var(--admin-danger-soft);
+}
+
+.attendance-state-input[value="UNRECORDED"]:checked + .attendance-state-label {
+    border-color: var(--admin-inactive);
+    color: var(--admin-inactive);
+    background: var(--admin-inactive-soft);
+}
+
+.attendance-save-bar {
+    position: sticky;
+    z-index: 20;
+    bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 18px;
+    padding: 12px 14px;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-control);
+    background: rgba(255, 255, 255, 0.97);
+    box-shadow: 0 8px 24px rgba(23, 32, 51, 0.14);
+}
+
+.attendance-save-state {
+    margin: 0;
+    color: var(--admin-muted);
+    font-size: var(--font-size-label);
+}
+
+@media (max-width: 767px) {
+    .attendance-register-card {
+        padding: 18px 16px;
+    }
+
+    .attendance-register-header,
+    .attendance-register-overview {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .attendance-register-actions,
+    .attendance-register-actions .button,
+    .attendance-register-overview .button {
+        width: 100%;
+    }
+
+    .attendance-roster {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .attendance-save-bar {
+        bottom: calc(var(--mobile-navigation-height) + 10px + env(safe-area-inset-bottom));
+    }
+}
+
+@media (max-width: 390px) {
+    .attendance-summary-header,
+    .attendance-save-bar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .attendance-save-bar .button {
+        width: 100%;
+    }
+}

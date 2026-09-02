@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
 @Import({
         SecurityConfig.class,
@@ -50,6 +51,18 @@ class NotFoundWebIntegrationTest {
 
     @Autowired
     MockMvc mockMvc;
+
+    @Test
+    void anonymousUnknownAttendancePageRequiresAuthentication() throws Exception {
+        // given: 인증되지 않은 사용자가 보호된 출석 namespace의 미등록 화면을 요청
+
+        // when: 브라우저 탐색 형식으로 미등록 출석 경로에 접근
+        mockMvc.perform(get("/attendance/not-defined")
+                        .header(HttpHeaders.ACCEPT, "text/html"))
+                // then: 일반 공개 404로 노출하지 않고 로그인 화면으로 이동
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+    }
 
     @Test
     void anonymousUnknownHtmlPageReturnsNotFound() throws Exception {

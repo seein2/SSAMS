@@ -64,6 +64,9 @@ public class RecurringLessonOccurrence extends BaseTimeEntity {
     @Column(name = "changed_start_time")
     private LocalTime changedStartTime;
 
+    @Column(name = "attendance_revision", nullable = false)
+    private long attendanceRevision;
+
     protected RecurringLessonOccurrence() {
     }
 
@@ -96,6 +99,18 @@ public class RecurringLessonOccurrence extends BaseTimeEntity {
     public void changeStartTime(LocalTime startTime) {
         changedStartTime = requireMinutePrecision(startTime);
         status = Status.TIME_CHANGED;
+    }
+
+    public void restore() {
+        status = Status.NORMAL;
+        changedStartTime = null;
+    }
+
+    public void advanceAttendanceRevision() {
+        if (attendanceRevision == Long.MAX_VALUE) {
+            throw new IllegalStateException("attendanceRevision is exhausted");
+        }
+        attendanceRevision++;
     }
 
     public LocalTime effectiveStartTime(LocalTime originalStartTime) {
@@ -132,6 +147,10 @@ public class RecurringLessonOccurrence extends BaseTimeEntity {
 
     public LocalTime getChangedStartTime() {
         return changedStartTime;
+    }
+
+    public long getAttendanceRevision() {
+        return attendanceRevision;
     }
 
     private static LocalTime requireMinutePrecision(LocalTime startTime) {

@@ -240,7 +240,8 @@ class LanguagePreferenceWebIntegrationTest {
             "/admin/schedule/events/new",
             "/admin/schedule/events/new?date=2026-09-15",
             "/admin/schedule/events/42",
-            "/admin/schedule/events/42/edit"
+            "/admin/schedule/events/42/edit",
+            "/attendance/lessons/42/occurrences/2026-09-15"
     })
     @DisplayName("언어 변경 후 화이트리스트 내부 경로는 그대로 복귀한다")
     void safeReturnPathsArePreserved(String returnTo) throws Exception {
@@ -302,6 +303,9 @@ class LanguagePreferenceWebIntegrationTest {
             "/admin/schedule/events/42/hide",
             "/admin/schedule/events/new?date=not-a-date",
             "/admin/schedule/events/new?date=2026-09-15&next=https://evil.example",
+            "/attendance/lessons/not-a-number/occurrences/2026-09-15",
+            "/attendance/lessons/42/occurrences/not-a-date",
+            "/attendance/lessons/42/occurrences/2026-09-15?next=https://evil.example",
             "/login\r\nLocation: https://evil.example"
     })
     @DisplayName("외부·프로토콜상대·역슬래시·도트세그먼트·제어문자 복귀 경로는 홈으로 대체한다")

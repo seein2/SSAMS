@@ -8,9 +8,11 @@ import com.ssams.child.repository.ChildRepository;
 import com.ssams.schedule.application.RecurringLessonOccurrenceService.AdminLessonOccurrence;
 import com.ssams.schedule.application.RecurringLessonOccurrenceService.LessonOccurrence;
 import com.ssams.schedule.domain.RecurringLesson;
+import com.ssams.schedule.domain.RecurringLessonAttendance;
 import com.ssams.schedule.domain.RecurringLessonOccurrence;
 import com.ssams.schedule.domain.RecurringLessonParticipation;
 import com.ssams.schedule.repository.RecurringLessonOccurrenceRepository;
+import com.ssams.schedule.repository.RecurringLessonAttendanceRepository;
 import com.ssams.schedule.repository.RecurringLessonParticipationRepository;
 import com.ssams.schedule.repository.RecurringLessonRepository;
 import com.ssams.schedule.repository.FacilityClosureRepository;
@@ -32,6 +34,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.ENDED_RULE;
+import static com.ssams.schedule.application.ScheduleValidationException.Reason.ATTENDANCE_EXISTS;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_OCCURRENCE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -53,6 +56,9 @@ class RecurringLessonOccurrenceServiceIntegrationTest {
     RecurringLessonOccurrenceRepository occurrenceRepository;
 
     @Autowired
+    RecurringLessonAttendanceRepository attendanceRepository;
+
+    @Autowired
     FacilityClosureService closureService;
 
     @Autowired
@@ -69,6 +75,7 @@ class RecurringLessonOccurrenceServiceIntegrationTest {
 
     @AfterEach
     void cleanDatabase() {
+        attendanceRepository.deleteAllInBatch();
         closureRepository.deleteAllInBatch();
         occurrenceRepository.deleteAllInBatch();
         participationRepository.deleteAllInBatch();
@@ -76,6 +83,77 @@ class RecurringLessonOccurrenceServiceIntegrationTest {
         lessonRepository.deleteAllInBatch();
         childRepository.deleteAllInBatch();
         appUserRepository.deleteAllInBatch();
+    }
+
+    @Test
+    void attendanceBlocksCancellationAndMakesRestoreKeepANormalOccurrence() {
+        // given: 학생 출석이 연결된 오늘 정규수업 회차를 시간 변경한 상태
+        Child child = saveChild("출석 연결 학생");
+        long lessonId = createLesson(
+                Set.of(DayOfWeek.THURSDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                null
+        );
+        RecurringLesson lesson = lessonRepository.findByIdWithWeekdays(lessonId).orElseThrow();
+        LocalDate lessonDate = LocalDate.of(2026, 9, 10);
+        RecurringLessonOccurrence occurrence = occurrenceRepository.saveAndFlush(
+                RecurringLessonOccurrence.create(lesson, lessonDate)
+        );
+        attendanceRepository.saveAndFlush(RecurringLessonAttendance.create(
+                occurrence,
+                child.getId(),
+                RecurringLessonAttendance.Status.PRESENT
+        ));
+        occurrenceService.changeTime(lessonId, lessonDate, LocalTime.of(18, 0));
+
+        // when: 출석이 있는 회차를 휴강한 뒤 원래 규칙 복원을 각각 요청
+        // then: 휴강은 거부하고 복원은 회차를 삭제하지 않은 채 NORMAL로 유지
+        assertThatThrownBy(() -> occurrenceService.cancel(lessonId, lessonDate))
+                .isInstanceOfSatisfying(
+                        ScheduleValidationException.class,
+                        exception -> assertThat(exception.getReason())
+                                .isEqualTo(ATTENDANCE_EXISTS)
+                );
+        occurrenceService.restore(lessonId, lessonDate);
+        assertThat(occurrenceRepository.findAll())
+                .singleElement()
+                .satisfies(restored -> {
+                    assertThat(restored.getStatus())
+                            .isEqualTo(RecurringLessonOccurrence.Status.NORMAL);
+                    assertThat(restored.getChangedStartTime()).isNull();
+                });
+        assertThat(attendanceRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void restoreKeepsOccurrenceWithAttendanceRevisionAfterRowsAreCleared() {
+        // given: 출석 행은 모두 지웠지만 revision 1 이력을 보존한 시간 변경 회차
+        long lessonId = createLesson(
+                Set.of(DayOfWeek.THURSDAY),
+                LocalTime.of(17, 0),
+                LocalDate.of(2026, 9, 1),
+                null
+        );
+        RecurringLesson lesson = lessonRepository.findByIdWithWeekdays(lessonId).orElseThrow();
+        LocalDate lessonDate = LocalDate.of(2026, 9, 10);
+        RecurringLessonOccurrence occurrence = RecurringLessonOccurrence.create(lesson, lessonDate);
+        occurrence.changeStartTime(LocalTime.of(18, 0));
+        occurrence.advanceAttendanceRevision();
+        occurrenceRepository.saveAndFlush(occurrence);
+
+        // when: 출석 이력이 있는 회차를 원래 반복 규칙으로 복원
+        occurrenceService.restore(lessonId, lessonDate);
+
+        // then: ABA 방지 revision을 잃지 않도록 NORMAL tombstone으로 보존
+        assertThat(occurrenceRepository.findAll())
+                .singleElement()
+                .satisfies(restored -> {
+                    assertThat(restored.getStatus())
+                            .isEqualTo(RecurringLessonOccurrence.Status.NORMAL);
+                    assertThat(restored.getChangedStartTime()).isNull();
+                    assertThat(restored.getAttendanceRevision()).isEqualTo(1);
+                });
     }
 
     @Test
