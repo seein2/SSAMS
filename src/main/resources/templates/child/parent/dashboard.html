@@ -6,6 +6,7 @@
     <meta name="referrer" content="no-referrer">
     <title th:text="#{parent.dashboard.title}">자녀 홈</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/parent-home.css}">
 </head>
 <body class="app-layout">
 <div th:replace="~{fragments/app-header :: appHeader(
@@ -27,6 +28,48 @@
             <div class="dashboard-level">
                 <span th:text="#{parent.dashboard.currentSwimLevel}">현재 수영 단계</span>
                 <strong th:text="#{swim.level.__${dashboard.selectedChildSwimLevel}__}">미정</strong>
+            </div>
+        </section>
+
+        <section class="dashboard-next-schedule" aria-labelledby="next-schedule-heading">
+            <a class="next-schedule-card next-schedule-link"
+               th:if="${nextSchedule.entry != null}"
+               th:with="entry=${nextSchedule.entry}"
+               th:href="@{/parent/children/{childId}/schedule(
+                    childId=${selectedChildId},date=${entry.date})} + '#parent-schedule-agenda'">
+                <header class="next-schedule-header">
+                    <h2 id="next-schedule-heading" th:text="#{parent.dashboard.nextSchedule.heading}">다음 일정</h2>
+                    <span class="next-schedule-kind"
+                          th:text="#{parentSchedule.entry.kind.__${entry.kind}__}">수업</span>
+                </header>
+                <div class="next-schedule-when">
+                    <time class="next-schedule-date" th:datetime="${entry.date}"
+                          th:text="${#temporals.format(
+                              entry.date, #messages.msg('parent.dashboard.nextSchedule.datePattern'))}">2026년 9월 10일 (목)</time>
+                    <time class="next-schedule-time"
+                          th:datetime="${#temporals.format(entry.date, 'yyyy-MM-dd')
+                              + 'T' + #temporals.format(entry.time, 'HH:mm')}"
+                          th:text="${#temporals.format(entry.time, 'HH:mm')}">17:00</time>
+                </div>
+                <p class="next-schedule-title" th:if="${entry.kind.name() == 'EVENT'}"
+                   th:text="${entry.title}">일정 제목</p>
+                <p class="next-schedule-title" th:if="${entry.kind.name() == 'REGULAR'}">
+                    <span th:each="weekday, state : ${entry.lessonLabel.weekdays}"><span
+                            th:text="#{parentSchedule.weekday.__${weekday}__}">월</span><span
+                            th:unless="${state.last}"> · </span></span>
+                </p>
+                <span class="next-schedule-action">
+                    <span th:text="#{parent.dashboard.nextSchedule.detail}">일정 상세 보기</span>
+                    <span aria-hidden="true">→</span>
+                </span>
+            </a>
+            <div class="next-schedule-card next-schedule-empty" th:unless="${nextSchedule.entry != null}">
+                <h2 id="next-schedule-heading" th:text="#{parent.dashboard.nextSchedule.heading}">다음 일정</h2>
+                <p th:text="#{parent.dashboard.nextSchedule.empty}">예정된 수업이나 일정이 없어요</p>
+                <a class="button secondary"
+                   th:href="@{/parent/children/{childId}/schedule(
+                        childId=${selectedChildId},date=${nextSchedule.today})}"
+                   th:text="#{parent.dashboard.nextSchedule.viewSchedule}">일정 보기</a>
             </div>
         </section>
 

@@ -12,6 +12,12 @@ import com.ssams.child.domain.Child;
 import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.repository.ChildRepository;
+import com.ssams.schedule.application.AttendanceState;
+import com.ssams.schedule.application.ParentScheduleCalendarService;
+import com.ssams.schedule.application.ParentScheduleCalendarService.CalendarEntry;
+import com.ssams.schedule.application.ParentScheduleCalendarService.EntryKind;
+import com.ssams.schedule.application.ParentScheduleCalendarService.LessonLabel;
+import com.ssams.schedule.application.ParentScheduleCalendarService.NextSchedule;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,14 +32,24 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.servlet.i18n.SessionLocaleResolver;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -52,6 +68,8 @@ class ParentChildDashboardWebIntegrationTest {
 
     private static final String PARENT_HOME_PATH = "/parent";
     private static final String CHILDREN_PATH = "/parent/children";
+    private static final LocalDate TODAY = LocalDate.of(2026, 9, 3);
+    private static final LocalDate NEXT_DATE = LocalDate.of(2026, 9, 10);
     private static final Pattern CSRF_VALUE = Pattern.compile(
             "(?<=name=\"_csrf\" value=\")[^\"]+"
     );
@@ -72,11 +90,16 @@ class ParentChildDashboardWebIntegrationTest {
     @Autowired
     AccountInvitationRepository accountInvitationRepository;
 
+    @MockitoBean
+    ParentScheduleCalendarService calendarService;
+
     @BeforeEach
     void cleanDatabase() {
         accountInvitationRepository.deleteAllInBatch();
         childRepository.deleteAllInBatch();
         appUserRepository.deleteAllInBatch();
+        when(calendarService.findNext(anyLong(), anyLong()))
+                .thenReturn(new NextSchedule(TODAY, null));
     }
 
     @Test
@@ -265,6 +288,134 @@ class ParentChildDashboardWebIntegrationTest {
                 .hasSize(4);
     }
 
+    @ParameterizedTest(name = "{0} 언어의 정규수업 카드")
+    @ValueSource(strings = {"ko", "en"})
+    @DisplayName("다음 정규수업은 자녀 정보 아래에 현지화된 날짜·시간·요일과 상세 연결을 표시한다")
+    void nextRegularLessonRendersLocalizedDateAndLinksToSameChildDetail(String language)
+            throws Exception {
+        // given: 선택한 자녀의 다음 수업과 한글 또는 영어를 선택한 세션
+        AppUser parent = saveActiveParent("next.lesson.parent", "다음 수업 학부모");
+        Child child = childRepository.saveAndFlush(Child.create(parent, "수업 확인 학생"));
+        when(calendarService.findNext(parent.getId(), child.getId()))
+                .thenReturn(new NextSchedule(TODAY, new CalendarEntry(
+                        EntryKind.REGULAR, null,
+                        new LessonLabel(List.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)),
+                        NEXT_DATE, LocalTime.of(17, 30), AttendanceState.UNRECORDED
+                )));
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(SessionLocaleResolver.LOCALE_SESSION_ATTRIBUTE_NAME,
+                Locale.forLanguageTag(language));
+
+        // when: 현재 자녀의 홈을 선택한 언어로 조회
+        MvcResult result = mockMvc.perform(get(CHILDREN_PATH + "/{childId}", child.getId())
+                        .session(session)
+                        .with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"))
+                .andReturn();
+
+        // then: 날짜·시간과 요일을 표시하고 카드 전체 링크는 같은 자녀·날짜의 기존 모달을 가리킴
+        String body = result.getResponse().getContentAsString();
+        String card = extractNextScheduleCard(body);
+        assertThat(body).contains("href=\"/css/parent-home.css\"");
+        assertThat(body.indexOf("dashboard-level")).isLessThan(body.indexOf("dashboard-next-schedule"));
+        assertThat(card).contains(
+                "href=\"/parent/children/" + child.getId()
+                        + "/schedule?date=2026-09-10#parent-schedule-agenda\"",
+                "datetime=\"2026-09-10\"", "datetime=\"2026-09-10T17:30\"", "17:30"
+        ).doesNotContain("미입력", "Unrecorded", "next-schedule-empty", "휴관", "Closed");
+        if (language.equals("ko")) {
+            assertThat(card).contains("다음 일정", "2026년 9월 10일 (목)", "수업",
+                    "<span>월</span>", "<span>수</span>", "<span>금</span>", "일정 상세 보기");
+        } else {
+            assertThat(card).contains("Next schedule", "Thu, Sep 10, 2026", "Lesson",
+                    "<span>Mon</span>", "<span>Wed</span>", "<span>Fri</span>", "View schedule details");
+        }
+        verify(calendarService).findNext(parent.getId(), child.getId());
+    }
+
+    @Test
+    @DisplayName("다음 개별 일정은 제목을 이스케이프하고 출석 또는 정규수업 요일을 표시하지 않는다")
+    void nextEventEscapesItsTitleWithoutLessonOnlyDetails() throws Exception {
+        // given: HTML처럼 보이는 제목을 가진 다음 개별 일정
+        AppUser parent = saveActiveParent("next.event.parent", "개별 일정 학부모");
+        Child child = childRepository.saveAndFlush(Child.create(parent, "일정 확인 학생"));
+        when(calendarService.findNext(parent.getId(), child.getId()))
+                .thenReturn(new NextSchedule(TODAY, new CalendarEntry(
+                        EntryKind.EVENT, "<img src=x onerror=alert(1)>", null,
+                        NEXT_DATE, LocalTime.of(9, 0), null
+                )));
+
+        // when: 해당 자녀의 홈 카드를 조회
+        MvcResult result = mockMvc.perform(get(CHILDREN_PATH + "/{childId}", child.getId())
+                        .with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        // then: 일정 제목은 안전한 텍스트이고 카드의 시간과 상세 날짜가 개별 일정과 일치함
+        String card = extractNextScheduleCard(result.getResponse().getContentAsString());
+        assertThat(card).contains(
+                "&lt;img src=x onerror=alert(1)&gt;", "09:00",
+                "href=\"/parent/children/" + child.getId()
+                        + "/schedule?date=2026-09-10#parent-schedule-agenda\""
+        ).doesNotContain("<img", "출석", "미입력", "<span>월</span>");
+    }
+
+    @Test
+    @DisplayName("다음 일정이 없어도 카드를 유지하고 같은 자녀의 KST 오늘 달력으로 연결한다")
+    void noUpcomingScheduleKeepsEmptyCardAndLinksToTodayWithoutOpeningModal() throws Exception {
+        // given: 다음 일정이 없고 일정 서비스가 KST 오늘을 반환하는 본인 자녀
+        AppUser parent = saveActiveParent("empty.schedule.parent", "일정 없음 학부모");
+        Child child = childRepository.saveAndFlush(Child.create(parent, "빈 일정 학생"));
+
+        // when: 해당 자녀의 홈을 조회
+        MvcResult result = mockMvc.perform(get(CHILDREN_PATH + "/{childId}", child.getId())
+                        .with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        // then: 빈 상태 안내와 오늘 달력 버튼을 유지하되 날짜 상세 모달을 자동으로 열지 않음
+        String card = extractNextScheduleCard(result.getResponse().getContentAsString());
+        assertThat(card).contains("다음 일정", "예정된 수업이나 일정이 없어요", "일정 보기",
+                "href=\"/parent/children/" + child.getId() + "/schedule?date=2026-09-03\"")
+                .doesNotContain("#parent-schedule-agenda", "class=\"next-schedule-when\"");
+    }
+
+    @Test
+    @DisplayName("자녀 홈을 전환하면 선택한 자녀의 다음 일정만 다시 조회해 표시한다")
+    void switchingChildrenRefreshesOnlySelectedChildNextSchedule() throws Exception {
+        // given: 일정 제목이 서로 다른 본인 자녀 두 명
+        AppUser parent = saveActiveParent("switch.schedule.parent", "일정 전환 학부모");
+        Child firstChild = childRepository.saveAndFlush(Child.create(parent, "가 학생"));
+        Child secondChild = childRepository.saveAndFlush(Child.create(parent, "나 학생"));
+        when(calendarService.findNext(parent.getId(), firstChild.getId()))
+                .thenReturn(new NextSchedule(TODAY, new CalendarEntry(
+                        EntryKind.EVENT, "첫째 수영 대회", null, NEXT_DATE, LocalTime.NOON, null
+                )));
+        when(calendarService.findNext(parent.getId(), secondChild.getId()))
+                .thenReturn(new NextSchedule(TODAY, new CalendarEntry(
+                        EntryKind.EVENT, "둘째 수영 대회", null, NEXT_DATE, LocalTime.of(15, 0), null
+                )));
+
+        // when: 같은 로그인 세션에서 첫 자녀 홈을 본 후 두 번째 자녀 홈으로 전환
+        MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(get(CHILDREN_PATH + "/{childId}", firstChild.getId())
+                        .session(session).with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk());
+        MvcResult result = mockMvc.perform(get(CHILDREN_PATH + "/{childId}", secondChild.getId())
+                        .session(session).with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        // then: 새 자녀의 일정과 링크만 표시되고 두 요청은 각각의 자녀 ID로 조회됨
+        String card = extractNextScheduleCard(result.getResponse().getContentAsString());
+        assertThat(card).contains("둘째 수영 대회", "15:00",
+                "/parent/children/" + secondChild.getId() + "/schedule?date=2026-09-10")
+                .doesNotContain("첫째 수영 대회", "/parent/children/" + firstChild.getId() + "/schedule");
+        verify(calendarService).findNext(parent.getId(), firstChild.getId());
+        verify(calendarService).findNext(parent.getId(), secondChild.getId());
+    }
+
     @Test
     @DisplayName("타인 자녀와 없는 자녀 요청은 동일한 안전한 404로 처리한다")
     void foreignAndMissingChildrenHaveIdenticalNotFoundResponses(CapturedOutput output)
@@ -402,6 +553,14 @@ class ParentChildDashboardWebIntegrationTest {
 
     private String extractAppNavigation(String html) {
         var matcher = APP_NAVIGATION.matcher(html);
+        assertThat(matcher.find()).isTrue();
+        return matcher.group();
+    }
+
+    private String extractNextScheduleCard(String html) {
+        var matcher = Pattern.compile(
+                "<section class=\"dashboard-next-schedule\"[^>]*>.*?</section>", Pattern.DOTALL
+        ).matcher(html);
         assertThat(matcher.find()).isTrue();
         return matcher.group();
     }

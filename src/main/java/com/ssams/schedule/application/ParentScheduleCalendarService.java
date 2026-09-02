@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
@@ -21,6 +22,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_RULE;
 
@@ -60,7 +62,8 @@ public class ParentScheduleCalendarService {
             Long childId,
             LocalDate requestedDate
     ) {
-        LocalDate today = currentDate();
+        Instant now = clock.instant();
+        LocalDate today = now.atZone(BUSINESS_ZONE).toLocalDate();
         LocalDate focusDate = requestedDate == null ? today : requestedDate;
         requireSupportedDate(focusDate);
         ParentChildDashboard dashboard = dashboardService.findDashboard(parentId, childId);
@@ -71,7 +74,8 @@ public class ParentScheduleCalendarService {
         RangeSchedule rangeSchedule = findRangeSchedule(
                 childId.longValue(),
                 monthStart,
-                monthEnd
+                monthEnd,
+                now
         );
         Map<LocalDate, List<Closure>> closuresByDate = closuresByDate(
                 rangeSchedule.activeClosures()
@@ -114,14 +118,36 @@ public class ParentScheduleCalendarService {
             LocalDate toDate
     ) {
         RecurringLessonOccurrenceService.requireRange(fromDate, toDate);
+        Instant now = clock.instant();
         dashboardService.findDashboard(parentId, childId);
-        return findRangeSchedule(childId.longValue(), fromDate, toDate).entries();
+        return findRangeSchedule(childId.longValue(), fromDate, toDate, now).entries();
+    }
+
+    @Transactional(readOnly = true)
+    public NextSchedule findNext(Long parentId, Long childId) {
+        Instant now = clock.instant();
+        LocalDate today = now.atZone(BUSINESS_ZONE).toLocalDate();
+        requireSupportedDate(today);
+        dashboardService.findDashboard(parentId, childId);
+
+        Stream<SortableEntry> lessons = lessonOccurrenceService.findNextForChild(childId, now)
+                .stream()
+                .map(occurrence -> SortableEntry.regular(occurrence, AttendanceState.UNRECORDED));
+        Stream<SortableEntry> events = eventService.findNextForChild(childId, now)
+                .stream()
+                .map(SortableEntry::event);
+        CalendarEntry entry = Stream.concat(lessons, events)
+                .min(SortableEntry.ORDER)
+                .map(SortableEntry::toCalendarEntry)
+                .orElse(null);
+        return new NextSchedule(today, entry);
     }
 
     private RangeSchedule findRangeSchedule(
             long childId,
             LocalDate fromDate,
-            LocalDate toDate
+            LocalDate toDate,
+            Instant now
     ) {
         RecurringLessonOccurrenceService.requireRange(fromDate, toDate);
         List<FacilityClosureService.ActiveClosure> activeClosures =
@@ -153,7 +179,7 @@ public class ParentScheduleCalendarService {
                                 AttendanceState.UNRECORDED
                         )
                 )));
-        eventService.findForChild(childId, fromDate, toDate)
+        eventService.findForChild(childId, fromDate, toDate, now)
                 .forEach(event -> entries.add(SortableEntry.event(event)));
         entries.sort(SortableEntry.ORDER);
         return new RangeSchedule(
@@ -222,10 +248,6 @@ public class ParentScheduleCalendarService {
         return List.copyOf(weeks);
     }
 
-    private LocalDate currentDate() {
-        return LocalDate.now(clock.withZone(BUSINESS_ZONE));
-    }
-
     private static LocalDate adjacentMonthDate(YearMonth displayMonth, long months) {
         try {
             LocalDate adjacent = displayMonth.plusMonths(months).atDay(1);
@@ -253,6 +275,14 @@ public class ParentScheduleCalendarService {
             return MAX_SUPPORTED_DATE;
         }
         return date;
+    }
+
+    public record NextSchedule(LocalDate today, CalendarEntry entry) {
+
+        @Override
+        public String toString() {
+            return "NextSchedule{today=" + today + ", entry=[REDACTED]}";
+        }
     }
 
     public record CalendarMonth(

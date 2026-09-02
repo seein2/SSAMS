@@ -24,6 +24,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -154,12 +155,17 @@ public class ScheduleEventService {
             LocalDate fromDate,
             LocalDate toDate
     ) {
+        return findForChild(childId, fromDate, toDate, clock.instant());
+    }
+
+    List<EventSummary> findForChild(
+            long childId,
+            LocalDate fromDate,
+            LocalDate toDate,
+            Instant now
+    ) {
         BusinessRange range = businessRange(fromDate, toDate);
-        ChildScheduleOption child = childSelectionService.findChildById(childId);
-        if (child == null || child.createdAt() == null) {
-            throw new ScheduleNotFoundException();
-        }
-        Instant now = clock.instant();
+        ChildScheduleOption child = requireChild(childId);
         return eventRepository.findAllInRange(
                         range.fromInclusive(),
                         range.toExclusive(),
@@ -169,6 +175,24 @@ public class ScheduleEventService {
                 .filter(event -> isVisibleToChild(event, child, now))
                 .map(event -> toSummary(event, now))
                 .toList();
+    }
+
+    Optional<EventSummary> findNextForChild(long childId, Instant now) {
+        ChildScheduleOption child = requireChild(childId);
+        return eventRepository.findAllStartingAtOrAfter(now, Status.ACTIVE)
+                .stream()
+                .filter(event -> !event.getStartAt().isBefore(now))
+                .filter(event -> isVisibleToChild(event, child, now))
+                .findFirst()
+                .map(event -> toSummary(event, now));
+    }
+
+    private ChildScheduleOption requireChild(long childId) {
+        ChildScheduleOption child = childSelectionService.findChildById(childId);
+        if (child == null || child.createdAt() == null) {
+            throw new ScheduleNotFoundException();
+        }
+        return child;
     }
 
     private ScheduleEvent lockActiveEvent(long eventId) {

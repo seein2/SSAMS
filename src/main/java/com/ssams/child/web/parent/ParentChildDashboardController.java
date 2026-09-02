@@ -6,6 +6,7 @@ import com.ssams.child.application.ParentChildDashboard;
 import com.ssams.child.application.ParentChildDashboardService;
 import com.ssams.child.application.UnavailableParentAccountException;
 import com.ssams.global.web.SensitiveResponseHeaders;
+import com.ssams.schedule.application.ParentScheduleCalendarService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,9 +26,14 @@ public class ParentChildDashboardController {
             ParentChildDashboardController.class
     );
     private final ParentChildDashboardService dashboardService;
+    private final ParentScheduleCalendarService calendarService;
 
-    public ParentChildDashboardController(ParentChildDashboardService dashboardService) {
+    public ParentChildDashboardController(
+            ParentChildDashboardService dashboardService,
+            ParentScheduleCalendarService calendarService
+    ) {
         this.dashboardService = dashboardService;
+        this.calendarService = calendarService;
     }
 
     @GetMapping({"/parent", "/parent/children"})
@@ -58,6 +64,9 @@ public class ParentChildDashboardController {
                     childId
             );
             model.addAttribute("dashboard", dashboard);
+            model.addAttribute("nextSchedule", calendarService.findNext(
+                    principal.getUserId(), childId
+            ));
         } catch (UnavailableParentAccountException exception) {
             throw new AccessDeniedException("Active parent account is required", exception);
         }

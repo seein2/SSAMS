@@ -39,4 +39,17 @@ public interface ScheduleEventRepository extends JpaRepository<ScheduleEvent, Lo
             @Param("toExclusive") Instant toExclusive,
             @Param("status") ScheduleEvent.Status status
     );
+
+    @EntityGraph(attributePaths = "selectedChildIds")
+    @Query("""
+            SELECT DISTINCT event
+            FROM ScheduleEvent event
+            WHERE event.status = :status
+              AND event.startAt >= :fromInclusive
+            ORDER BY event.startAt, event.id
+            """)
+    List<ScheduleEvent> findAllStartingAtOrAfter(
+            @Param("fromInclusive") Instant fromInclusive,
+            @Param("status") ScheduleEvent.Status status
+    );
 }
