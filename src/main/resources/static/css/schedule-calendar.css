@@ -23,7 +23,7 @@
 }
 
 .admin-calendar-card {
-    width: min(100%, 1280px);
+    width: min(100%, 1180px);
     margin: 0 auto;
     padding: var(--space-section);
     border: 1px solid var(--admin-border);
@@ -177,34 +177,40 @@
 }
 
 .calendar-filter-button:focus-visible,
-.admin-calendar-day-link:focus-visible,
 .admin-calendar-entry-link:focus-visible {
     outline: 3px solid var(--focus-ring-color);
     outline-offset: 2px;
 }
 
+.admin-calendar-day-link:focus-visible {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: -3px;
+}
+
 .admin-calendar-grid {
-    overflow: visible;
-    border: 0;
-    background: transparent;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-panel);
+    background: var(--admin-surface);
 }
 
 .admin-calendar-weekdays,
 .admin-calendar-week {
+    min-width: 0;
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 0;
 }
 
 .admin-calendar-weekdays {
     border-bottom: 1px solid var(--admin-border);
-    background: transparent;
+    background: var(--admin-surface-soft);
 }
 
 .admin-calendar-weekdays > span {
-    padding: 10px 6px 12px;
+    min-width: 0;
+    padding: 10px 3px;
     color: var(--admin-muted);
-    background: transparent;
     text-align: center;
     font-size: var(--font-size-caption);
     font-weight: 750;
@@ -219,16 +225,20 @@
 }
 
 .admin-calendar-week + .admin-calendar-week {
-    margin-top: 0;
+    border-top: 1px solid var(--admin-border);
 }
 
 .admin-calendar-day {
     min-width: 0;
-    min-height: 150px;
-    padding: 8px 6px;
-    border-radius: 10px;
-    background: transparent;
+    min-height: 142px;
+    padding: 6px;
+    overflow: hidden;
+    background: var(--admin-surface);
     transition: background-color 120ms ease;
+}
+
+.admin-calendar-day + .admin-calendar-day {
+    border-left: 1px solid var(--admin-border);
 }
 
 .admin-calendar-day[data-calendar-day-url] {
@@ -240,7 +250,7 @@
 }
 
 .admin-calendar-day.is-outside-month {
-    background: transparent;
+    background: var(--admin-surface-soft);
 }
 
 .admin-calendar-day.is-outside-month .admin-calendar-day-link,
@@ -261,7 +271,7 @@
 }
 
 .admin-calendar-day.is-closure-day {
-    background: transparent;
+    background: var(--calendar-closure-day-soft);
 }
 
 .admin-calendar-day.is-closure-day:not(.is-focused) {
@@ -270,7 +280,7 @@
 
 .admin-calendar-day-header {
     display: flex;
-    min-height: 38px;
+    min-height: 44px;
     align-items: center;
     justify-content: flex-start;
     gap: 6px;
@@ -278,14 +288,23 @@
 
 .admin-calendar-day-link {
     display: inline-flex;
-    min-width: 36px;
-    min-height: 36px;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
     align-items: center;
     justify-content: center;
-    border-radius: 999px;
     color: var(--admin-text);
     font-weight: 800;
     text-decoration: none;
+}
+
+.admin-calendar-day-number {
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
 }
 
 .admin-calendar-day:nth-child(1) .admin-calendar-day-link {
@@ -296,17 +315,17 @@
     color: var(--calendar-saturday);
 }
 
-.admin-calendar-day.is-today .admin-calendar-day-link {
+.admin-calendar-day.is-today .admin-calendar-day-number {
     box-shadow: inset 0 0 0 1.5px var(--admin-primary);
 }
 
-.admin-calendar-day.is-focused:not(.is-today) .admin-calendar-day-link {
+.admin-calendar-day.is-focused:not(.is-today) .admin-calendar-day-number {
     color: var(--admin-surface);
     background: var(--admin-primary);
     box-shadow: none;
 }
 
-.admin-calendar-day.is-today.is-focused .admin-calendar-day-link {
+.admin-calendar-day.is-today.is-focused .admin-calendar-day-number {
     color: var(--admin-surface);
     background: var(--admin-primary);
     box-shadow: inset 0 0 0 2px var(--admin-surface), 0 0 0 1px var(--admin-primary);
@@ -372,20 +391,35 @@
 
 .admin-calendar-day-entries > .admin-calendar-entry,
 .admin-calendar-day-entries > .admin-calendar-entry.entry-event,
-.admin-calendar-day-entries > .admin-calendar-entry.entry-closure,
+.admin-calendar-day-entries > .admin-calendar-entry.entry-closure {
+    border: 0;
+    border-radius: 6px;
+}
+
+.admin-calendar-day-entries > .admin-calendar-entry {
+    background: var(--calendar-lesson-soft);
+}
+
+.admin-calendar-day-entries > .admin-calendar-entry.entry-event {
+    background: var(--calendar-event-soft);
+}
+
+.admin-calendar-day-entries > .admin-calendar-entry.entry-closure {
+    background: var(--calendar-closure-soft);
+}
+
 .admin-calendar-day-entries > .admin-calendar-entry.state-cancelled,
 .admin-calendar-day-entries > .admin-calendar-entry.is-closure-excluded {
     border: 0;
-    border-radius: 0;
-    background: transparent;
+    border-radius: 6px;
+    background: var(--calendar-cancelled-soft);
 }
 
 .admin-calendar-day-entries > .admin-calendar-entry .admin-calendar-entry-link {
-    position: relative;
-    padding: 3px 4px 3px 14px;
+    padding: 3px 5px;
     color: var(--calendar-lesson);
-    font-size: 0.76rem;
-    line-height: 1.3;
+    font-size: 0.72rem;
+    line-height: 1.25;
 }
 
 .admin-calendar-day-entries > .admin-calendar-entry.entry-event .admin-calendar-entry-link {
@@ -396,17 +430,6 @@
 .admin-calendar-day-entries > .admin-calendar-entry.state-cancelled .admin-calendar-entry-link,
 .admin-calendar-day-entries > .admin-calendar-entry.is-closure-excluded .admin-calendar-entry-link {
     color: var(--calendar-closure);
-}
-
-.admin-calendar-day-entries > .admin-calendar-entry .admin-calendar-entry-link::before {
-    position: absolute;
-    top: 0.72em;
-    left: 3px;
-    width: 5px;
-    height: 5px;
-    border-radius: 999px;
-    background: currentColor;
-    content: "";
 }
 
 .calendar-entry-kind,
@@ -648,8 +671,8 @@
     }
 
     .admin-calendar-grid {
-        overflow: visible;
-        border-radius: 0;
+        overflow: hidden;
+        border-radius: var(--radius-panel);
     }
 
     .admin-calendar-weekdays > span {
@@ -664,13 +687,12 @@
     }
 
     .admin-calendar-week + .admin-calendar-week {
-        margin-top: 0;
+        border-top: 1px solid var(--admin-border);
     }
 
     .admin-calendar-day {
-        min-height: 78px;
+        min-height: 88px;
         padding: 0 1px 3px;
-        border-radius: 8px;
     }
 
     .admin-calendar-day.is-outside-month {
@@ -678,20 +700,24 @@
     }
 
     .admin-calendar-day-header {
-        min-height: 40px;
+        min-height: 44px;
         align-items: center;
         justify-content: center;
         gap: 0;
     }
 
     .admin-calendar-day-link {
-        width: 40px;
-        min-width: 40px;
-        min-height: 40px;
+        width: 44px;
+        min-width: 44px;
+        min-height: 44px;
         align-items: center;
         justify-content: center;
-        border-radius: 999px;
         font-size: 0.86rem;
+    }
+
+    .admin-calendar-day-number {
+        width: 34px;
+        height: 34px;
     }
 
     .admin-calendar-day.is-today,
@@ -700,19 +726,19 @@
         box-shadow: none;
     }
 
-    .admin-calendar-day.is-today .admin-calendar-day-link {
+    .admin-calendar-day.is-today .admin-calendar-day-number {
         color: inherit;
         background: transparent;
         box-shadow: inset 0 0 0 1.5px var(--admin-primary);
     }
 
-    .admin-calendar-day.is-focused:not(.is-today) .admin-calendar-day-link {
+    .admin-calendar-day.is-focused:not(.is-today) .admin-calendar-day-number {
         color: var(--admin-surface);
         background: var(--admin-primary);
         box-shadow: none;
     }
 
-    .admin-calendar-day.is-today.is-focused .admin-calendar-day-link {
+    .admin-calendar-day.is-today.is-focused .admin-calendar-day-number {
         color: var(--admin-surface);
         background: var(--admin-primary);
         box-shadow: inset 0 0 0 2px var(--admin-surface), 0 0 0 1px var(--admin-primary);
@@ -732,42 +758,30 @@
     }
 
     .admin-calendar-mobile-preview-entry {
-        position: relative;
         min-width: 0;
         display: block;
         overflow: hidden;
-        padding: 1px 1px 1px 8px;
+        padding: 1px 2px;
         border: 0;
-        border-radius: 0;
+        border-radius: 3px;
         color: var(--calendar-lesson);
-        background: transparent;
-        font-size: 0.68rem;
+        background: var(--calendar-lesson-soft);
+        font-size: 0.58rem;
         font-weight: 750;
-        line-height: 1.1;
+        line-height: 1.12;
+        text-align: center;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
 
-    .admin-calendar-mobile-preview-entry::before {
-        position: absolute;
-        top: 50%;
-        left: 2px;
-        width: 4px;
-        height: 4px;
-        border-radius: 999px;
-        background: currentColor;
-        content: "";
-        transform: translateY(-50%);
-    }
-
     .admin-calendar-mobile-preview-entry.entry-event {
         color: var(--calendar-event);
-        background: transparent;
+        background: var(--calendar-event-soft);
     }
 
     .admin-calendar-mobile-preview-entry.entry-closure {
         color: var(--calendar-closure);
-        background: transparent;
+        background: var(--calendar-closure-soft);
     }
 
     .admin-calendar-day.is-outside-month .admin-calendar-mobile-preview {
@@ -967,6 +981,10 @@
 }
 
 @media (max-width: 390px) {
+    .admin-calendar-day {
+        min-height: 84px;
+    }
+
     .calendar-closure-list > li > form.calendar-closure-edit-form {
         grid-template-columns: minmax(0, 1fr);
     }

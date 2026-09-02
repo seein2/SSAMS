@@ -373,15 +373,13 @@ public class ScheduleEventService {
             ChildScheduleOption child,
             Instant now
     ) {
+        if (event.getTargetScope() == TargetScope.SELECTED) {
+            return event.getSelectedChildIds().contains(child.id());
+        }
         boolean futureEvent = now.isBefore(event.getStartAt());
-        if (futureEvent && child.status() != ChildStatus.ACTIVE) {
-            return false;
-        }
-        if (event.getTargetScope() == TargetScope.ALL) {
-            boolean registeredByStart = !child.createdAt().isAfter(event.getStartAt());
-            return registeredByStart;
-        }
-        return event.getSelectedChildIds().contains(child.id());
+        boolean registeredByStart = !child.createdAt().isAfter(event.getStartAt());
+        return registeredByStart
+                && (!futureEvent || child.status() == ChildStatus.ACTIVE);
     }
 
     private static ZonedDateTime businessStart(Instant startAt) {

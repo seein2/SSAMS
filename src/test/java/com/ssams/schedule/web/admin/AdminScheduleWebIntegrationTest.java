@@ -23,11 +23,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
@@ -35,6 +37,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.stringContainsInOrder;
@@ -166,6 +169,9 @@ class AdminScheduleWebIntegrationTest {
                         "data-calendar-day-url=\"/admin/schedule?date=2026-09-10\""
                 )))
                 .andExpect(content().string(containsString(
+                        "class=\"admin-calendar-day-number\""
+                )))
+                .andExpect(content().string(containsString(
                         "data-calendar-closure-manage-url=\"/admin/schedule/closures?date=2026-09-10\""
                 )))
                 .andExpect(content().string(containsString("class=\"admin-calendar-mobile-preview\"")))
@@ -234,6 +240,41 @@ class AdminScheduleWebIntegrationTest {
                         "href=\"/admin/schedule/events/new"
                 ))));
         verify(calendarService).findMonth(null);
+    }
+
+    @Test
+    @DisplayName("관리자 달력은 학부모 달력과 같은 격자와 모바일 날짜 표시 크기를 사용한다")
+    void calendarStylesShareParentVisualContract() throws Exception {
+        // given: 관리자 통합 일정 전용 CSS 리소스
+        String css = new ClassPathResource("static/css/schedule-calendar.css")
+                .getContentAsString(StandardCharsets.UTF_8);
+
+        // when: 기본·767px 모바일·390px 보정 규칙을 구분해 확인
+        String mobile = css.substring(css.indexOf("@media (max-width: 767px)"));
+        String narrow = css.substring(css.indexOf("@media (max-width: 390px)"));
+
+        // then: 1180px 카드와 테두리 격자, 142px 셀 및 44px 조작 영역 안의 34px 모바일 날짜 원을 유지함
+        assertThat(css).contains(
+                ".admin-calendar-card {\n    width: min(100%, 1180px);",
+                ".admin-calendar-grid {\n    min-width: 0;\n    overflow: hidden;\n"
+                        + "    border: 1px solid var(--admin-border);\n"
+                        + "    border-radius: var(--radius-panel);",
+                ".admin-calendar-day {\n    min-width: 0;\n    min-height: 142px;\n"
+                        + "    padding: 6px;",
+                ".admin-calendar-day-number {\n    width: 36px;\n    height: 36px;",
+                ".admin-calendar-day.is-focused:not(.is-today) .admin-calendar-day-number",
+                ".admin-calendar-day-link:focus-visible {\n    outline: 3px solid var(--focus-ring-color);\n"
+                        + "    outline-offset: -3px;"
+        );
+        assertThat(mobile).contains(
+                ".admin-calendar-day {\n        min-height: 88px;",
+                ".admin-calendar-day-link {\n        width: 44px;\n"
+                        + "        min-width: 44px;\n        min-height: 44px;",
+                ".admin-calendar-day-number {\n        width: 34px;\n        height: 34px;"
+        );
+        assertThat(narrow).contains(
+                ".admin-calendar-day {\n        min-height: 84px;"
+        );
     }
 
     private static CalendarMonth emptyMonth(LocalDate focusDate) {

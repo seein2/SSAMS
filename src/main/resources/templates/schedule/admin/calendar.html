@@ -93,7 +93,8 @@
                         <a class="admin-calendar-day-link"
                            th:href="@{/admin/schedule(date=${day.date})}"
                            th:attr="aria-label=#{scheduleCalendar.selectDate(${#temporals.format(day.date, #messages.msg('scheduleCalendar.dateFullPattern'))})}">
-                            <time th:datetime="${day.date}"
+                            <time class="admin-calendar-day-number"
+                                  th:datetime="${day.date}"
                                   th:text="${#temporals.format(day.date, 'd')}">30</time>
                             <span class="admin-calendar-mobile-date"
                                   th:text="${#temporals.format(day.date, #messages.msg('scheduleCalendar.mobileDatePattern'))}">8월 30일 일요일</span>

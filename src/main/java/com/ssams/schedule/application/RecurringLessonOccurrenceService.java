@@ -9,6 +9,7 @@ import com.ssams.schedule.repository.RecurringLessonRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
@@ -123,7 +124,32 @@ public class RecurringLessonOccurrenceService {
             LocalDate fromDate,
             LocalDate toDate
     ) {
+        return findForChildWithRule(childId, fromDate, toDate).stream()
+                .map(ChildLessonOccurrence::toLessonOccurrence)
+                .toList();
+    }
+
+    List<ChildLessonOccurrence> findForChildWithRule(
+            long childId,
+            LocalDate fromDate,
+            LocalDate toDate
+    ) {
+        return findForChildWithRule(
+                childId,
+                fromDate,
+                toDate,
+                activeClosureDates(fromDate, toDate)
+        );
+    }
+
+    List<ChildLessonOccurrence> findForChildWithRule(
+            long childId,
+            LocalDate fromDate,
+            LocalDate toDate,
+            Set<LocalDate> closureDates
+    ) {
         requireRange(fromDate, toDate);
+        Set<LocalDate> requiredClosureDates = Set.copyOf(closureDates);
         List<RecurringLessonParticipation> participations = participationRepository
                 .findAllForChildOverlapping(childId, fromDate, toDate);
         Map<Long, List<RecurringLessonParticipation>> byLesson = participations.stream()
@@ -137,8 +163,7 @@ public class RecurringLessonOccurrenceService {
                 fromDate,
                 toDate
         );
-        Set<LocalDate> closureDates = activeClosureDates(fromDate, toDate);
-        List<LessonOccurrence> result = new ArrayList<>();
+        List<ChildLessonOccurrence> result = new ArrayList<>();
         for (List<RecurringLessonParticipation> periods : byLesson.values()) {
             RecurringLesson lesson = periods.getFirst().getRecurringLesson();
             for (LessonOccurrence occurrence : calculate(lesson, fromDate, toDate)) {
@@ -149,15 +174,26 @@ public class RecurringLessonOccurrenceService {
                 if ((exception == null
                         || exception.getStatus()
                         != RecurringLessonOccurrence.Status.CANCELLED)
-                        && !closureDates.contains(occurrence.lessonDate())
+                        && !requiredClosureDates.contains(occurrence.lessonDate())
                         && periods.stream().anyMatch(
                                 period -> period.includes(occurrence.lessonDate())
                         )) {
-                    result.add(toEffectiveOccurrence(occurrence, exception));
+                    LessonOccurrence effective = toEffectiveOccurrence(
+                            occurrence,
+                            exception
+                    );
+                    result.add(new ChildLessonOccurrence(
+                            effective.lessonId(),
+                            effective.lessonDate(),
+                            effective.startTime(),
+                            lesson.getWeekdays().stream()
+                                    .sorted(Comparator.comparingInt(DayOfWeek::getValue))
+                                    .toList()
+                    ));
                 }
             }
         }
-        result.sort(LessonOccurrence.ORDER);
+        result.sort(ChildLessonOccurrence.ORDER);
         return List.copyOf(result);
     }
 
@@ -280,7 +316,7 @@ public class RecurringLessonOccurrenceService {
         );
     }
 
-    private static void requireRange(LocalDate fromDate, LocalDate toDate) {
+    static void requireRange(LocalDate fromDate, LocalDate toDate) {
         if (fromDate == null
                 || toDate == null
                 || toDate.isBefore(fromDate)
@@ -313,6 +349,27 @@ public class RecurringLessonOccurrenceService {
                 .comparing(LessonOccurrence::lessonDate)
                 .thenComparing(LessonOccurrence::startTime)
                 .thenComparingLong(LessonOccurrence::lessonId);
+    }
+
+    record ChildLessonOccurrence(
+            long lessonId,
+            LocalDate lessonDate,
+            LocalTime startTime,
+            List<DayOfWeek> weekdays
+    ) {
+
+        private static final Comparator<ChildLessonOccurrence> ORDER = Comparator
+                .comparing(ChildLessonOccurrence::lessonDate)
+                .thenComparing(ChildLessonOccurrence::startTime)
+                .thenComparingLong(ChildLessonOccurrence::lessonId);
+
+        public ChildLessonOccurrence {
+            weekdays = List.copyOf(weekdays);
+        }
+
+        private LessonOccurrence toLessonOccurrence() {
+            return new LessonOccurrence(lessonId, lessonDate, startTime);
+        }
     }
 
     public record AdminLessonOccurrence(

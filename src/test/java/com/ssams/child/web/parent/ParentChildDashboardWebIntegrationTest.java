@@ -219,7 +219,7 @@ class ParentChildDashboardWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("학부모 대시보드는 아이콘과 작은 라벨이 있는 안전한 메뉴를 제공한다")
+    @DisplayName("학부모 대시보드는 자녀별 일정 링크와 안전한 예정 메뉴를 제공한다")
     void parentDashboardRendersAccessibleIconNavigation() throws Exception {
         // given: 홈 대시보드를 조회할 수 있는 ACTIVE 학부모와 연결 자녀
         AppUser parent = saveActiveParent("navigation.parent", "내비게이션 학부모");
@@ -233,11 +233,12 @@ class ParentChildDashboardWebIntegrationTest {
                 .andReturn();
         String navigation = extractAppNavigation(result.getResponse().getContentAsString());
 
-        // then: 홈·일정·기록·공지에 장식용 아이콘과 번역 가능한 라벨을 표시하고 예정 메뉴는 링크로 노출하지 않음
+        // then: 홈·일정에는 자녀별 링크를 제공하고 아직 예정인 기록·공지만 비활성 메뉴로 표시함
         assertThat(navigation)
                 .contains(
                         "aria-label=\"주요 메뉴\"",
                         "href=\"/parent/children/" + child.getId() + "\"",
+                        "href=\"/parent/children/" + child.getId() + "/schedule\"",
                         "aria-current=\"page\"",
                         "app-navigation-icon--home",
                         "app-navigation-icon--schedule",
@@ -249,7 +250,7 @@ class ParentChildDashboardWebIntegrationTest {
                         "data-i18n-ko=\"공지\" data-i18n-en=\"Notices\"",
                         "aria-disabled=\"true\""
                 )
-                .doesNotContain("/schedule", "/records", "/notices");
+                .doesNotContain("/records", "/notices");
         assertThat(Pattern.compile("class=\"app-navigation-icon app-navigation-icon--")
                 .matcher(navigation)
                 .results())
