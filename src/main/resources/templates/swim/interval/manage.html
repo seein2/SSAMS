@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title th:text="#{interval.manage.title}">인터벌 기록 관리</title>
+    <link rel="stylesheet" th:href="@{/css/swim-record.css}">
+    <script defer th:src="@{/js/form-submission.js}"></script>
+    <script defer th:src="@{/js/interval-record-form.js}"></script>
+</head>
+<body class="app-layout admin-app-page swim-record-page">
+<div th:replace="~{fragments/app-header :: appHeader(${recordReturnTo}, false, 'record-management', null)}"></div>
+<main class="page-shell"><section class="swim-content">
+    <nav th:replace="~{swim/navigation :: areas('interval')}"></nav>
+    <header class="swim-page-heading">
+        <h1 th:text="#{interval.manage.title}">인터벌 기록 관리</h1>
+        <a class="button secondary" th:href="@{/records/interval/history}" th:text="#{interval.history.link}">인터벌 이력</a>
+    </header>
+    <th:block th:replace="~{fragments/admin-feedback :: messages(${intervalSuccess}, null)}"></th:block>
+    <form th:action="@{/records/interval}" th:object="${intervalBatchForm}" method="post"
+          novalidate autocomplete="off" data-submit-once data-interval-form
+          th:attr="data-submit-failed=${#fields.hasAnyErrors()}">
+        <input type="hidden" th:field="*{submissionToken}">
+        <div class="alert error" role="alert" tabindex="-1" th:if="${#fields.hasAnyErrors()}">
+            <p th:text="#{swim.validation.summary}">저장하지 않았습니다. 입력 내용을 확인해 주세요.</p>
+            <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+            <a th:href="@{/records/interval}" th:text="#{interval.newSubmission}">입력을 버리고 새 등록 열기</a>
+        </div>
+        <div class="swim-panel interval-panel">
+            <div th:replace="~{swim/interval/fragments :: conditions}"></div>
+        </div>
+        <fieldset class="swim-panel interval-panel interval-students">
+            <legend th:text="#{interval.students.heading}">학생 선택</legend>
+            <p class="field-hint" th:text="#{interval.students.help}">선택한 학생마다 독립된 기록을 등록합니다. 새 등록은 같은 조건이어도 추가됩니다.</p>
+            <p class="empty-state" th:if="${#lists.isEmpty(intervalStudents) and #lists.isEmpty(intervalUnavailableIds)}"
+               th:text="#{interval.students.empty}">인터벌을 등록할 활성 학생이 없습니다.</p>
+            <div class="interval-student-list">
+                <label class="interval-student" th:each="student : ${intervalStudents}">
+                    <input type="checkbox" th:field="*{childIds}" th:value="${student.id}"
+                           th:attr="aria-invalid=${#fields.hasErrors('childIds')} ? 'true' : null">
+                    <span th:text="${student.name}">학생 이름</span>
+                    <span class="status-pill status-pill--inactive" th:if="${student.status.name() == 'INACTIVE'}"
+                          th:text="#{child.status.INACTIVE}">비활성</span>
+                </label>
+                <label class="interval-student" th:each="id : ${intervalUnavailableIds}">
+                    <input type="checkbox" th:field="*{childIds}" th:value="${id}" aria-invalid="true">
+                    <span th:text="#{swim.student.unavailable}">현재 입력 대상이 아닌 학생</span>
+                </label>
+            </div>
+            <p class="field-error" th:if="${#fields.hasErrors('childIds')}" th:errors="*{childIds}"></p>
+            <button class="button primary swim-save-button" type="submit"
+                    th:disabled="${#lists.isEmpty(intervalStudents) and #lists.isEmpty(intervalUnavailableIds)}"
+                    th:text="#{interval.save}">저장</button>
+        </fieldset>
+    </form>
+</section></main>
+</body></html>

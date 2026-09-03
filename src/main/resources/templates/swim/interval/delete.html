@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title th:text="#{interval.delete.title}">인터벌 기록 삭제 확인</title>
+    <link rel="stylesheet" th:href="@{/css/swim-record.css}">
+    <script defer th:src="@{/js/form-submission.js}"></script>
+</head>
+<body class="app-layout admin-app-page swim-record-page">
+<div th:replace="~{fragments/app-header :: appHeader(${recordReturnTo}, false, 'record-management', null)}"></div>
+<main class="page-shell"><section class="swim-content swim-edit-content">
+    <nav th:replace="~{swim/navigation :: areas('interval')}"></nav>
+    <header class="swim-page-heading"><h1 th:text="#{interval.delete.title}">인터벌 기록 삭제 확인</h1></header>
+    <section class="swim-panel">
+        <p class="swim-student-name" th:text="${intervalRecord.childName}">학생 이름</p>
+        <p class="field-hint" th:text="#{interval.record.number(${intervalRecord.id})}">기록 #1</p>
+        <span class="status-pill status-pill--inactive" th:if="${intervalRecord.childStatus.name() == 'INACTIVE'}"
+              th:text="#{child.status.INACTIVE}">비활성</span>
+        <dl class="swim-delete-summary">
+            <div><dt th:text="#{interval.field.performedOn}">수행일</dt><dd th:text="${#temporals.format(intervalRecord.performedOn, 'yyyy-MM-dd')}">2026-09-03</dd></div>
+            <div><dt th:text="#{interval.field.stroke}">종목</dt><dd th:text="#{interval.stroke.__${intervalRecord.stroke}__}">자유형 발차기</dd></div>
+            <div><dt th:text="#{swim.field.distance}">거리</dt><dd th:text="${intervalRecord.distanceM + ' m'}">50 m</dd></div>
+            <div><dt th:text="#{interval.field.targetInterval}">페이스</dt><dd th:text="${intervalTime}">1:20</dd></div>
+            <div><dt th:text="#{interval.field.plannedRepetitions}">횟수</dt><dd th:text="${intervalRecord.plannedRepetitions}">5</dd></div>
+        </dl>
+        <p class="alert warning" th:text="#{interval.delete.warning}">이 학생의 인터벌 기록 한 건을 영구 삭제합니다. 복구할 수 없으며 다른 학생의 기록에는 영향을 주지 않습니다.</p>
+        <form th:action="@{/records/interval/{id}/delete(id=${intervalRecord.id})}" th:object="${intervalDeleteForm}" method="post" data-submit-once>
+            <input type="hidden" th:field="*{childId}"><input type="hidden" th:field="*{expectedVersion}">
+            <div class="alert error" role="alert" tabindex="-1" th:if="${#fields.hasAnyErrors()}">
+                <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+                <p th:if="${intervalConflict}" th:text="#{swim.delete.conflict}">최신 내용을 다시 확인하고 삭제해 주세요.</p>
+                <a th:href="${recordReturnTo}" th:text="#{swim.delete.reload}">최신 기록 다시 확인</a>
+            </div>
+            <div class="swim-form-actions">
+                <button class="button danger" type="submit" th:disabled="${intervalConflict == true}" th:text="#{swim.delete.confirm}">이 기록 영구 삭제</button>
+                <a class="button secondary" th:href="@{/records/interval/{id}/edit(id=${intervalRecord.id})}" th:text="#{common.cancel}">취소</a>
+            </div>
+        </form>
+    </section>
+</section></main>
+</body></html>

@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"><body>
+<nav class="swim-area-navigation" th:fragment="areas(active)" th:attr="aria-label=#{swim.area.navigation}">
+    <a th:href="@{/records/main}" th:attr="aria-current=${active == 'records'} ? 'page' : null"
+       th:text="#{swim.area.records}">기록</a>
+    <a th:href="@{/records/interval}" th:attr="aria-current=${active == 'interval'} ? 'page' : null"
+       th:text="#{swim.area.interval}">인터벌</a>
+</nav>
+</body></html>

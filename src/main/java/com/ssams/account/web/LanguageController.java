@@ -36,6 +36,8 @@ public class LanguageController {
             "/coach",
             "/records/main",
             "/records/main/history",
+            "/records/interval",
+            "/records/interval/history",
             "/parent",
             "/parent/children",
             "/access-denied"
@@ -73,10 +75,10 @@ public class LanguageController {
             "/records/main\\?measuredOn=\\d{4}-\\d{2}-\\d{2}&stroke=(?:FREESTYLE|BACKSTROKE|BREASTSTROKE|BUTTERFLY)&distanceM=(?:25|50|100|200)"
     );
     private static final Pattern RECORD_DETAIL_PATH = Pattern.compile(
-            "/records/main/[1-9][0-9]{0,18}/(?:edit|delete)"
+            "/records/(?:main|interval)/[1-9][0-9]{0,18}/(?:edit|delete)"
     );
     private static final Pattern RECORD_HISTORY_PATH = Pattern.compile(
-            "/records/main/history\\?page=[0-9]{1,10}"
+            "/records/(?:main|interval)/history\\?page=[0-9]{1,10}"
     );
     private static final Pattern RECORD_HISTORY_FILTER_PATH = Pattern.compile(
             "/records/main/history\\?page=[0-9]{1,10}"
@@ -84,6 +86,13 @@ public class LanguageController {
                     + "&childName=(?:[A-Za-z0-9.*_+\\-]|%[0-9A-Fa-f]{2}){0,1200}"
                     + "&distanceM=(?:25|50|100|200)?"
                     + "&stroke=(?:FREESTYLE|BACKSTROKE|BREASTSTROKE|BUTTERFLY)?"
+    );
+    private static final Pattern INTERVAL_HISTORY_FILTER_PATH = Pattern.compile(
+            "/records/interval/history\\?page=[0-9]{1,10}"
+                    + "&performedOn=(?:\\d{4}-\\d{2}-\\d{2})?"
+                    + "&childName=(?:[A-Za-z0-9.*_+\\-]|%[0-9A-Fa-f]{2}){0,1200}"
+                    + "&distanceM=(?:25|50|100|200)?"
+                    + "&stroke=(?:(?:FREESTYLE|BACKSTROKE|BREASTSTROKE|BUTTERFLY)(?:_KICK)?)?"
     );
 
     private final LanguageSession languageSession;
@@ -130,7 +139,8 @@ public class LanguageController {
         // Only this canonical local path may exceed the general limit because a
         // percent-encoded student name can take up to 900 characters.
         if (returnTo != null && returnTo.length() <= 1400
-                && RECORD_HISTORY_FILTER_PATH.matcher(returnTo).matches()) {
+                && (RECORD_HISTORY_FILTER_PATH.matcher(returnTo).matches()
+                    || INTERVAL_HISTORY_FILTER_PATH.matcher(returnTo).matches())) {
             return returnTo;
         }
         if (returnTo == null || returnTo.length() > 128) {

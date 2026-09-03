@@ -24,6 +24,7 @@ public class SwimRecordValidationException extends RuntimeException {
         INVALID_STUDENT,
         INACTIVE_CHILD,
         STALE_RECORD,
-        FUTURE_DATE
+        FUTURE_DATE,
+        SUBMISSION_CONFLICT
     }
 }

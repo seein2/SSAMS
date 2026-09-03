@@ -169,7 +169,7 @@ class SwimRecordWebTest {
     }
 
     @Test
-    void saveButtonIsLastChildOfRecordFormWithoutSeparateBar() throws Exception {
+    void saveButtonStaysInsideRecordInputCardWithoutSeparateBar() throws Exception {
         // given: 기록을 입력할 학생이 포함된 명단
 
         // when: 관리자가 기록 입력 화면을 조회
@@ -177,8 +177,12 @@ class SwimRecordWebTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        // then: 별도 저장 바 없이 학생 명단 바로 뒤에 폼의 마지막 자식인 제출 버튼을 표시
-        var form = Pattern.compile("(?s)<form\\b[^>]*\\bdata-record-batch\\b[^>]*>(.*?)</form>").matcher(html);
+        // then: 기록 입력 카드 안에서 별도 저장 바 없이 학생 명단 뒤에 폼의 마지막 자식인 저장 버튼을 표시
+        var card = Pattern.compile("(?s)<section\\b[^>]*aria-labelledby=\"swim-roster-heading\"[^>]*>(.*?)</section>")
+                .matcher(html);
+        assertThat(card.find()).isTrue();
+        assertThat(card.group(1)).contains(">기록 입력</h2>");
+        var form = Pattern.compile("(?s)<form\\b[^>]*\\bdata-record-batch\\b[^>]*>(.*?)</form>").matcher(card.group(1));
         assertThat(form.find()).isTrue();
         assertThat(form.group(1)).doesNotContain("swim-save-bar")
                 .containsPattern("(?s)</fieldset>\\s*</div>\\s*<button class=\"button primary swim-save-button\""

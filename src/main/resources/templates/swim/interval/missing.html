@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title th:text="#{swim.missing.title}">기록 변경 충돌</title>
+    <link rel="stylesheet" th:href="@{/css/swim-record.css}">
+</head>
+<body class="app-layout admin-app-page swim-record-page">
+<div th:replace="~{fragments/app-header :: appHeader(${recordReturnTo}, false, 'record-management', null)}"></div>
+<main class="page-shell"><section class="swim-content swim-edit-content">
+    <nav th:replace="~{swim/navigation :: areas('interval')}"></nav>
+    <h1 th:text="#{swim.missing.title}">기록 변경 충돌</h1>
+    <p class="alert error" role="alert" tabindex="-1" th:text="#{swim.missing.help}">다른 사용자가 기록을 삭제했습니다. 제출값을 보존했습니다.</p>
+    <section class="swim-panel" th:object="${missingIntervalForm}">
+        <input type="hidden" th:field="*{childId}"><input type="hidden" th:field="*{expectedVersion}">
+        <dl class="swim-delete-summary" th:if="${missingIntervalEdit}">
+            <div><dt th:text="#{interval.field.performedOn}">수행일</dt><dd th:text="*{performedOn}"></dd></div>
+            <div><dt th:text="#{interval.field.stroke}">종목</dt><dd th:text="#{interval.stroke.__${missingIntervalForm.stroke}__}"></dd></div>
+            <div><dt th:text="#{swim.field.distance}">거리</dt><dd th:text="*{distanceM}"></dd></div>
+            <div><dt th:text="#{interval.field.targetInterval}">페이스</dt><dd th:text="*{targetInterval}"></dd></div>
+            <div><dt th:text="#{interval.field.plannedRepetitions}">횟수</dt><dd th:text="*{plannedRepetitions}"></dd></div>
+        </dl>
+        <a class="button secondary" th:href="@{/records/interval/history}" th:text="#{interval.history.link}">인터벌 이력</a>
+    </section>
+</section></main>
+</body></html>

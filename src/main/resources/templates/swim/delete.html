@@ -10,6 +10,7 @@
 <div th:replace="~{fragments/app-header :: appHeader(${recordReturnTo}, false, 'record-management', null)}"></div>
 <main class="page-shell">
     <section class="swim-content swim-edit-content">
+        <nav th:replace="~{swim/navigation :: areas('records')}"></nav>
         <header class="swim-page-heading"><h1 th:text="#{swim.delete.title}">기록 삭제 확인</h1></header>
         <section class="swim-panel">
             <p class="swim-student-name" th:text="${record.childName}">학생 이름</p>
