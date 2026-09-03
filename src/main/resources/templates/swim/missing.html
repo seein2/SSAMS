@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title th:text="#{swim.missing.title}">기록 변경 충돌</title>
+    <link rel="stylesheet" th:href="@{/css/swim-record.css}">
+</head>
+<body class="app-layout admin-app-page swim-record-page">
+<div th:replace="~{fragments/app-header :: appHeader(${recordReturnTo}, false, 'record-management', null)}"></div>
+<main class="page-shell">
+    <section class="swim-content swim-edit-content">
+        <h1 th:text="#{swim.missing.title}">기록 변경 충돌</h1>
+        <div class="alert error" role="alert" tabindex="-1" th:text="#{swim.missing.help}">다른 사용자가 이 기록을 삭제했습니다. 요청을 적용하지 않았으며 아래 제출값은 보존했습니다. 전체 이력에서 최신 상태를 확인해 주세요.</div>
+        <section class="swim-panel" th:object="${missingRecordForm}">
+            <input type="hidden" th:field="*{childId}">
+            <input type="hidden" th:field="*{expectedVersion}">
+            <dl class="swim-delete-summary" th:if="${missingRecordEdit}">
+                <div><dt th:text="#{swim.field.measuredOn}">측정일</dt><dd th:text="*{measuredOn}"></dd></div>
+                <div><dt th:text="#{swim.field.stroke}">영법</dt><dd th:text="#{swim.stroke.__${missingRecordForm.stroke}__}"></dd></div>
+                <div><dt th:text="#{swim.field.distance}">거리</dt><dd th:text="*{distanceM}"></dd></div>
+                <div><dt th:text="#{swim.field.time}">기록</dt><dd th:text="*{time}"></dd></div>
+            </dl>
+            <a class="button secondary" th:href="@{/records/main/history}" th:text="#{swim.history.link}">전체 기록 이력</a>
+        </section>
+    </section>
+</main>
+</body>
+</html>

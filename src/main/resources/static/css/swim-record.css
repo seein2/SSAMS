@@ -1,0 +1,64 @@
+.swim-content { width: min(100%, 1120px); margin: 0 auto; }
+.swim-edit-content { max-width: 640px; }
+.swim-page-heading, .swim-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
+.swim-page-heading .button { flex-shrink: 0; }
+.swim-panel { min-width: 0; padding: 22px; border: 1px solid var(--admin-border); border-radius: var(--radius-panel); background: var(--admin-surface); }
+.swim-panel h2 { margin: 0; }
+.swim-filters { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(140px, 1fr) minmax(100px, .65fr) auto; align-items: end; gap: 14px; margin-bottom: 20px; }
+.swim-filters > div, .swim-edit-combination > div, .swim-time-field { min-width: 0; }
+.swim-record-page label { display: block; margin-bottom: 6px; font-weight: 650; }
+/* Input widths belong to app.css, including its iOS date/time correction. */
+.swim-record-page input:not([type="hidden"]), .swim-record-page select { min-width: 0; min-height: 44px; }
+.swim-history-filters { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(140px, 1fr) minmax(90px, .65fr) minmax(120px, .8fr) auto; gap: 14px; align-items: end; margin-bottom: 20px; }
+.swim-history-filters > div { min-width: 0; }
+.swim-search-actions { display: flex; gap: 8px; }
+.swim-search-actions .button { flex-shrink: 0; }
+.swim-roster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.swim-row { min-width: 0; margin: 0; padding: 6px 14px 12px; border: 1px solid var(--admin-border); border-radius: var(--radius-control); }
+.swim-row legend { max-width: 100%; padding: 0 4px; color: var(--admin-text); font-size: 1.2rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.swim-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.swim-pb { color: var(--admin-muted); font-size: var(--font-size-caption); font-variant-numeric: tabular-nums; }
+.swim-row-controls { display: flex; align-items: flex-end; gap: 12px; }
+.swim-time-field { flex: 1; }
+.swim-time-field label { margin-bottom: 4px; }
+.swim-time-field input { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.swim-row-controls .button { flex-shrink: 0; }
+.swim-record-page .swim-save-button { display: flex; width: fit-content; margin: 24px 0 0 auto; }
+.swim-history { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.swim-history-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(160px, 1fr) auto auto; align-items: center; gap: 20px; }
+.swim-history-person, .swim-history-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.swim-history-meta { flex-direction: column; align-items: flex-start; color: var(--admin-muted); }
+.swim-result-time { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.swim-pagination { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 24px; }
+.swim-edit-combination { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.swim-student-name { font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; }
+.swim-form-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.swim-delete-link { margin-top: 24px; }
+.swim-delete-summary { display: grid; gap: 12px; }
+.swim-delete-summary > div { display: flex; justify-content: space-between; gap: 16px; }
+.swim-delete-summary dt { color: var(--admin-muted); }
+.swim-delete-summary dd { margin: 0; }
+@media (max-width: 1100px) {
+    .swim-history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .swim-search-actions { grid-column: 1 / -1; justify-content: flex-end; }
+}
+@media (max-width: 1023px) {
+    .swim-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .swim-history-row { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+    .swim-history-person { grid-column: 1; }
+    .swim-history-meta { grid-column: 1; grid-row: 2; }
+    .swim-history-row .swim-result-time { grid-column: 2; grid-row: 1; }
+    .swim-history-row .button { grid-column: 2; grid-row: 2; }
+}
+@media (max-width: 767px) {
+    .swim-panel { padding: 18px 14px; }
+    .swim-page-heading, .swim-section-heading { flex-direction: column; gap: 12px; }
+    .swim-filters { gap: 12px; }
+    .swim-filters > div:first-child, .swim-filters > button { grid-column: 1 / -1; }
+    .swim-history-filters > div:nth-child(-n + 2) { grid-column: 1 / -1; }
+    .swim-search-actions .button { flex: 1; }
+    .swim-roster { grid-template-columns: minmax(0, 1fr); }
+    .swim-row { padding: 6px 12px 12px; }
+    .swim-row-controls { gap: 8px; }
+    .swim-row-controls .button { padding-inline: 12px; }
+}

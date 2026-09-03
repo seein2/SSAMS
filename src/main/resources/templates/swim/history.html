@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title th:text="#{swim.history.title}">전체 기록 이력</title>
+    <link rel="stylesheet" th:href="@{/css/swim-record.css}">
+</head>
+<body class="app-layout admin-app-page swim-record-page">
+<div th:replace="~{fragments/app-header :: appHeader(${recordReturnTo}, false, 'record-management', null)}"></div>
+<main class="page-shell">
+    <section class="swim-content">
+        <header class="swim-page-heading">
+            <h1 th:text="#{swim.history.title}">전체 기록 이력</h1>
+            <a class="button primary" th:href="@{/records/main}" th:text="#{swim.input.link}">기록 일괄 입력</a>
+        </header>
+        <th:block th:replace="~{fragments/admin-feedback :: messages(${recordSuccess}, null)}"></th:block>
+        <form class="swim-history-filters swim-panel" th:action="@{/records/main/history}" method="get"
+              th:attr="aria-label=#{swim.search.heading}">
+            <div><label for="historyMeasuredOn" th:text="#{swim.field.measuredOn}">측정일</label>
+                <input id="historyMeasuredOn" name="measuredOn" type="date" min="1000-01-01" max="9999-12-31"
+                       th:value="${historyMeasuredOn}"></div>
+            <div><label for="historyChildName" th:text="#{swim.field.childName}">이름</label>
+                <input id="historyChildName" name="childName" type="search" maxlength="100" autocomplete="off"
+                       th:value="${historyChildName}"></div>
+            <div><label for="historyDistanceM" th:text="#{swim.field.distance}">거리</label>
+                <select id="historyDistanceM" name="distanceM">
+                    <option value="" th:text="#{swim.search.all}">전체</option>
+                    <option th:each="distance : ${recordDistances}" th:value="${distance}"
+                            th:selected="${distance == historyDistanceM}" th:text="${distance + ' m'}">50 m</option>
+                </select></div>
+            <div><label for="historyStroke" th:text="#{swim.field.stroke}">영법</label>
+                <select id="historyStroke" name="stroke">
+                    <option value="" th:text="#{swim.search.all}">전체</option>
+                    <option th:each="option : ${recordStrokes}" th:value="${option}"
+                            th:selected="${option == historyStroke}" th:text="#{swim.stroke.__${option}__}">자유형</option>
+                </select></div>
+            <div class="swim-search-actions">
+                <button class="button primary" type="submit" th:text="#{swim.search.submit}">검색</button>
+                <a class="button secondary" th:href="@{/records/main/history}" th:text="#{swim.search.reset}">초기화</a>
+            </div>
+        </form>
+        <p class="empty-state swim-panel" th:if="${recordHistory.empty}" th:text="#{swim.history.empty}">조회된 기록이 없습니다.</p>
+        <ul class="swim-history" th:unless="${recordHistory.empty}">
+            <li class="swim-panel swim-history-row" th:each="record : ${recordHistory.content}">
+                <div class="swim-history-person">
+                    <strong th:text="${record.childName}">학생 이름</strong>
+                    <span class="status-pill status-pill--inactive" th:if="${record.childStatus.name() == 'INACTIVE'}"
+                          th:text="#{child.status.INACTIVE}">비활성</span>
+                </div>
+                <div class="swim-history-meta">
+                    <time th:datetime="${record.measuredOn}" th:text="${record.measuredOn}">2026-09-03</time>
+                    <span><span th:text="#{swim.stroke.__${record.stroke}__}">자유형</span> <span th:text="${record.distanceM + ' m'}">50 m</span></span>
+                </div>
+                <strong class="swim-result-time" th:text="${recordTimes[record.id]}">1:20.12</strong>
+                <a class="button secondary" th:href="@{/records/main/{id}/edit(id=${record.id})}"
+                   th:attr="aria-label=#{swim.history.editLabel(${record.childName},${record.measuredOn})}"
+                   th:text="#{swim.record.manage}">수정·삭제</a>
+            </li>
+        </ul>
+        <nav class="swim-pagination" th:if="${recordHistory.totalPages > 1}" th:attr="aria-label=#{swim.history.pagination}">
+            <a class="button secondary" th:if="${recordHistory.hasPrevious()}"
+               th:href="${recordHistoryPrevious}" th:text="#{swim.history.previous}">이전</a>
+            <span th:text="#{swim.history.page(${recordHistory.number + 1},${recordHistory.totalPages})}">1 / 2 페이지</span>
+            <a class="button secondary" th:if="${recordHistory.hasNext()}"
+               th:href="${recordHistoryNext}" th:text="#{swim.history.next}">다음</a>
+        </nav>
+    </section>
+</main>
+</body>
+</html>

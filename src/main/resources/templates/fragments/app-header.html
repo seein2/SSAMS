@@ -63,6 +63,17 @@
                       th:text="#{navigation.lessonManagement}">일정 관리</span>
             </a>
 
+            <a sec:authorize="hasAnyRole('ADMIN', 'COACH')" th:href="@{/records/main}"
+               th:classappend="${activeNav == 'record-management'} ? 'is-active' : ''"
+               th:attr="aria-current=${activeNav == 'record-management'} ? 'page' : null">
+                <svg class="app-navigation-icon app-navigation-icon--record" aria-hidden="true"
+                     focusable="false" viewBox="0 0 24 24">
+                    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>
+                </svg>
+                <span class="app-navigation-label" data-i18n-ko="기록 관리" data-i18n-en="Records"
+                      th:text="#{navigation.recordManagement}">기록 관리</span>
+            </a>
+
             <a sec:authorize="hasRole('PARENT')"
                th:href="${parentHomePath != null ? parentHomePath : '/parent'}"
                th:classappend="${activeNav == 'parent-home'} ? 'is-active' : ''"

@@ -29,6 +29,10 @@ spring:
       include-binding-errors: never
 
 server:
+  tomcat:
+    # 기록 배치 최대 10,000행 × 4개 필드와 공통 값·CSRF 여유. 본문 상한은 유지한다.
+    max-parameter-count: 50000
+    max-http-form-post-size: 2MB
   servlet:
     session:
       timeout: 30m
