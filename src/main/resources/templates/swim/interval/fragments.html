@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"><body>
+<div class="interval-conditions" th:fragment="conditions">
+    <div><label for="performedOn" th:text="#{interval.field.performedOn}">수행일</label>
+        <input id="performedOn" type="date" th:field="*{performedOn}" min="1000-01-01" th:max="${recordToday}" required
+               th:attr="aria-invalid=${#fields.hasErrors('performedOn')} ? 'true' : null,
+                        aria-describedby=${#fields.hasErrors('performedOn')} ? 'performedOn-error' : null">
+        <p id="performedOn-error" class="field-error" th:if="${#fields.hasErrors('performedOn')}" th:errors="*{performedOn}"></p></div>
+    <div><label for="stroke" th:text="#{interval.field.stroke}">종목</label>
+        <select id="stroke" th:field="*{stroke}" required
+                th:attr="aria-invalid=${#fields.hasErrors('stroke')} ? 'true' : null,
+                         aria-describedby=${#fields.hasErrors('stroke')} ? 'stroke-error' : null">
+            <option value="" th:if="${#fields.hasErrors('stroke')}" th:text="#{interval.stroke.reselect}">종목을 다시 선택해 주세요.</option>
+            <option th:each="option : ${intervalStrokes}" th:value="${option}" th:text="#{interval.stroke.__${option}__}">자유형 발차기</option>
+        </select>
+        <p id="stroke-error" class="field-error" th:if="${#fields.hasErrors('stroke')}" th:errors="*{stroke}"></p></div>
+    <div><label for="distanceM" th:text="#{swim.field.distance}">거리</label>
+        <select id="distanceM" th:field="*{distanceM}" required
+                th:attr="aria-invalid=${#fields.hasErrors('distanceM')} ? 'true' : null,
+                         aria-describedby=${#fields.hasErrors('distanceM')} ? 'distanceM-error' : null">
+            <option value="" th:if="${#fields.hasErrors('distanceM')}" th:text="#{interval.distance.reselect}">거리를 다시 선택해 주세요.</option>
+            <option th:each="distance : ${recordDistances}" th:value="${distance}" th:text="${distance + ' m'}">50 m</option>
+        </select>
+        <p id="distanceM-error" class="field-error" th:if="${#fields.hasErrors('distanceM')}" th:errors="*{distanceM}"></p></div>
+    <div><label for="targetInterval" th:text="#{interval.field.targetInterval}">페이스</label>
+        <input id="targetInterval" type="text" th:field="*{targetInterval}" required maxlength="8" placeholder="1:20"
+               spellcheck="false" autocapitalize="off"
+               th:attr="aria-invalid=${#fields.hasErrors('targetInterval')} ? 'true' : null,
+                        aria-describedby=${#fields.hasErrors('targetInterval')} ? 'targetInterval-help targetInterval-error' : 'targetInterval-help'">
+        <p id="targetInterval-help" class="field-hint" th:text="#{interval.time.help}">분:초(m:ss). 실제 소요 시간이 아닌 출발 간격입니다.</p>
+        <p id="targetInterval-error" class="field-error" th:if="${#fields.hasErrors('targetInterval')}" th:errors="*{targetInterval}"></p></div>
+    <div><label for="plannedRepetitions" th:text="#{interval.field.plannedRepetitions}">횟수</label>
+        <input id="plannedRepetitions" type="number" th:field="*{plannedRepetitions}" min="1" max="2147483647" step="1" required
+               inputmode="numeric"
+               th:attr="aria-invalid=${#fields.hasErrors('plannedRepetitions')} ? 'true' : null,
+                        aria-describedby=${#fields.hasErrors('plannedRepetitions')} ? 'plannedRepetitions-help plannedRepetitions-error' : 'plannedRepetitions-help'">
+        <p id="plannedRepetitions-help" class="field-hint" th:text="#{interval.repetitions.help}">실제 완주 횟수가 아닌 훈련에서 정한 횟수입니다.</p>
+        <p id="plannedRepetitions-error" class="field-error" th:if="${#fields.hasErrors('plannedRepetitions')}" th:errors="*{plannedRepetitions}"></p></div>
+</div>
+</body></html>

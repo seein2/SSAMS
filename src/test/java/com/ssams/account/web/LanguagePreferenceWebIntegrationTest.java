@@ -253,7 +253,15 @@ class LanguagePreferenceWebIntegrationTest {
             "/records/main/history?page=2&measuredOn=2026-09-03&childName=%EA%B9%80+%26+Park&distanceM=50&stroke=FREESTYLE",
             "/records/main/history?page=0&measuredOn=&childName=O%27Brien&distanceM=&stroke=BACKSTROKE",
             "/records/main/42/edit",
-            "/records/main/42/delete"
+            "/records/main/42/delete",
+            "/records/interval",
+            "/records/interval/history",
+            "/records/interval/history?page=2",
+            "/records/interval/history?page=0&performedOn=&childName=&distanceM=&stroke=",
+            "/records/interval/history?page=2&performedOn=2026-09-03&childName=%EA%B9%80+%26+Park&distanceM=50&stroke=FREESTYLE_KICK",
+            "/records/interval/history?page=0&performedOn=&childName=O%27Brien&distanceM=200&stroke=BACKSTROKE",
+            "/records/interval/42/edit",
+            "/records/interval/42/delete"
     })
     @DisplayName("언어 변경 후 화이트리스트 내부 경로는 그대로 복귀한다")
     void safeReturnPathsArePreserved(String returnTo) throws Exception {
@@ -370,6 +378,13 @@ class LanguagePreferenceWebIntegrationTest {
             "/records/main/history?page=0&measuredOn=&childName=&distanceM=&stroke=UNKNOWN",
             "/records/main/not-a-number/edit",
             "/records/main/42/delete?next=https://evil.example",
+            "/records/interval/history?page=0&performedOn=&childName=Kim&distanceM=&stroke=&next=https://evil.example",
+            "/records/interval/history?page=0&performedOn=&childName=Kim#fragment&distanceM=&stroke=",
+            "/records/interval/history?page=0&performedOn=&childName=Kim%ZZ&distanceM=&stroke=",
+            "/records/interval/history?page=0&performedOn=&childName=&distanceM=75&stroke=",
+            "/records/interval/history?page=0&performedOn=&childName=&distanceM=&stroke=UNKNOWN",
+            "/records/interval/not-a-number/edit",
+            "/records/interval/42/delete?next=https://evil.example",
             "/login\r\nLocation: https://evil.example"
     })
     @DisplayName("외부·프로토콜상대·역슬래시·도트세그먼트·제어문자 복귀 경로는 홈으로 대체한다")

@@ -9,6 +9,7 @@
 <div th:replace="~{fragments/app-header :: appHeader(${recordReturnTo}, false, 'record-management', null)}"></div>
 <main class="page-shell">
     <section class="swim-content swim-edit-content">
+        <nav th:replace="~{swim/navigation :: areas('records')}"></nav>
         <h1 th:text="#{swim.missing.title}">기록 변경 충돌</h1>
         <div class="alert error" role="alert" tabindex="-1" th:text="#{swim.missing.help}">다른 사용자가 이 기록을 삭제했습니다. 요청을 적용하지 않았으며 아래 제출값은 보존했습니다. 전체 이력에서 최신 상태를 확인해 주세요.</div>
         <section class="swim-panel" th:object="${missingRecordForm}">

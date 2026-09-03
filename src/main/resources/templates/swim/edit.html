@@ -11,6 +11,7 @@
 <div th:replace="~{fragments/app-header :: appHeader(${recordReturnTo}, false, 'record-management', null)}"></div>
 <main class="page-shell">
     <section class="swim-content swim-edit-content">
+        <nav th:replace="~{swim/navigation :: areas('records')}"></nav>
         <header class="swim-page-heading"><div><h1 th:text="#{swim.edit.title}">기록 수정</h1>
             <p class="swim-student-name" th:text="${record.childName}">학생 이름</p></div>
             <a class="button secondary" th:href="@{/records/main/history}" th:text="#{swim.history.link}">전체 기록 이력</a>

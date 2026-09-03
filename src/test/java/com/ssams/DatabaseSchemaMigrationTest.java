@@ -24,6 +24,8 @@ class DatabaseSchemaMigrationTest {
             "child",
             "facility_closure",
             "holiday_sync_state",
+            "interval_record",
+            "interval_record_submission",
             "recurring_lesson",
             "recurring_lesson_attendance",
             "recurring_lesson_conflict_guard",
@@ -80,6 +82,22 @@ class DatabaseSchemaMigrationTest {
             holiday_sync_state|05|last_failure_code|varchar(50)|YES|<NULL>||utf8mb4|utf8mb4_0900_ai_ci
             holiday_sync_state|06|created_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
             holiday_sync_state|07|updated_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
+            interval_record|01|id|bigint|NO|<NULL>|auto_increment|<NULL>|<NULL>
+            interval_record|02|child_id|bigint|NO|<NULL>||<NULL>|<NULL>
+            interval_record|03|performed_on|date|NO|<NULL>||<NULL>|<NULL>
+            interval_record|04|stroke|varchar(30)|NO|<NULL>||utf8mb4|utf8mb4_0900_ai_ci
+            interval_record|05|distance_m|int|NO|<NULL>||<NULL>|<NULL>
+            interval_record|06|target_interval_ms|int|NO|<NULL>||<NULL>|<NULL>
+            interval_record|07|planned_repetitions|int|NO|<NULL>||<NULL>|<NULL>
+            interval_record|08|created_by|bigint|NO|<NULL>||<NULL>|<NULL>
+            interval_record|09|version|bigint|NO|0||<NULL>|<NULL>
+            interval_record|10|created_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
+            interval_record|11|updated_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
+            interval_record_submission|01|token|char(36)|NO|<NULL>||ascii|ascii_bin
+            interval_record_submission|02|actor_id|bigint|NO|<NULL>||<NULL>|<NULL>
+            interval_record_submission|03|payload_hash|char(64)|NO|<NULL>||ascii|ascii_bin
+            interval_record_submission|04|completed|tinyint(1)|NO|0||<NULL>|<NULL>
+            interval_record_submission|05|created_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
             recurring_lesson|01|id|bigint|NO|<NULL>|auto_increment|<NULL>|<NULL>
             recurring_lesson|02|start_date|date|NO|<NULL>||<NULL>|<NULL>
             recurring_lesson|03|end_date|date|YES|<NULL>||<NULL>|<NULL>
@@ -145,6 +163,12 @@ class DatabaseSchemaMigrationTest {
             "facility_closure:idx_facility_closure_date_status_source:NON_UNIQUE:closure_date,status,source,id",
             "facility_closure:uk_facility_closure_source_date:UNIQUE:source,closure_date",
             "holiday_sync_state:PRIMARY:UNIQUE:sync_year",
+            "interval_record:PRIMARY:UNIQUE:id",
+            "interval_record:fk_interval_record_creator:NON_UNIQUE:created_by",
+            "interval_record:idx_interval_record_child_date_id:NON_UNIQUE:child_id,performed_on,id",
+            "interval_record:idx_interval_record_date_id:NON_UNIQUE:performed_on,id",
+            "interval_record_submission:PRIMARY:UNIQUE:token",
+            "interval_record_submission:fk_interval_submission_actor:NON_UNIQUE:actor_id",
             "recurring_lesson:PRIMARY:UNIQUE:id",
             "recurring_lesson:idx_recurring_lesson_period:NON_UNIQUE:start_date,end_date,id",
             "recurring_lesson:idx_recurring_lesson_time_period:NON_UNIQUE:start_time,start_date,end_date,id",
@@ -174,6 +198,9 @@ class DatabaseSchemaMigrationTest {
     private static final List<String> EXPECTED_FOREIGN_KEYS = List.of(
             "fk_account_invitation_user:account_invitation(user_id)->app_user(id):NONE:NO ACTION:RESTRICT",
             "fk_child_parent:child(parent_id)->app_user(id):NONE:NO ACTION:RESTRICT",
+            "fk_interval_record_child:interval_record(child_id)->child(id):NONE:NO ACTION:RESTRICT",
+            "fk_interval_record_creator:interval_record(created_by)->app_user(id):NONE:NO ACTION:RESTRICT",
+            "fk_interval_submission_actor:interval_record_submission(actor_id)->app_user(id):NONE:NO ACTION:RESTRICT",
             "fk_recurring_lesson_attendance_child:recurring_lesson_attendance(child_id)"
                     + "->child(id):NONE:NO ACTION:RESTRICT",
             "fk_recurring_lesson_attendance_occurrence:recurring_lesson_attendance(recurring_lesson_occurrence_id)"
@@ -214,6 +241,17 @@ class DatabaseSchemaMigrationTest {
             holiday_sync_state|chk_holiday_sync_state_failure_code|CHECK|YES
             holiday_sync_state|chk_holiday_sync_state_year|CHECK|YES
             holiday_sync_state|PRIMARY|PRIMARY KEY|YES
+            interval_record|chk_interval_record_distance|CHECK|YES
+            interval_record|chk_interval_record_repetitions|CHECK|YES
+            interval_record|chk_interval_record_stroke|CHECK|YES
+            interval_record|chk_interval_record_target_interval|CHECK|YES
+            interval_record|chk_interval_record_version|CHECK|YES
+            interval_record|fk_interval_record_child|FOREIGN KEY|YES
+            interval_record|fk_interval_record_creator|FOREIGN KEY|YES
+            interval_record|PRIMARY|PRIMARY KEY|YES
+            interval_record_submission|chk_interval_submission_completed|CHECK|YES
+            interval_record_submission|fk_interval_submission_actor|FOREIGN KEY|YES
+            interval_record_submission|PRIMARY|PRIMARY KEY|YES
             recurring_lesson|chk_recurring_lesson_date_range|CHECK|YES
             recurring_lesson|PRIMARY|PRIMARY KEY|YES
             recurring_lesson_attendance|chk_recurring_lesson_attendance_status|CHECK|YES
@@ -262,6 +300,12 @@ class DatabaseSchemaMigrationTest {
             facility_closure|chk_facility_closure_sync_source|(((`source` = _utf8mb4'OFFICIAL') and (`official_synced_at` is not null)) or ((`source` = _utf8mb4'CUSTOM') and (`official_synced_at` is null)))
             holiday_sync_state|chk_holiday_sync_state_failure_code|((`last_failure_code` is null) or (`last_failure_code` in (_utf8mb4'CONFIG_MISSING',_utf8mb4'NETWORK_ERROR',_utf8mb4'HTTP_ERROR',_utf8mb4'REMOTE_ERROR',_utf8mb4'INVALID_RESPONSE',_utf8mb4'INCOMPLETE_RESPONSE',_utf8mb4'STORAGE_ERROR',_utf8mb4'UNEXPECTED_ERROR')))
             holiday_sync_state|chk_holiday_sync_state_year|(`sync_year` between 1900 and 9999)
+            interval_record|chk_interval_record_distance|(`distance_m` in (25,50,100,200))
+            interval_record|chk_interval_record_repetitions|(`planned_repetitions` > 0)
+            interval_record|chk_interval_record_stroke|(`stroke` in (_utf8mb4'FREESTYLE_KICK',_utf8mb4'BACKSTROKE_KICK',_utf8mb4'BREASTSTROKE_KICK',_utf8mb4'BUTTERFLY_KICK',_utf8mb4'FREESTYLE',_utf8mb4'BACKSTROKE',_utf8mb4'BREASTSTROKE',_utf8mb4'BUTTERFLY'))
+            interval_record|chk_interval_record_target_interval|((`target_interval_ms` > 0) and ((`target_interval_ms` % 1000) = 0))
+            interval_record|chk_interval_record_version|(`version` >= 0)
+            interval_record_submission|chk_interval_submission_completed|(`completed` in (false,true))
             recurring_lesson|chk_recurring_lesson_date_range|((`end_date` is null) or (`start_date` <= `end_date`))
             recurring_lesson_attendance|chk_recurring_lesson_attendance_status|(`status` in (_utf8mb4'PRESENT',_utf8mb4'ABSENT'))
             recurring_lesson_conflict_guard|chk_recurring_lesson_conflict_guard_singleton|(`guard_id` = 1)
@@ -299,33 +343,33 @@ class DatabaseSchemaMigrationTest {
     }
 
     @Test
-    void emptyDatabaseCreatesExactCurrentTablesAndColumnsThroughV7() {
+    void emptyDatabaseCreatesExactCurrentTablesAndColumnsThroughV8() {
         // given: 애플리케이션 테이블이 하나도 없는 빈 MySQL 스키마
         Flyway flyway = latestFlyway();
 
-        // when: 최종 CREATE 마이그레이션 V1부터 V7까지 실행
+        // when: 최종 CREATE 마이그레이션 V1부터 V8까지 실행
         flyway.migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
-        // then: 일곱 버전과 14개 테이블·95개 컬럼이 최종 계약과 정확히 일치
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("7");
+        // then: 여덟 버전과 16개 테이블·111개 컬럼이 최종 계약과 정확히 일치
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("8");
         assertThat(jdbcTemplate.queryForList("""
                 SELECT version
                 FROM flyway_schema_history
                 WHERE success = 1
                   AND version IS NOT NULL
                 ORDER BY installed_rank
-                """, String.class)).containsExactly("1", "2", "3", "4", "5", "6", "7");
+                """, String.class)).containsExactly("1", "2", "3", "4", "5", "6", "7", "8");
         assertThat(readApplicationTables(jdbcTemplate))
                 .containsExactlyElementsOf(EXPECTED_TABLES);
         assertThat(readApplicationColumns(jdbcTemplate))
                 .containsExactlyElementsOf(expectedColumnNames());
-        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(95);
+        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(111);
     }
 
     @Test
     void everyApplicationTableAndColumnHasNonBlankComment() {
-        // given: 빈 MySQL 스키마에 최종 V1부터 V7까지 적용한 데이터베이스
+        // given: 빈 MySQL 스키마에 최종 V1부터 V8까지 적용한 데이터베이스
         latestFlyway().migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
@@ -347,16 +391,16 @@ class DatabaseSchemaMigrationTest {
                 ORDER BY table_name, ordinal_position
                 """, String.class);
 
-        // then: 14개 테이블과 95개 컬럼 모두 비어 있지 않은 설명을 보유
-        assertThat(readApplicationTables(jdbcTemplate)).hasSize(14);
-        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(95);
+        // then: 16개 테이블과 111개 컬럼 모두 비어 있지 않은 설명을 보유
+        assertThat(readApplicationTables(jdbcTemplate)).hasSize(16);
+        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(111);
         assertThat(tablesWithoutComment).isEmpty();
         assertThat(columnsWithoutComment).isEmpty();
     }
 
     @Test
     void currentSchemaKeepsExactMetadataAndGuardSeed() {
-        // given: 빈 MySQL 스키마에 최종 V1부터 V7까지 적용한 데이터베이스
+        // given: 빈 MySQL 스키마에 최종 V1부터 V8까지 적용한 데이터베이스
         latestFlyway().migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
@@ -438,16 +482,16 @@ class DatabaseSchemaMigrationTest {
                 .map(value -> value.replace("\\", ""))
                 .toList();
 
-        // then: 95개 컬럼·55개 제약·35개 인덱스·12개 FK와 저장 설정·잠금 행이 유지
+        // then: 111개 컬럼·66개 제약·41개 인덱스·15개 FK와 저장 설정·잠금 행이 유지
         assertThat(storageSummary)
-                .containsExactly("InnoDB:utf8mb4_0900_ai_ci:14");
+                .containsExactly("InnoDB:utf8mb4_0900_ai_ci:16");
         assertThat(columnMetadataSnapshot)
                 .containsExactlyElementsOf(EXPECTED_COLUMN_METADATA);
         assertThat(constraintMetadataSnapshot)
                 .containsExactlyElementsOf(EXPECTED_CONSTRAINT_METADATA);
         assertThat(checkMetadataSnapshot)
                 .containsExactlyElementsOf(EXPECTED_CHECK_METADATA);
-        assertThat(indexes).hasSize(35);
+        assertThat(indexes).hasSize(41);
         assertThat(indexes).containsExactlyInAnyOrderElementsOf(EXPECTED_INDEXES);
         assertThat(foreignKeys).containsExactlyInAnyOrderElementsOf(EXPECTED_FOREIGN_KEYS);
         assertThat(guardIds).containsExactly(1);
