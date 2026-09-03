@@ -27,6 +27,24 @@ public interface ChildRepository extends JpaRepository<Child, Long> {
     List<Child> findAllByIdInOrderByNameAscIdAsc(Collection<Long> childIds);
 
     @Query("""
+            SELECT child.id AS id, child.name AS name, child.status AS status
+            FROM Child child WHERE child.status = :status ORDER BY child.name, child.id
+            """)
+    List<RecordStudent> findRecordStudentsByStatus(@Param("status") ChildStatus status);
+
+    @Query("""
+            SELECT child.id AS id, child.name AS name, child.status AS status
+            FROM Child child WHERE child.id IN :childIds ORDER BY child.name, child.id
+            """)
+    List<RecordStudent> findRecordStudentsByIds(@Param("childIds") Collection<Long> childIds);
+
+    interface RecordStudent {
+        long getId();
+        String getName();
+        ChildStatus getStatus();
+    }
+
+    @Query("""
             SELECT child
             FROM Child child
             JOIN FETCH child.parent

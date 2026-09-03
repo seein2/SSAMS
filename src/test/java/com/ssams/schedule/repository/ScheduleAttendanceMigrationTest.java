@@ -46,10 +46,10 @@ class ScheduleAttendanceMigrationTest {
         insertExistingFixture(jdbcTemplate);
 
         // when: 기존 데이터가 있는 스키마를 V6으로 마이그레이션
-        latestFlyway().migrate();
+        v6Flyway().migrate();
 
         // then: 기존 회차를 보존하고 revision 0과 빈 출석 테이블을 안전하게 추가
-        assertThat(latestFlyway().info().current().getVersion().getVersion()).isEqualTo("6");
+        assertThat(v6Flyway().info().current().getVersion().getVersion()).isEqualTo("6");
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT attendance_revision
                 FROM recurring_lesson_occurrence
@@ -69,7 +69,7 @@ class ScheduleAttendanceMigrationTest {
     @Test
     void v6ConstraintsAllowOneSupportedStatusPerOccurrenceAndChild() {
         // given: V6까지 적용하고 실제 회차·학생 FK를 준비한 데이터베이스
-        latestFlyway().migrate();
+        v6Flyway().migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
         insertExistingFixture(jdbcTemplate);
         jdbcTemplate.update("""
@@ -111,7 +111,7 @@ class ScheduleAttendanceMigrationTest {
     @Test
     void v6ForeignKeysAndLookupIndexUseTheExactAttendanceContract() {
         // given: V6까지 적용된 빈 스키마
-        latestFlyway().migrate();
+        v6Flyway().migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
         // when: 출석 테이블의 FK와 인덱스 메타데이터를 조회
@@ -148,10 +148,11 @@ class ScheduleAttendanceMigrationTest {
                 .migrate();
     }
 
-    private Flyway latestFlyway() {
+    private Flyway v6Flyway() {
         return Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")
+                .target("6")
                 .load();
     }
 

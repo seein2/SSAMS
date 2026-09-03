@@ -31,7 +31,8 @@ class DatabaseSchemaMigrationTest {
             "recurring_lesson_participation",
             "recurring_lesson_weekday",
             "schedule_event",
-            "schedule_event_target"
+            "schedule_event_target",
+            "swim_record"
     );
 
     private static final List<String> EXPECTED_COLUMN_METADATA = """
@@ -120,6 +121,16 @@ class DatabaseSchemaMigrationTest {
             schedule_event|08|updated_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
             schedule_event_target|01|event_id|bigint|NO|<NULL>||<NULL>|<NULL>
             schedule_event_target|02|child_id|bigint|NO|<NULL>||<NULL>|<NULL>
+            swim_record|01|id|bigint|NO|<NULL>|auto_increment|<NULL>|<NULL>
+            swim_record|02|child_id|bigint|NO|<NULL>||<NULL>|<NULL>
+            swim_record|03|measured_on|date|NO|<NULL>||<NULL>|<NULL>
+            swim_record|04|stroke|varchar(30)|NO|<NULL>||utf8mb4|utf8mb4_0900_ai_ci
+            swim_record|05|distance_m|int|NO|<NULL>||<NULL>|<NULL>
+            swim_record|06|elapsed_ms|int|NO|<NULL>||<NULL>|<NULL>
+            swim_record|07|created_by|bigint|NO|<NULL>||<NULL>|<NULL>
+            swim_record|08|version|bigint|NO|0||<NULL>|<NULL>
+            swim_record|09|created_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
+            swim_record|10|updated_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
             """.lines().toList();
 
     private static final List<String> EXPECTED_INDEXES = List.of(
@@ -152,7 +163,12 @@ class DatabaseSchemaMigrationTest {
             "schedule_event:PRIMARY:UNIQUE:id",
             "schedule_event:idx_schedule_event_status_start_at:NON_UNIQUE:status,start_at,id",
             "schedule_event_target:PRIMARY:UNIQUE:event_id,child_id",
-            "schedule_event_target:idx_schedule_event_target_child:NON_UNIQUE:child_id,event_id"
+            "schedule_event_target:idx_schedule_event_target_child:NON_UNIQUE:child_id,event_id",
+            "swim_record:PRIMARY:UNIQUE:id",
+            "swim_record:fk_swim_record_creator:NON_UNIQUE:created_by",
+            "swim_record:idx_swim_record_child_event_time:NON_UNIQUE:child_id,stroke,distance_m,elapsed_ms",
+            "swim_record:idx_swim_record_date_id:NON_UNIQUE:measured_on,id",
+            "swim_record:uk_swim_record_child_date_event:UNIQUE:child_id,measured_on,stroke,distance_m"
     );
 
     private static final List<String> EXPECTED_FOREIGN_KEYS = List.of(
@@ -173,7 +189,9 @@ class DatabaseSchemaMigrationTest {
             "fk_schedule_event_target_child:schedule_event_target(child_id)"
                     + "->child(id):NONE:NO ACTION:RESTRICT",
             "fk_schedule_event_target_event:schedule_event_target(event_id)"
-                    + "->schedule_event(id):NONE:NO ACTION:RESTRICT"
+                    + "->schedule_event(id):NONE:NO ACTION:RESTRICT",
+            "fk_swim_record_child:swim_record(child_id)->child(id):NONE:NO ACTION:RESTRICT",
+            "fk_swim_record_creator:swim_record(created_by)->app_user(id):NONE:NO ACTION:RESTRICT"
     );
 
     private static final List<String> EXPECTED_CONSTRAINT_METADATA = """
@@ -224,6 +242,14 @@ class DatabaseSchemaMigrationTest {
             schedule_event_target|fk_schedule_event_target_child|FOREIGN KEY|YES
             schedule_event_target|fk_schedule_event_target_event|FOREIGN KEY|YES
             schedule_event_target|PRIMARY|PRIMARY KEY|YES
+            swim_record|chk_swim_record_distance|CHECK|YES
+            swim_record|chk_swim_record_elapsed|CHECK|YES
+            swim_record|chk_swim_record_stroke|CHECK|YES
+            swim_record|chk_swim_record_version|CHECK|YES
+            swim_record|fk_swim_record_child|FOREIGN KEY|YES
+            swim_record|fk_swim_record_creator|FOREIGN KEY|YES
+            swim_record|PRIMARY|PRIMARY KEY|YES
+            swim_record|uk_swim_record_child_date_event|UNIQUE|YES
             """.lines().toList();
 
     private static final List<String> EXPECTED_CHECK_METADATA = """
@@ -246,6 +272,10 @@ class DatabaseSchemaMigrationTest {
             schedule_event|chk_schedule_event_status|(`status` in (_utf8mb4'ACTIVE',_utf8mb4'HIDDEN'))
             schedule_event|chk_schedule_event_target_scope|(`target_scope` in (_utf8mb4'ALL',_utf8mb4'SELECTED'))
             schedule_event|chk_schedule_event_title|((`title` = trim(`title`)) and (char_length(trim(`title`)) between 1 and 100))
+            swim_record|chk_swim_record_distance|(`distance_m` in (25,50,100,200))
+            swim_record|chk_swim_record_elapsed|((`elapsed_ms` > 0) and ((`elapsed_ms` % 10) = 0))
+            swim_record|chk_swim_record_stroke|(`stroke` in (_utf8mb4'FREESTYLE',_utf8mb4'BACKSTROKE',_utf8mb4'BREASTSTROKE',_utf8mb4'BUTTERFLY'))
+            swim_record|chk_swim_record_version|(`version` >= 0)
             """.lines().toList();
 
     @Container
@@ -269,33 +299,33 @@ class DatabaseSchemaMigrationTest {
     }
 
     @Test
-    void emptyDatabaseCreatesExactCurrentTablesAndColumnsThroughV6() {
+    void emptyDatabaseCreatesExactCurrentTablesAndColumnsThroughV7() {
         // given: 애플리케이션 테이블이 하나도 없는 빈 MySQL 스키마
         Flyway flyway = latestFlyway();
 
-        // when: 최종 CREATE 마이그레이션 V1부터 V6까지 실행
+        // when: 최종 CREATE 마이그레이션 V1부터 V7까지 실행
         flyway.migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
-        // then: 여섯 버전과 13개 테이블·85개 컬럼이 최종 계약과 정확히 일치
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("6");
+        // then: 일곱 버전과 14개 테이블·95개 컬럼이 최종 계약과 정확히 일치
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("7");
         assertThat(jdbcTemplate.queryForList("""
                 SELECT version
                 FROM flyway_schema_history
                 WHERE success = 1
                   AND version IS NOT NULL
                 ORDER BY installed_rank
-                """, String.class)).containsExactly("1", "2", "3", "4", "5", "6");
+                """, String.class)).containsExactly("1", "2", "3", "4", "5", "6", "7");
         assertThat(readApplicationTables(jdbcTemplate))
                 .containsExactlyElementsOf(EXPECTED_TABLES);
         assertThat(readApplicationColumns(jdbcTemplate))
                 .containsExactlyElementsOf(expectedColumnNames());
-        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(85);
+        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(95);
     }
 
     @Test
     void everyApplicationTableAndColumnHasNonBlankComment() {
-        // given: 빈 MySQL 스키마에 최종 V1부터 V6까지 적용한 데이터베이스
+        // given: 빈 MySQL 스키마에 최종 V1부터 V7까지 적용한 데이터베이스
         latestFlyway().migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
@@ -317,16 +347,16 @@ class DatabaseSchemaMigrationTest {
                 ORDER BY table_name, ordinal_position
                 """, String.class);
 
-        // then: 13개 테이블과 85개 컬럼 모두 비어 있지 않은 설명을 보유
-        assertThat(readApplicationTables(jdbcTemplate)).hasSize(13);
-        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(85);
+        // then: 14개 테이블과 95개 컬럼 모두 비어 있지 않은 설명을 보유
+        assertThat(readApplicationTables(jdbcTemplate)).hasSize(14);
+        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(95);
         assertThat(tablesWithoutComment).isEmpty();
         assertThat(columnsWithoutComment).isEmpty();
     }
 
     @Test
     void currentSchemaKeepsExactMetadataAndGuardSeed() {
-        // given: 빈 MySQL 스키마에 최종 V1부터 V6까지 적용한 데이터베이스
+        // given: 빈 MySQL 스키마에 최종 V1부터 V7까지 적용한 데이터베이스
         latestFlyway().migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
@@ -408,16 +438,16 @@ class DatabaseSchemaMigrationTest {
                 .map(value -> value.replace("\\", ""))
                 .toList();
 
-        // then: 85개 컬럼·47개 제약·30개 인덱스·10개 FK와 저장 설정·잠금 행이 유지
+        // then: 95개 컬럼·55개 제약·35개 인덱스·12개 FK와 저장 설정·잠금 행이 유지
         assertThat(storageSummary)
-                .containsExactly("InnoDB:utf8mb4_0900_ai_ci:13");
+                .containsExactly("InnoDB:utf8mb4_0900_ai_ci:14");
         assertThat(columnMetadataSnapshot)
                 .containsExactlyElementsOf(EXPECTED_COLUMN_METADATA);
         assertThat(constraintMetadataSnapshot)
                 .containsExactlyElementsOf(EXPECTED_CONSTRAINT_METADATA);
         assertThat(checkMetadataSnapshot)
                 .containsExactlyElementsOf(EXPECTED_CHECK_METADATA);
-        assertThat(indexes).hasSize(30);
+        assertThat(indexes).hasSize(35);
         assertThat(indexes).containsExactlyInAnyOrderElementsOf(EXPECTED_INDEXES);
         assertThat(foreignKeys).containsExactlyInAnyOrderElementsOf(EXPECTED_FOREIGN_KEYS);
         assertThat(guardIds).containsExactly(1);

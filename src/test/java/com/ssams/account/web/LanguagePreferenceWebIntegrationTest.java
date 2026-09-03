@@ -24,6 +24,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -241,7 +243,17 @@ class LanguagePreferenceWebIntegrationTest {
             "/admin/schedule/events/new?date=2026-09-15",
             "/admin/schedule/events/42",
             "/admin/schedule/events/42/edit",
-            "/attendance/lessons/42/occurrences/2026-09-15"
+            "/attendance/lessons/42/occurrences/2026-09-15",
+            "/records/main",
+            "/records/main?measuredOn=2026-09-03&stroke=FREESTYLE&distanceM=50",
+            "/records/main?measuredOn=2026-09-03&stroke=BREASTSTROKE&distanceM=200",
+            "/records/main/history",
+            "/records/main/history?page=2",
+            "/records/main/history?page=0&measuredOn=&childName=&distanceM=&stroke=",
+            "/records/main/history?page=2&measuredOn=2026-09-03&childName=%EA%B9%80+%26+Park&distanceM=50&stroke=FREESTYLE",
+            "/records/main/history?page=0&measuredOn=&childName=O%27Brien&distanceM=&stroke=BACKSTROKE",
+            "/records/main/42/edit",
+            "/records/main/42/delete"
     })
     @DisplayName("언어 변경 후 화이트리스트 내부 경로는 그대로 복귀한다")
     void safeReturnPathsArePreserved(String returnTo) throws Exception {
@@ -259,6 +271,42 @@ class LanguagePreferenceWebIntegrationTest {
 
         // then: 303 응답의 Location이 요청한 안전한 경로와 일치함
         assertThat(result.getResponse().getRedirectedUrl()).isEqualTo(returnTo);
+    }
+
+    @Test
+    @DisplayName("한글 이름 검색어가 길어도 언어 전환 후 네 가지 검색 조건을 유지한다")
+    void longEncodedStudentNameSearchSurvivesLanguageChange() throws Exception {
+        // given: 100자 한글 이름을 인코딩해 기존 128자 제한을 넘는 안전한 기록 검색 경로
+        String encodedName = URLEncoder.encode("김".repeat(100), StandardCharsets.UTF_8);
+        String returnTo = "/records/main/history?page=3&measuredOn=2026-09-03&childName="
+                + encodedName + "&distanceM=100&stroke=BUTTERFLY";
+        MockHttpSession session = new MockHttpSession();
+
+        // when: 검색 화면을 복귀 경로로 지정해 영어로 전환
+        MvcResult result = mockMvc.perform(post("/language").session(session).with(csrf())
+                        .param("language", "en").param("returnTo", returnTo))
+                .andExpect(status().isSeeOther()).andReturn();
+
+        // then: 긴 이름을 잘라내거나 검색을 초기화하지 않고 안전한 원래 URL로 복귀
+        assertThat(returnTo.length()).isGreaterThan(128).isLessThanOrEqualTo(1400);
+        assertThat(result.getResponse().getRedirectedUrl()).isEqualTo(returnTo);
+    }
+
+    @Test
+    @DisplayName("기록 검색 복귀 경로도 1400자를 넘으면 홈으로 대체한다")
+    void oversizedRecordSearchReturnPathFallsBackToHome() throws Exception {
+        // given: 기록 검색 경로의 확장된 길이 제한도 넘는 검색어
+        String returnTo = "/records/main/history?page=0&measuredOn=&childName=" + "a".repeat(1400)
+                + "&distanceM=&stroke=";
+        MockHttpSession session = new MockHttpSession();
+
+        // when: 지나치게 긴 복귀 URL을 포함해 언어 전환을 요청
+        MvcResult result = mockMvc.perform(post("/language").session(session).with(csrf())
+                        .param("language", "en").param("returnTo", returnTo))
+                .andExpect(status().isSeeOther()).andReturn();
+
+        // then: 무제한 URL을 응답 헤더에 반영하지 않고 홈으로 복귀
+        assertThat(result.getResponse().getRedirectedUrl()).isEqualTo("/");
     }
 
     @Test
@@ -306,6 +354,22 @@ class LanguagePreferenceWebIntegrationTest {
             "/attendance/lessons/not-a-number/occurrences/2026-09-15",
             "/attendance/lessons/42/occurrences/not-a-date",
             "/attendance/lessons/42/occurrences/2026-09-15?next=https://evil.example",
+            "/records/main?measuredOn=2026-09-03&stroke=UNKNOWN&distanceM=50",
+            "/records/main?measuredOn=2026-09-03&stroke=FREESTYLE&distanceM=75",
+            "/records/main?measuredOn=2026-09-03&stroke=FREESTYLE&distanceM=50&next=https://evil.example",
+            "/records/main/history?page=-1",
+            "/records/main/history?page=1&next=https://evil.example",
+            "/records/main/history?page=0&measuredOn=&childName=Kim&distanceM=&stroke=&next=https://evil.example",
+            "/records/main/history?page=0&measuredOn=&childName=Kim&distanceM=&stroke=&childName=Park",
+            "/records/main/history?page=0&measuredOn=&childName=Kim#fragment&distanceM=&stroke=",
+            "/records/main/history?page=0&measuredOn=&childName=Kim%ZZ&distanceM=&stroke=",
+            "/records/main/history?page=0&measuredOn=&childName=Kim%2&distanceM=&stroke=",
+            "/records/main/history?page=0&measuredOn=&childName=Kim/Park&distanceM=&stroke=",
+            "/records/main/history?page=0&measuredOn=not-a-date&childName=&distanceM=&stroke=",
+            "/records/main/history?page=0&measuredOn=&childName=&distanceM=75&stroke=",
+            "/records/main/history?page=0&measuredOn=&childName=&distanceM=&stroke=UNKNOWN",
+            "/records/main/not-a-number/edit",
+            "/records/main/42/delete?next=https://evil.example",
             "/login\r\nLocation: https://evil.example"
     })
     @DisplayName("외부·프로토콜상대·역슬래시·도트세그먼트·제어문자 복귀 경로는 홈으로 대체한다")

@@ -34,6 +34,8 @@ public class LanguageController {
             "/admin/schedule/events",
             "/admin/schedule/events/new",
             "/coach",
+            "/records/main",
+            "/records/main/history",
             "/parent",
             "/parent/children",
             "/access-denied"
@@ -66,6 +68,22 @@ public class LanguageController {
     );
     private static final Pattern ATTENDANCE_REGISTER_PATH = Pattern.compile(
             "/attendance/lessons/[1-9][0-9]{0,18}/occurrences/\\d{4}-\\d{2}-\\d{2}"
+    );
+    private static final Pattern RECORD_REGISTER_PATH = Pattern.compile(
+            "/records/main\\?measuredOn=\\d{4}-\\d{2}-\\d{2}&stroke=(?:FREESTYLE|BACKSTROKE|BREASTSTROKE|BUTTERFLY)&distanceM=(?:25|50|100|200)"
+    );
+    private static final Pattern RECORD_DETAIL_PATH = Pattern.compile(
+            "/records/main/[1-9][0-9]{0,18}/(?:edit|delete)"
+    );
+    private static final Pattern RECORD_HISTORY_PATH = Pattern.compile(
+            "/records/main/history\\?page=[0-9]{1,10}"
+    );
+    private static final Pattern RECORD_HISTORY_FILTER_PATH = Pattern.compile(
+            "/records/main/history\\?page=[0-9]{1,10}"
+                    + "&measuredOn=(?:\\d{4}-\\d{2}-\\d{2})?"
+                    + "&childName=(?:[A-Za-z0-9.*_+\\-]|%[0-9A-Fa-f]{2}){0,1200}"
+                    + "&distanceM=(?:25|50|100|200)?"
+                    + "&stroke=(?:FREESTYLE|BACKSTROKE|BREASTSTROKE|BUTTERFLY)?"
     );
 
     private final LanguageSession languageSession;
@@ -109,6 +127,12 @@ public class LanguageController {
     }
 
     private static String safeReturnPath(String returnTo) {
+        // Only this canonical local path may exceed the general limit because a
+        // percent-encoded student name can take up to 900 characters.
+        if (returnTo != null && returnTo.length() <= 1400
+                && RECORD_HISTORY_FILTER_PATH.matcher(returnTo).matches()) {
+            return returnTo;
+        }
         if (returnTo == null || returnTo.length() > 128) {
             return "/";
         }
@@ -121,6 +145,9 @@ public class LanguageController {
                 || ADMIN_SCHEDULE_CLOSURE_PATH.matcher(returnTo).matches()
                 || ADMIN_SCHEDULE_PATH.matcher(returnTo).matches()
                 || ATTENDANCE_REGISTER_PATH.matcher(returnTo).matches()
+                || RECORD_REGISTER_PATH.matcher(returnTo).matches()
+                || RECORD_DETAIL_PATH.matcher(returnTo).matches()
+                || RECORD_HISTORY_PATH.matcher(returnTo).matches()
                 || SCHEDULE_EVENT_CREATE_PATH.matcher(returnTo).matches()
                 || SCHEDULE_EVENT_PATH.matcher(returnTo).matches()) {
             return returnTo;

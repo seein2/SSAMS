@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title th:text="#{swim.delete.title}">기록 삭제 확인</title>
+    <link rel="stylesheet" th:href="@{/css/swim-record.css}">
+    <script defer th:src="@{/js/form-submission.js}"></script>
+</head>
+<body class="app-layout admin-app-page swim-record-page">
+<div th:replace="~{fragments/app-header :: appHeader(${recordReturnTo}, false, 'record-management', null)}"></div>
+<main class="page-shell">
+    <section class="swim-content swim-edit-content">
+        <header class="swim-page-heading"><h1 th:text="#{swim.delete.title}">기록 삭제 확인</h1></header>
+        <section class="swim-panel">
+            <p class="swim-student-name" th:text="${record.childName}">학생 이름</p>
+            <dl class="swim-delete-summary">
+                <div><dt th:text="#{swim.field.measuredOn}">측정일</dt><dd th:text="${record.measuredOn}">2026-09-03</dd></div>
+                <div><dt th:text="#{swim.field.stroke}">영법</dt><dd th:text="#{swim.stroke.__${record.stroke}__}">자유형</dd></div>
+                <div><dt th:text="#{swim.field.distance}">거리</dt><dd th:text="${record.distanceM + ' m'}">50 m</dd></div>
+                <div><dt th:text="#{swim.field.time}">기록</dt><dd class="swim-result-time" th:text="${recordTime}">1:20.12</dd></div>
+            </dl>
+            <p class="alert warning" th:text="#{swim.delete.warning}">이 기록을 영구 삭제합니다. 복구할 수 없으며 전체 PB에도 즉시 반영됩니다.</p>
+            <form th:action="@{/records/main/{id}/delete(id=${record.id})}" th:object="${recordDeleteForm}" method="post" data-submit-once>
+                <input type="hidden" th:field="*{childId}">
+                <input type="hidden" th:field="*{expectedVersion}">
+                <div class="alert error" role="alert" tabindex="-1" th:if="${#fields.hasAnyErrors()}">
+                    <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+                    <p th:if="${recordConflict}" th:text="#{swim.delete.conflict}">확인한 뒤 기록이 변경되었습니다. 최신 내용을 다시 확인하고 삭제해 주세요.</p>
+                    <a th:href="${recordReturnTo}" th:text="#{swim.delete.reload}">최신 기록 다시 확인</a>
+                </div>
+                <div class="swim-form-actions">
+                    <button class="button danger" type="submit" th:disabled="${recordConflict == true}" th:text="#{swim.delete.confirm}">이 기록 영구 삭제</button>
+                    <a class="button secondary" th:href="@{/records/main/{id}/edit(id=${record.id})}" th:text="#{common.cancel}">취소</a>
+                </div>
+            </form>
+        </section>
+    </section>
+</main>
+</body>
+</html>
