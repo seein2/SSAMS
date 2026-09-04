@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title th:text="#{notice.list.title}">공지 관리</title>
+    <link rel="stylesheet" th:href="@{/css/admin-notice.css}">
+</head>
+<body class="app-layout admin-app-page admin-notice-page">
+<div th:replace="~{fragments/app-header :: appHeader(${noticeReturnTo}, false, 'notice-management', null)}"></div>
+<main class="page-shell">
+    <section class="notice-page-content">
+        <div class="admin-page-heading">
+            <h1 th:text="#{notice.list.heading}">공지 관리</h1>
+            <a class="button primary notice-add-button" th:href="@{/admin/notices/new}"
+               th:text="#{notice.list.add}">공지 게시</a>
+        </div>
+
+        <th:block th:replace="~{fragments/admin-feedback :: messages(${noticeSuccess}, null)}"></th:block>
+
+        <p class="empty-state" th:if="${noticePage.empty}"
+           th:text="#{notice.list.empty}">게시된 공지가 없습니다.</p>
+
+        <ul class="notice-admin-list" th:unless="${noticePage.empty}">
+            <li th:each="notice : ${noticePage.content}">
+                <article class="notice-admin-row">
+                    <a class="notice-admin-link" th:href="@{/admin/notices/{id}(id=${notice.id})}">
+                        <strong class="notice-admin-title" th:text="${notice.title}">공지 제목</strong>
+                        <span class="notice-admin-meta">
+                            <time th:datetime="${notice.createdAt}"
+                                  th:text="${#temporals.format(notice.createdAt, #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')}">2026-09-04 10:00</time>
+                            <span class="status-pill" th:text="#{notice.audience.__${notice.audience}__}">전체 학생</span>
+                            <span th:if="${notice.audience.name() == 'SELECTED_CHILDREN'}"
+                                  th:text="#{notice.targetCount(${notice.targetCount})}">3명</span>
+                            <span th:if="${notice.updatedAt != notice.createdAt}"
+                                  th:text="#{notice.updatedAt(${#temporals.format(notice.updatedAt, #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')})}">수정됨</span>
+                        </span>
+                    </a>
+                    <div class="notice-admin-actions">
+                        <a class="button secondary" th:href="@{/admin/notices/{id}/edit(id=${notice.id})}"
+                           th:attr="aria-label=#{notice.list.editLabel(${notice.title})}"
+                           th:text="#{notice.list.edit}">수정</a>
+                    </div>
+                </article>
+            </li>
+        </ul>
+
+        <nav class="notice-pagination" th:if="${noticePage.totalPages > 1}"
+             th:attr="aria-label=#{notice.pagination}">
+            <a class="button secondary" th:if="${noticePage.hasPrevious()}"
+               th:href="${noticePreviousPath}"
+               th:text="#{notice.previous}">이전</a>
+            <span th:text="#{notice.page(${noticePage.number + 1}, ${noticePage.totalPages})}">1 / 2 페이지</span>
+            <a class="button secondary" th:if="${noticePage.hasNext()}"
+               th:href="${noticeNextPath}"
+               th:text="#{notice.next}">다음</a>
+        </nav>
+    </section>
+</main>
+</body>
+</html>

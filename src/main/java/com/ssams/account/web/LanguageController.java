@@ -27,6 +27,8 @@ public class LanguageController {
             "/admin",
             "/admin/children",
             "/admin/children/new",
+            "/admin/notices",
+            "/admin/notices/new",
             "/admin/schedule",
             "/admin/schedule/closures",
             "/admin/schedule/lessons",
@@ -58,6 +60,15 @@ public class LanguageController {
     );
     private static final Pattern ADMIN_CHILD_PATH = Pattern.compile(
             "/admin/children/[1-9][0-9]{0,18}(?:/edit)?"
+    );
+    private static final Pattern ADMIN_NOTICE_PATH = Pattern.compile(
+            "/admin/notices(?:\\?page=(?:0|[1-9][0-9]{0,9})"
+                    + "|/[1-9][0-9]{0,18}(?:/edit)?)"
+    );
+    private static final Pattern PARENT_NOTICE_PATH = Pattern.compile(
+            "/parent/children/[1-9][0-9]{0,18}/notices"
+                    + "(?:\\?page=(?:0|[1-9][0-9]{0,9})"
+                    + "|/[1-9][0-9]{0,18})?"
     );
     private static final Pattern RECURRING_LESSON_PATH = Pattern.compile(
             "/admin/schedule/lessons/[1-9][0-9]{0,18}(?:/end)?"
@@ -160,6 +171,8 @@ public class LanguageController {
                 || PARENT_SCHEDULE_PATH.matcher(returnTo).matches()
                 || PARENT_RECORD_PATH.matcher(returnTo).matches()
                 || ADMIN_CHILD_PATH.matcher(returnTo).matches()
+                || ADMIN_NOTICE_PATH.matcher(returnTo).matches()
+                || PARENT_NOTICE_PATH.matcher(returnTo).matches()
                 || RECURRING_LESSON_PATH.matcher(returnTo).matches()
                 || RECURRING_LESSON_DATE_PATH.matcher(returnTo).matches()
                 || ADMIN_SCHEDULE_CLOSURE_PATH.matcher(returnTo).matches()

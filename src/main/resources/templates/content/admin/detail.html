@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title th:text="#{notice.detail.title}">공지 상세</title>
+    <link rel="stylesheet" th:href="@{/css/admin-notice.css}">
+    <script defer th:src="@{/js/form-submission.js}"></script>
+</head>
+<body class="app-layout admin-app-page admin-notice-page">
+<div th:replace="~{fragments/app-header :: appHeader(@{/admin/notices/{id}(id=${notice.id})}, false, 'notice-management', null)}"></div>
+<main class="page-shell">
+    <article class="notice-page-content">
+        <header class="notice-detail-heading">
+            <div>
+                <p class="notice-detail-eyebrow" th:text="#{notice.detail.heading}">공지 상세</p>
+                <h1 th:text="${notice.title}">공지 제목</h1>
+            </div>
+        </header>
+
+        <th:block th:replace="~{fragments/admin-feedback :: messages(${noticeSuccess}, null)}"></th:block>
+
+        <dl class="notice-facts">
+            <div>
+                <dt th:text="#{notice.detail.createdAt}">게시 시각</dt>
+                <dd><time th:datetime="${notice.createdAt}"
+                          th:text="${#temporals.format(notice.createdAt, #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')}">2026-09-04 10:00</time></dd>
+            </div>
+            <div th:if="${notice.updatedAt != notice.createdAt}">
+                <dt th:text="#{notice.detail.updatedAt}">최근 수정</dt>
+                <dd><time th:datetime="${notice.updatedAt}"
+                          th:text="${#temporals.format(notice.updatedAt, #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')}">2026-09-04 11:00</time></dd>
+            </div>
+            <div>
+                <dt th:text="#{notice.field.audience}">공개 대상</dt>
+                <dd th:text="#{notice.audience.__${notice.audience}__}">전체 학생</dd>
+            </div>
+        </dl>
+
+        <section class="notice-detail-content" aria-labelledby="notice-body-heading">
+            <h2 id="notice-body-heading" th:text="#{notice.detail.body}">본문</h2>
+            <p class="notice-body" th:if="${notice.body != null and !#strings.isEmpty(notice.body)}"
+               th:text="${notice.body}">공지 본문</p>
+            <p class="notice-body-empty" th:unless="${notice.body != null and !#strings.isEmpty(notice.body)}"
+               th:text="#{notice.body.empty}">추가 내용이 없습니다.</p>
+        </section>
+
+        <section class="notice-targets-section" aria-labelledby="notice-targets-heading"
+                 th:if="${notice.audience.name() == 'SELECTED_CHILDREN'}">
+            <h2 id="notice-targets-heading" th:text="#{notice.detail.targets}">공개 대상 학생</h2>
+            <ul class="notice-target-history">
+                <li th:each="target : ${notice.selectedTargets}">
+                    <span th:text="${target.childName}">학생 이름</span>
+                    <span class="status-pill"
+                          th:classappend="${target.childStatus.name() == 'INACTIVE'} ? ' status-pill--inactive' : ''"
+                          th:text="#{child.status.__${target.childStatus}__}">활성</span>
+                </li>
+            </ul>
+        </section>
+
+        <div class="admin-page-actions notice-detail-actions">
+            <a class="button primary" th:href="@{/admin/notices/{id}/edit(id=${notice.id})}"
+               th:text="#{notice.detail.edit}">공지 수정</a>
+            <form th:action="@{/admin/notices/{id}/delete(id=${notice.id})}" method="post"
+                  data-submit-once th:attr="data-confirm-message=#{notice.delete.confirm(${notice.title})}">
+                <input type="hidden" name="expectedVersion" th:value="${notice.version}">
+                <button class="button danger" type="submit" th:text="#{notice.delete.submit}">공지 삭제</button>
+            </form>
+            <a class="button secondary" th:href="@{/admin/notices}" th:text="#{notice.backToList}">목록으로 돌아가기</a>
+        </div>
+        <p class="field-help notice-delete-help" th:text="#{notice.delete.help}">삭제한 공지는 복구할 수 없습니다.</p>
+    </article>
+</main>
+</body>
+</html>

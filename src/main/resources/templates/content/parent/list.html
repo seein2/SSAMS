@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title th:text="#{parentNotice.title}">공지</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/parent-notice.css}">
+</head>
+<body class="app-layout parent-notice-page">
+<div th:replace="~{fragments/app-header :: appHeader(
+        ${parentNoticeReturnTo}, false, 'parent-notices', ${parentHomePath})}"></div>
+<main class="page-shell parent-notice-shell">
+    <section class="card parent-notice-card">
+        <h1 th:text="#{parentNotice.heading}">공지</h1>
+        <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
+                ${dashboard.selectableChildren}, ${selectedChildId}, ${parentNoticeSectionSuffix})}"></div>
+
+        <p class="parent-notice-empty" th:if="${noticePage.empty}"
+           th:text="#{parentNotice.empty}">표시할 공지가 없습니다.</p>
+
+        <ol class="parent-notice-list" th:unless="${noticePage.empty}">
+            <li th:each="notice : ${noticePage.content}">
+                <a class="parent-notice-link"
+                   th:href="@{/parent/children/{childId}/notices/{noticeId}(childId=${selectedChildId},noticeId=${notice.id})}">
+                    <time th:datetime="${notice.createdAt}"
+                          th:text="${#temporals.format(notice.createdAt, #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')}">2026-09-04 10:00</time>
+                    <h2 th:text="${notice.title}">공지 제목</h2>
+                    <p class="parent-notice-preview"
+                       th:if="${notice.body != null and !#strings.isEmpty(notice.body)}"
+                       th:text="${notice.body}">공지 본문 미리보기</p>
+                    <span class="parent-notice-updated" th:if="${notice.modified}"
+                          th:text="#{parentNotice.updated}">수정됨</span>
+                    <span class="parent-notice-open" aria-hidden="true">→</span>
+                </a>
+            </li>
+        </ol>
+
+        <nav class="parent-notice-pagination" th:if="${noticePage.totalPages > 1}"
+             th:attr="aria-label=#{notice.pagination}">
+            <a class="button secondary" th:if="${noticePage.hasPrevious()}"
+               th:href="${noticePreviousPath}" th:text="#{notice.previous}">이전</a>
+            <span th:text="#{notice.page(${noticePage.number + 1}, ${noticePage.totalPages})}">1 / 2 페이지</span>
+            <a class="button secondary" th:if="${noticePage.hasNext()}"
+               th:href="${noticeNextPath}" th:text="#{notice.next}">다음</a>
+        </nav>
+    </section>
+</main>
+</body>
+</html>

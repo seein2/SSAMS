@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title th:text="#{notice.create.title}">공지 게시</title>
+    <link rel="stylesheet" th:href="@{/css/admin-notice.css}">
+    <script defer th:src="@{/js/content/notice-form.js}"></script>
+    <script defer th:src="@{/js/form-submission.js}"></script>
+</head>
+<body class="app-layout admin-app-page admin-notice-page">
+<div th:replace="~{fragments/app-header :: appHeader('/admin/notices/new', false, 'notice-management', null)}"></div>
+<main class="page-shell">
+    <section class="card form-card notice-form-card notice-page-content">
+        <div class="admin-page-heading">
+            <h1 th:text="#{notice.create.heading}">공지 게시</h1>
+        </div>
+        <p class="notice-page-lead" th:text="#{notice.create.description}">저장하면 선택한 학부모에게 즉시 공개됩니다.</p>
+        <noscript>
+            <p class="alert warning" th:text="#{notice.javascriptRequired}">공개 범위를 변경하려면 JavaScript를 활성화해 주세요.</p>
+        </noscript>
+
+        <form id="noticeForm" class="notice-form" th:action="@{/admin/notices}" method="post"
+              th:object="${noticeForm}" autocomplete="off" novalidate data-notice-form
+              data-submit-once data-submit-status-target="notice-create-status"
+              th:attr="aria-describedby=${#fields.hasAnyErrors()} ? 'notice-form-error-summary' : null">
+            <th:block th:replace="~{content/admin/fragments/form-fields :: fields(${activeTargetOptions}, false, false)}"></th:block>
+
+            <div class="admin-form-actions notice-form-actions">
+                <button class="button primary" type="submit" th:text="#{notice.create.submit}">공지 게시</button>
+                <a class="button secondary" th:href="@{/admin/notices}" th:text="#{common.cancel}">취소</a>
+            </div>
+        </form>
+        <p id="notice-create-status" class="field-help submit-status" role="status"
+           aria-live="polite" aria-atomic="true" data-submit-status
+           th:attr="data-message=#{common.submitting}"></p>
+    </section>
+</main>
+</body>
+</html>

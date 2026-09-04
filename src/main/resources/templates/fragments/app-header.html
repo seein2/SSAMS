@@ -73,6 +73,17 @@
                 <span class="app-navigation-label" data-i18n-ko="기록 관리" data-i18n-en="Records"
                       th:text="#{navigation.recordManagement}">기록 관리</span>
             </a>
+            <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/notices}"
+               th:classappend="${activeNav == 'notice-management'} ? 'is-active' : ''"
+               th:attr="aria-current=${activeNav == 'notice-management'} ? 'page' : null">
+                <svg class="app-navigation-icon app-navigation-icon--notice" aria-hidden="true"
+                     focusable="false" viewBox="0 0 24 24">
+                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
+                    <path d="M10 21h4"></path>
+                </svg>
+                <span class="app-navigation-label" data-i18n-ko="공지 관리" data-i18n-en="Notices"
+                      th:text="#{navigation.noticeManagement}">공지 관리</span>
+            </a>
 
             <a sec:authorize="hasRole('PARENT')"
                th:href="${parentHomePath != null ? parentHomePath : '/parent'}"
@@ -119,7 +130,15 @@
                 <span class="app-navigation-label" data-i18n-ko="기록" data-i18n-en="Records"
                       th:text="#{parent.dashboard.nav.record}">기록</span>
             </a>
-            <span sec:authorize="hasRole('PARENT')" aria-disabled="true">
+            <a sec:authorize="hasRole('PARENT')"
+               th:href="${activeNav == 'parent-notices'
+                   ? languageReturnTo
+                   : (parentHomePath != null
+                        and parentHomePath.startsWith('/parent/children/')
+                            ? parentHomePath + '/notices'
+                            : '/parent')}"
+               th:classappend="${activeNav == 'parent-notices'} ? 'is-active' : ''"
+               th:attr="aria-current=${activeNav == 'parent-notices'} ? 'page' : null">
                 <svg class="app-navigation-icon app-navigation-icon--notice" aria-hidden="true"
                      focusable="false" viewBox="0 0 24 24">
                     <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
@@ -127,7 +146,7 @@
                 </svg>
                 <span class="app-navigation-label" data-i18n-ko="공지" data-i18n-en="Notices"
                       th:text="#{parent.dashboard.nav.notice}">공지</span>
-            </span>
+            </a>
         </nav>
 
         <div class="site-header-actions">
