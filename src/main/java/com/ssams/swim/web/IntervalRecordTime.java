@@ -4,7 +4,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-final class IntervalRecordTime {
+public final class IntervalRecordTime {
 
     private static final Pattern FORMAT = Pattern.compile("(?<minutes>[0-9]{1,5}):(?<seconds>[0-5][0-9])");
 
@@ -27,7 +27,7 @@ final class IntervalRecordTime {
         return (int) milliseconds;
     }
 
-    static String format(int milliseconds) {
+    public static String format(int milliseconds) {
         return String.format(Locale.ROOT, "%d:%02d", milliseconds / 60_000, milliseconds / 1_000 % 60);
     }
 }

@@ -36,6 +36,29 @@ public interface SwimRecordRepository extends JpaRepository<SwimRecord, Long> {
                                  @Param("stroke") SwimStroke stroke,
                                  Pageable pageable);
 
+    @Query("""
+            SELECT record FROM SwimRecord record
+            WHERE record.childId = :childId
+              AND record.stroke = :stroke AND record.distanceM = :distanceM
+            """)
+    Page<SwimRecord> findChildHistory(@Param("childId") long childId,
+                                      @Param("stroke") SwimStroke stroke,
+                                      @Param("distanceM") int distanceM,
+                                      Pageable pageable);
+
+    @Query("""
+            SELECT record FROM SwimRecord record
+            WHERE record.childId = :childId
+              AND record.stroke = :stroke AND record.distanceM = :distanceM
+              AND record.measuredOn BETWEEN :from AND :through
+            ORDER BY record.measuredOn ASC, record.id ASC
+            """)
+    List<SwimRecord> findChildGraph(@Param("childId") long childId,
+                                    @Param("stroke") SwimStroke stroke,
+                                    @Param("distanceM") int distanceM,
+                                    @Param("from") LocalDate from,
+                                    @Param("through") LocalDate through);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT record FROM SwimRecord record WHERE record.id = :id")
     Optional<SwimRecord> findByIdForUpdate(@Param("id") long id);

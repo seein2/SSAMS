@@ -42,10 +42,19 @@ public class LanguageController {
             "/parent/children",
             "/access-denied"
     );
-    private static final Pattern CHILD_DASHBOARD_PATH =
-            Pattern.compile("/parent/children/[1-9][0-9]{0,18}");
+    private static final Pattern CHILD_DASHBOARD_PATH = Pattern.compile(
+            "/parent/children/[1-9][0-9]{0,18}"
+                    + "(?:\\?stroke=(?:FREESTYLE|BACKSTROKE|BREASTSTROKE|BUTTERFLY)"
+                    + "&distanceM=(?:25|50|100|200))?"
+    );
     private static final Pattern PARENT_SCHEDULE_PATH = Pattern.compile(
             "/parent/children/[1-9][0-9]{0,18}/schedule\\?date=\\d{4}-\\d{2}-\\d{2}"
+    );
+    private static final Pattern PARENT_RECORD_PATH = Pattern.compile(
+            "/parent/children/[1-9][0-9]{0,18}/records"
+                    + "(?:\\?tab=(?:main|interval)"
+                    + "&stroke=(?:FREESTYLE|BACKSTROKE|BREASTSTROKE|BUTTERFLY)"
+                    + "&distanceM=(?:25|50|100|200)&page=[0-9]{1,10})?"
     );
     private static final Pattern ADMIN_CHILD_PATH = Pattern.compile(
             "/admin/children/[1-9][0-9]{0,18}(?:/edit)?"
@@ -149,6 +158,7 @@ public class LanguageController {
         if (SAFE_RETURN_PATHS.contains(returnTo)
                 || CHILD_DASHBOARD_PATH.matcher(returnTo).matches()
                 || PARENT_SCHEDULE_PATH.matcher(returnTo).matches()
+                || PARENT_RECORD_PATH.matcher(returnTo).matches()
                 || ADMIN_CHILD_PATH.matcher(returnTo).matches()
                 || RECURRING_LESSON_PATH.matcher(returnTo).matches()
                 || RECURRING_LESSON_DATE_PATH.matcher(returnTo).matches()

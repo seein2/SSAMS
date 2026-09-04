@@ -1,11 +1,11 @@
 .dashboard-next-schedule {
-    margin-top: var(--space-section);
+    margin-top: 24px;
 }
 
 .next-schedule-card {
     display: block;
     min-width: 0;
-    padding: 24px;
+    padding: 20px;
     border: 1px solid var(--app-border);
     border-radius: var(--radius-panel);
     color: var(--app-text);
@@ -51,8 +51,8 @@
 
 .next-schedule-when {
     display: grid;
-    gap: 6px;
-    margin-top: 20px;
+    gap: 4px;
+    margin-top: 14px;
 }
 
 .next-schedule-date {
@@ -64,14 +64,14 @@
 
 .next-schedule-time {
     color: var(--app-primary-strong);
-    font-size: clamp(1.8rem, 5vw, 2.2rem);
+    font-size: clamp(1.65rem, 4vw, 2rem);
     font-weight: 800;
     line-height: 1.2;
     font-variant-numeric: tabular-nums;
 }
 
 .next-schedule-title {
-    margin: 12px 0 0;
+    margin: 8px 0 0;
     line-height: 1.6;
     overflow-wrap: anywhere;
 }
@@ -81,8 +81,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-top: 20px;
-    padding-top: 16px;
+    margin-top: 14px;
+    padding-top: 12px;
     border-top: 1px solid var(--app-border);
     color: var(--app-primary-strong);
     font-size: var(--font-size-label);
@@ -90,15 +90,110 @@
 }
 
 .next-schedule-empty p {
-    margin: 16px 0;
+    margin: 12px 0;
     color: var(--app-muted);
     line-height: 1.6;
     word-break: keep-all;
     overflow-wrap: anywhere;
 }
 
+.dashboard-record-card {
+    min-width: 0;
+    margin-top: 20px;
+    padding: 20px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-panel);
+    background: var(--app-surface);
+}
+
+.dashboard-record-card h2 {
+    margin: 0;
+    font-size: var(--font-size-section-title);
+}
+
+.dashboard-record-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: end;
+    margin-top: 16px;
+}
+
+.dashboard-record-filters .form-field {
+    min-width: 0;
+    display: grid;
+    gap: 6px;
+}
+
+.dashboard-record-filters select {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--control-target-size);
+    padding: 9px 10px;
+    border: 1px solid var(--app-control-border);
+    border-radius: var(--radius-control);
+    color: var(--app-text);
+    background: var(--app-surface);
+}
+
+.dashboard-record-detail {
+    display: block;
+    min-width: 0;
+    min-height: var(--control-target-size);
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--app-border);
+    color: var(--app-text);
+    text-decoration: none;
+}
+
+.dashboard-record-detail:hover {
+    color: var(--app-text);
+}
+
+.dashboard-record-detail:focus-visible {
+    border-radius: var(--radius-control);
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: 4px;
+}
+
+.dashboard-record-card > .parent-record-graph {
+    margin-top: 18px;
+}
+
+.dashboard-record-empty {
+    margin: 18px 0 0;
+    padding: 18px 16px;
+    border: 1px dashed var(--app-border);
+    border-radius: var(--radius-panel);
+    color: var(--app-muted);
+    background: var(--app-surface-soft);
+    line-height: 1.6;
+}
+
+.dashboard-record-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--app-primary-strong);
+    font-size: var(--font-size-label);
+    font-weight: 700;
+}
+
 @media (max-width: 390px) {
-    .next-schedule-card {
+    .next-schedule-card,
+    .dashboard-record-card {
         padding: 16px;
+    }
+}
+
+@media (max-width: 600px) {
+    .dashboard-record-filters {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .dashboard-record-filters .button {
+        grid-column: 1 / -1;
     }
 }

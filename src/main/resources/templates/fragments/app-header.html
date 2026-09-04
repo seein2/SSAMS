@@ -103,14 +103,22 @@
                 <span class="app-navigation-label" data-i18n-ko="일정" data-i18n-en="Schedule"
                       th:text="#{parent.dashboard.nav.schedule}">일정</span>
             </a>
-            <span sec:authorize="hasRole('PARENT')" aria-disabled="true">
+            <a sec:authorize="hasRole('PARENT')"
+               th:href="${activeNav == 'parent-records'
+                   ? languageReturnTo
+                   : (parentHomePath != null
+                        and parentHomePath.startsWith('/parent/children/')
+                            ? parentHomePath + '/records'
+                            : '/parent')}"
+               th:classappend="${activeNav == 'parent-records'} ? 'is-active' : ''"
+               th:attr="aria-current=${activeNav == 'parent-records'} ? 'page' : null">
                 <svg class="app-navigation-icon app-navigation-icon--record" aria-hidden="true"
                      focusable="false" viewBox="0 0 24 24">
                     <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>
                 </svg>
                 <span class="app-navigation-label" data-i18n-ko="기록" data-i18n-en="Records"
                       th:text="#{parent.dashboard.nav.record}">기록</span>
-            </span>
+            </a>
             <span sec:authorize="hasRole('PARENT')" aria-disabled="true">
                 <svg class="app-navigation-icon app-navigation-icon--notice" aria-hidden="true"
                      focusable="false" viewBox="0 0 24 24">

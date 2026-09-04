@@ -1,0 +1,235 @@
+.parent-record-shell {
+    place-items: start center;
+    background: var(--app-canvas);
+}
+
+.parent-record-card {
+    width: min(100%, 1000px);
+    padding: clamp(20px, 4vw, 40px);
+}
+
+.parent-record-card h1 {
+    margin: 0;
+    font-size: var(--font-size-page-title);
+}
+
+.parent-record-card h2 {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.parent-record-card .child-selector {
+    margin-top: 12px;
+}
+
+.parent-record-card .child-selector-list {
+    flex-wrap: wrap;
+    overflow-x: visible;
+}
+
+.parent-record-tabs {
+    display: flex;
+    gap: 8px;
+    margin: 24px 0;
+    border-bottom: 1px solid var(--app-border);
+}
+
+.parent-record-tabs a {
+    display: inline-flex;
+    min-height: var(--control-target-size);
+    align-items: center;
+    justify-content: center;
+    padding: 10px 18px;
+    border-bottom: 3px solid transparent;
+    color: var(--app-muted);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.parent-record-tabs a.is-active {
+    border-bottom-color: var(--app-primary);
+    color: var(--app-primary-strong);
+}
+
+.parent-record-tabs a:hover {
+    background: var(--app-primary-soft);
+}
+
+.parent-record-tabs a:focus-visible {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+.parent-record-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: end;
+    margin-bottom: 24px;
+}
+
+.parent-record-filters .form-field {
+    min-width: 0;
+    display: grid;
+    gap: 6px;
+}
+
+.parent-record-filters select {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--control-target-size);
+    padding: 9px 10px;
+    border: 1px solid var(--app-control-border);
+    border-radius: var(--radius-control);
+    background: var(--app-surface);
+    color: var(--app-text);
+}
+
+.parent-record-pb {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 22px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-panel);
+    background: var(--app-primary-soft);
+}
+
+.parent-record-pb-time {
+    color: var(--app-primary-strong);
+    font-size: clamp(1.7rem, 4vw, 2.2rem);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.parent-record-pb-empty {
+    color: var(--app-muted);
+}
+
+.parent-record-help {
+    margin: 8px 0 0;
+    color: var(--app-muted);
+    font-size: var(--font-size-help);
+    line-height: 1.6;
+}
+
+.parent-record-section {
+    margin-top: 28px;
+}
+
+.parent-record-empty {
+    margin: 16px 0 0;
+    padding: 22px 18px;
+    border: 1px dashed var(--app-border);
+    border-radius: var(--radius-panel);
+    color: var(--app-muted);
+    background: var(--app-surface-soft);
+    line-height: 1.6;
+}
+
+.parent-record-table {
+    width: 100%;
+    margin-top: 14px;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 0.95rem;
+}
+
+.parent-record-table th,
+.parent-record-table td {
+    padding: 13px 14px;
+    border-bottom: 1px solid var(--app-border);
+    text-align: left;
+}
+
+.parent-record-table th {
+    background: var(--app-surface-soft);
+    color: var(--app-muted);
+    font-size: var(--font-size-label);
+}
+
+.parent-record-table th:last-child,
+.parent-record-table td:last-child {
+    text-align: right;
+}
+
+.parent-record-time {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+}
+
+.parent-record-interval-list {
+    margin: 20px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.parent-record-interval-list > li + li {
+    margin-top: 12px;
+}
+
+.parent-record-interval-entry {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 20px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-panel);
+}
+
+.parent-record-interval-summary time {
+    color: var(--app-muted);
+    font-size: var(--font-size-help);
+}
+
+.parent-record-interval-summary h3 {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 8px 0 0;
+    font-size: 1rem;
+}
+
+.parent-record-interval-values {
+    display: flex;
+    gap: 24px;
+    margin: 0;
+}
+
+.parent-record-interval-values dt {
+    margin-bottom: 7px;
+    color: var(--app-muted);
+    font-size: var(--font-size-caption);
+}
+
+.parent-record-interval-values dd {
+    margin: 0;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.parent-record-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+    margin-top: 24px;
+    font-size: var(--font-size-help);
+}
+
+@media (max-width: 600px) {
+    .parent-record-shell { padding: 16px 12px; }
+    .parent-record-card { padding: 20px 16px; }
+    .parent-record-tabs a { flex: 1; padding-inline: 8px; }
+    .parent-record-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .parent-record-filters .button { grid-column: 1 / -1; }
+    .parent-record-pb { flex-direction: column; align-items: start; gap: 14px; padding: 18px; }
+    .parent-record-table th, .parent-record-table td { padding: 13px 8px; }
+    .parent-record-interval-entry { flex-direction: column; align-items: stretch; gap: 18px; padding: 18px; }
+    .parent-record-interval-values { justify-content: space-between; gap: 16px; }
+    .parent-record-interval-values > div { min-width: 0; flex: 1; }
+}

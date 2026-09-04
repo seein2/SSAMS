@@ -31,6 +31,9 @@ public interface IntervalRecordRepository extends JpaRepository<IntervalRecord, 
                                      @Param("stroke") IntervalStroke stroke,
                                      Pageable pageable);
 
+    @Query("SELECT record FROM IntervalRecord record WHERE record.childId = :childId")
+    Page<IntervalRecord> findChildHistory(@Param("childId") long childId, Pageable pageable);
+
     @Query("SELECT record.childId FROM IntervalRecord record WHERE record.id = :id")
     Optional<Long> findChildIdById(@Param("id") long id);
 
