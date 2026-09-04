@@ -6,11 +6,12 @@
     <meta name="referrer" content="no-referrer">
     <title th:text="#{parent.dashboard.title}">자녀 홈</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/parent-record-chart.css}">
     <link rel="stylesheet" th:href="@{/css/parent-home.css}">
 </head>
 <body class="app-layout">
 <div th:replace="~{fragments/app-header :: appHeader(
-        ${'/parent/children/' + selectedChildId}, false, 'parent-home',
+        ${parentHomeReturnTo}, false, 'parent-home',
         ${'/parent/children/' + selectedChildId})}"></div>
 <main class="page-shell">
     <section class="card dashboard-card">
@@ -18,18 +19,7 @@
         <p class="lead" th:text="#{parent.dashboard.description}">선택한 자녀의 현재 정보를 확인합니다.</p>
 
         <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
-                ${dashboard.selectableChildren}, ${selectedChildId}, '')}"></div>
-
-        <section class="dashboard-overview" aria-labelledby="selected-child-heading">
-            <p class="summary-label" th:text="#{parent.dashboard.selectedChild}">선택한 자녀</p>
-            <h2 class="dashboard-child-name"
-                id="selected-child-heading"
-                th:text="${dashboard.selectedChildName}">학생 이름</h2>
-            <div class="dashboard-level">
-                <span th:text="#{parent.dashboard.currentSwimLevel}">현재 수영 단계</span>
-                <strong th:text="#{swim.level.__${dashboard.selectedChildSwimLevel}__}">미정</strong>
-            </div>
-        </section>
+                ${dashboard.selectableChildren}, ${selectedChildId}, ${parentHomeSectionSuffix})}"></div>
 
         <section class="dashboard-next-schedule" aria-labelledby="next-schedule-heading">
             <a class="next-schedule-card next-schedule-link"
@@ -71,6 +61,83 @@
                         childId=${selectedChildId},date=${nextSchedule.today})}"
                    th:text="#{parent.dashboard.nextSchedule.viewSchedule}">일정 보기</a>
             </div>
+        </section>
+
+        <section class="dashboard-record-card" aria-labelledby="dashboard-record-heading">
+            <h2 id="dashboard-record-heading" th:text="#{parent.dashboard.record.heading}">기록</h2>
+            <form class="dashboard-record-filters" method="get"
+                  th:action="@{/parent/children/{childId}(childId=${selectedChildId})}"
+                  th:attr="aria-label=#{parent.dashboard.record.filters}">
+                <div class="form-field">
+                    <label for="dashboard-record-stroke" th:text="#{swim.field.stroke}">영법</label>
+                    <select id="dashboard-record-stroke" name="stroke">
+                        <option th:each="stroke : ${recordStrokes}" th:value="${stroke}"
+                                th:selected="${stroke == recordStroke}"
+                                th:text="#{swim.stroke.__${stroke}__}">자유형</option>
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label for="dashboard-record-distance" th:text="#{swim.field.distance}">거리</label>
+                    <select id="dashboard-record-distance" name="distanceM">
+                        <option th:each="distance : ${recordDistances}" th:value="${distance}"
+                                th:selected="${distance == recordDistance}"
+                                th:text="${distance + ' m'}">50 m</option>
+                    </select>
+                </div>
+                <button class="button primary" type="submit" th:text="#{parentRecord.filter.apply}">조회</button>
+            </form>
+
+            <p class="dashboard-record-empty" th:if="${#lists.isEmpty(recordGraph.points)}"
+               th:text="#{parent.dashboard.record.empty}">최근 3개월에 측정한 기록이 없습니다.</p>
+            <figure class="parent-record-graph" th:unless="${#lists.isEmpty(recordGraph.points)}">
+                <div class="parent-record-chart">
+                    <div class="parent-record-y-axis" aria-hidden="true">
+                        <span th:text="${recordGraph.upperTime}">0:40.00</span>
+                        <span th:text="${recordGraph.middleTime}">0:35.00</span>
+                        <span th:text="${recordGraph.lowerTime}">0:30.00</span>
+                    </div>
+                    <div class="parent-record-plot">
+                        <svg class="parent-record-line" viewBox="0 0 1000 200" preserveAspectRatio="none"
+                             role="img" aria-labelledby="dashboard-record-graph-title dashboard-record-graph-description">
+                            <title id="dashboard-record-graph-title"
+                                   th:text="#{parentRecord.graph.heading}">최근 3개월 기록 변화</title>
+                            <desc id="dashboard-record-graph-description"
+                                  th:text="#{parent.dashboard.record.graphDescription}">가로축은 측정일, 세로축은 기록 시간입니다.</desc>
+                            <line x1="0" y1="0" x2="1000" y2="0" class="parent-record-grid-line"/>
+                            <line x1="0" y1="100" x2="1000" y2="100" class="parent-record-grid-line"/>
+                            <line x1="0" y1="200" x2="1000" y2="200" class="parent-record-grid-line"/>
+                            <polyline th:if="${#lists.size(recordGraph.points) > 1}"
+                                      th:attr="points=${recordGraph.line}" class="parent-record-trend-line"/>
+                        </svg>
+                        <span class="parent-record-point" th:each="point : ${recordGraph.points}"
+                              aria-hidden="true" th:style="${'left:' + point.x + '%;top:' + point.y + '%'}"
+                              th:title="${point.date + ' · ' + point.time}"></span>
+                        <span class="parent-record-single-value" th:if="${#lists.size(recordGraph.points) == 1}"
+                              th:with="point=${recordGraph.points[0]}"
+                              th:style="${'left:' + point.x + '%;top:' + point.y + '%'}"
+                              th:text="${point.time}" aria-hidden="true">0:32.40</span>
+                    </div>
+                    <div class="parent-record-x-axis" aria-hidden="true"
+                         th:classappend="${recordGraph.firstDate == recordGraph.lastDate} ? 'is-single'">
+                        <time th:datetime="${recordGraph.firstDate}" th:text="${recordGraph.firstDate}">2026-07-04</time>
+                        <time th:if="${recordGraph.firstDate != recordGraph.lastDate}"
+                              th:datetime="${recordGraph.lastDate}" th:text="${recordGraph.lastDate}">2026-09-01</time>
+                    </div>
+                </div>
+                <figcaption class="visually-hidden">
+                    <span th:text="#{parent.dashboard.record.graphValues}">그래프 날짜별 기록</span>
+                    <span th:each="point : ${recordGraph.points}">
+                        <time th:datetime="${point.date}" th:text="${point.date}">2026-09-01</time>
+                        <span th:text="${point.time}">0:32.40</span>
+                    </span>
+                </figcaption>
+            </figure>
+            <a class="dashboard-record-detail" th:href="${parentRecordDetailPath}">
+                <span class="dashboard-record-action">
+                    <span th:text="#{parent.dashboard.record.detail}">기록 상세 보기</span>
+                    <span aria-hidden="true">→</span>
+                </span>
+            </a>
         </section>
 
     </section>

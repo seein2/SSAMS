@@ -7,6 +7,10 @@ import com.ssams.child.application.ParentChildDashboardService;
 import com.ssams.child.application.UnavailableParentAccountException;
 import com.ssams.global.web.SensitiveResponseHeaders;
 import com.ssams.schedule.application.ParentScheduleCalendarService;
+import com.ssams.swim.application.ParentRecordService;
+import com.ssams.swim.application.SwimRecordValidationException;
+import com.ssams.swim.domain.SwimStroke;
+import com.ssams.swim.web.parent.ParentRecordGraph;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,6 +22,11 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+import java.io.IOException;
+import java.util.List;
 
 @Controller
 public class ParentChildDashboardController {
@@ -25,15 +34,20 @@ public class ParentChildDashboardController {
     private static final Logger log = LoggerFactory.getLogger(
             ParentChildDashboardController.class
     );
+    private static final List<Integer> RECORD_DISTANCES = List.of(25, 50, 100, 200);
+
     private final ParentChildDashboardService dashboardService;
     private final ParentScheduleCalendarService calendarService;
+    private final ParentRecordService recordService;
 
     public ParentChildDashboardController(
             ParentChildDashboardService dashboardService,
-            ParentScheduleCalendarService calendarService
+            ParentScheduleCalendarService calendarService,
+            ParentRecordService recordService
     ) {
         this.dashboardService = dashboardService;
         this.calendarService = calendarService;
+        this.recordService = recordService;
     }
 
     @GetMapping({"/parent", "/parent/children"})
@@ -53,20 +67,35 @@ public class ParentChildDashboardController {
     @GetMapping("/parent/children/{childId}")
     String childDashboard(
             @PathVariable Long childId,
+            @RequestParam(name = "stroke", required = false) String rawStroke,
+            @RequestParam(name = "distanceM", required = false) String rawDistance,
             @AuthenticationPrincipal SsamsPrincipal principal,
             Model model,
             HttpServletResponse response
     ) {
         SensitiveResponseHeaders.preventCaching(response);
+        SwimStroke stroke = parseStroke(rawStroke);
+        int distanceM = parseDistance(rawDistance);
         try {
-            ParentChildDashboard dashboard = dashboardService.findDashboard(
-                    principal.getUserId(),
-                    childId
+            ParentRecordService.MainGraph mainGraph = recordService.findMainGraph(
+                    principal.getUserId(), childId, stroke, distanceM
             );
+            ParentChildDashboard dashboard = mainGraph.dashboard();
+            String homePath = "/parent/children/" + childId;
+            String homeSectionSuffix = homeSectionSuffix(stroke, distanceM);
             model.addAttribute("dashboard", dashboard);
             model.addAttribute("nextSchedule", calendarService.findNext(
                     principal.getUserId(), childId
             ));
+            model.addAttribute("recordGraph", ParentRecordGraph.from(mainGraph.graph()));
+            model.addAttribute("recordStroke", stroke);
+            model.addAttribute("recordDistance", distanceM);
+            model.addAttribute("recordStrokes", SwimStroke.values());
+            model.addAttribute("recordDistances", RECORD_DISTANCES);
+            model.addAttribute("parentHomeReturnTo", homePath + homeSectionSuffix);
+            model.addAttribute("parentHomeSectionSuffix", homeSectionSuffix);
+            model.addAttribute("parentRecordDetailPath", homePath + "/records?tab=main&stroke="
+                    + stroke + "&distanceM=" + distanceM + "&page=0");
         } catch (UnavailableParentAccountException exception) {
             throw new AccessDeniedException("Active parent account is required", exception);
         }
@@ -80,5 +109,40 @@ public class ParentChildDashboardController {
         response.setStatus(HttpStatus.NOT_FOUND.value());
         log.warn("security_event=parent_child_not_found");
         return "child/parent/not-found";
+    }
+
+    @ExceptionHandler({InvalidQueryException.class, SwimRecordValidationException.class,
+            MethodArgumentTypeMismatchException.class})
+    void badRequest(HttpServletResponse response) throws IOException {
+        SensitiveResponseHeaders.preventCaching(response);
+        response.sendError(HttpStatus.BAD_REQUEST.value());
+    }
+
+    private static SwimStroke parseStroke(String rawStroke) {
+        if (rawStroke == null) {
+            return SwimStroke.FREESTYLE;
+        }
+        try {
+            return SwimStroke.valueOf(rawStroke);
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidQueryException();
+        }
+    }
+
+    private static int parseDistance(String rawDistance) {
+        if (rawDistance == null) {
+            return 50;
+        }
+        if (!rawDistance.matches("25|50|100|200")) {
+            throw new InvalidQueryException();
+        }
+        return Integer.parseInt(rawDistance);
+    }
+
+    private static String homeSectionSuffix(SwimStroke stroke, int distanceM) {
+        return "?stroke=" + stroke + "&distanceM=" + distanceM;
+    }
+
+    private static final class InvalidQueryException extends RuntimeException {
     }
 }

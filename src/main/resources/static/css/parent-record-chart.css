@@ -1,0 +1,92 @@
+.parent-record-graph {
+    margin: 24px 0 0;
+}
+
+.parent-record-chart {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 12px;
+    padding: 12px 8px 0 0;
+}
+
+.parent-record-y-axis {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 200px;
+    color: var(--app-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.parent-record-y-axis span:first-child { transform: translateY(-50%); }
+.parent-record-y-axis span:last-child { transform: translateY(50%); }
+
+.parent-record-plot {
+    position: relative;
+    height: 200px;
+    min-width: 0;
+}
+
+.parent-record-line {
+    display: block;
+    width: 100%;
+    height: 200px;
+    overflow: visible;
+}
+
+.parent-record-grid-line {
+    stroke: var(--app-border);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.parent-record-trend-line {
+    fill: none;
+    stroke: var(--app-primary);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+}
+
+.parent-record-point {
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--app-surface);
+    border-radius: 50%;
+    background: var(--app-primary-strong);
+    box-shadow: 0 0 0 1px var(--app-primary-strong);
+    transform: translate(-50%, -50%);
+}
+
+.parent-record-single-value {
+    position: absolute;
+    padding: 4px 6px;
+    border-radius: 4px;
+    background: var(--app-surface);
+    color: var(--app-primary-strong);
+    font-size: 0.85rem;
+    font-weight: 700;
+    white-space: nowrap;
+    transform: translate(-50%, calc(-100% - 8px));
+}
+
+.parent-record-x-axis {
+    grid-column: 2;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--app-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.parent-record-x-axis.is-single {
+    justify-content: center;
+}
+
+@media (max-width: 600px) {
+    .parent-record-chart { column-gap: 8px; }
+}

@@ -208,14 +208,12 @@ class CoreUserFlowIntegrationTest {
         MvcResult firstChildDashboard = openDashboard(
                 parentSession,
                 firstResult.getChildId(),
-                "나은",
-                "BLUE"
+                "나은"
         );
         MvcResult secondChildDashboard = openDashboard(
                 parentSession,
                 secondResult.getChildId(),
-                "가은",
-                "YELLOW"
+                "가은"
         );
 
         // then: selector에는 이름·ID 순 모든 자녀가 있고 각 URL의 상세가 올바르게 바뀜
@@ -229,6 +227,8 @@ class CoreUserFlowIntegrationTest {
                 .containsExactlyElementsOf(firstDashboard.selectableChildren());
         assertThat(firstDashboard.selectedChildName()).isEqualTo("나은");
         assertThat(secondDashboard.selectedChildName()).isEqualTo("가은");
+        assertThat(firstDashboard.selectedChildSwimLevel()).isEqualTo(SwimLevel.BLUE);
+        assertThat(secondDashboard.selectedChildSwimLevel()).isEqualTo(SwimLevel.YELLOW);
     }
 
     private RegistrationFlow openRegistrationForm(MockHttpSession adminSession) throws Exception {
@@ -250,14 +250,12 @@ class CoreUserFlowIntegrationTest {
     private MvcResult openDashboard(
             MockHttpSession session,
             Long childId,
-            String expectedName,
-            String expectedSwimLevel
+            String expectedName
     ) throws Exception {
         return mockMvc.perform(get("/parent/children/{childId}", childId).session(session))
                 .andExpect(status().isOk())
                 .andExpect(view().name("child/parent/dashboard"))
                 .andExpect(content().string(containsString(expectedName)))
-                .andExpect(content().string(containsString(expectedSwimLevel)))
                 .andReturn();
     }
 

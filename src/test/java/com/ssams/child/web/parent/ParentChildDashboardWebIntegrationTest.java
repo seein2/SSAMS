@@ -18,19 +18,27 @@ import com.ssams.schedule.application.ParentScheduleCalendarService.CalendarEntr
 import com.ssams.schedule.application.ParentScheduleCalendarService.EntryKind;
 import com.ssams.schedule.application.ParentScheduleCalendarService.LessonLabel;
 import com.ssams.schedule.application.ParentScheduleCalendarService.NextSchedule;
+import com.ssams.swim.domain.SwimRecord;
+import com.ssams.swim.domain.SwimStroke;
+import com.ssams.swim.repository.SwimRecordRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -38,16 +46,21 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.servlet.i18n.SessionLocaleResolver;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -60,7 +73,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @ExtendWith(OutputCaptureExtension.class)
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class,
+        ParentChildDashboardWebIntegrationTest.FixedClockConfiguration.class})
 @AutoConfigureMockMvc
 @SpringBootTest
 @DisplayName("학부모 자녀별 대시보드 통합 테스트")
@@ -90,11 +104,15 @@ class ParentChildDashboardWebIntegrationTest {
     @Autowired
     AccountInvitationRepository accountInvitationRepository;
 
+    @Autowired
+    SwimRecordRepository swimRecordRepository;
+
     @MockitoBean
     ParentScheduleCalendarService calendarService;
 
     @BeforeEach
     void cleanDatabase() {
+        swimRecordRepository.deleteAllInBatch();
         accountInvitationRepository.deleteAllInBatch();
         childRepository.deleteAllInBatch();
         appUserRepository.deleteAllInBatch();
@@ -182,7 +200,6 @@ class ParentChildDashboardWebIntegrationTest {
                 .andExpect(view().name("child/parent/dashboard"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andExpect(content().string(containsString("나은")))
-                .andExpect(content().string(containsString("RED")))
                 .andReturn();
 
         // then: 세션 학부모의 두 자녀만 선택기에 이름·ID 순으로 표시되고 선택 상태는 숨겨짐
@@ -200,8 +217,10 @@ class ParentChildDashboardWebIntegrationTest {
                 .isEqualTo(inactiveChild.getId());
         assertThat(inactiveDashboard.getResponse().getContentAsString())
                 .contains(
-                        "href=\"/parent/children/" + activeChild.getId() + "\"",
-                        "href=\"/parent/children/" + inactiveChild.getId() + "\"",
+                        "href=\"/parent/children/" + activeChild.getId()
+                                + "?stroke=FREESTYLE&amp;distanceM=50\"",
+                        "href=\"/parent/children/" + inactiveChild.getId()
+                                + "?stroke=FREESTYLE&amp;distanceM=50\"",
                         "aria-current=\"page\""
                 )
                 .doesNotContain(
@@ -209,6 +228,10 @@ class ParentChildDashboardWebIntegrationTest {
                         otherParent.getName(),
                         "ACTIVE",
                         "INACTIVE",
+                        "dashboard-overview",
+                        "summary-label",
+                        "현재 수영 단계",
+                        "RED",
                         "class=\"parent-navigation\""
                 );
         assertThat(dashboard.toString())
@@ -227,7 +250,6 @@ class ParentChildDashboardWebIntegrationTest {
                         .with(user(SsamsPrincipal.from(currentParent))))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("가은")))
-                .andExpect(content().string(containsString("BLUE")))
                 .andReturn();
 
         // then: URL의 childId를 기준으로 현재 자녀 상세가 변경됨
@@ -242,7 +264,7 @@ class ParentChildDashboardWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("학부모 대시보드는 자녀별 일정 링크와 안전한 예정 메뉴를 제공한다")
+    @DisplayName("학부모 대시보드는 자녀별 일정·기록 링크와 비활성 공지 메뉴를 제공한다")
     void parentDashboardRendersAccessibleIconNavigation() throws Exception {
         // given: 홈 대시보드를 조회할 수 있는 ACTIVE 학부모와 연결 자녀
         AppUser parent = saveActiveParent("navigation.parent", "내비게이션 학부모");
@@ -256,12 +278,13 @@ class ParentChildDashboardWebIntegrationTest {
                 .andReturn();
         String navigation = extractAppNavigation(result.getResponse().getContentAsString());
 
-        // then: 홈·일정에는 자녀별 링크를 제공하고 아직 예정인 기록·공지만 비활성 메뉴로 표시함
+        // then: 홈·일정·기록에는 같은 자녀의 링크를 제공하고 아직 예정인 공지만 비활성 메뉴로 표시함
         assertThat(navigation)
                 .contains(
                         "aria-label=\"주요 메뉴\"",
                         "href=\"/parent/children/" + child.getId() + "\"",
                         "href=\"/parent/children/" + child.getId() + "/schedule\"",
+                        "href=\"/parent/children/" + child.getId() + "/records\"",
                         "aria-current=\"page\"",
                         "app-navigation-icon--home",
                         "app-navigation-icon--schedule",
@@ -273,7 +296,8 @@ class ParentChildDashboardWebIntegrationTest {
                         "data-i18n-ko=\"공지\" data-i18n-en=\"Notices\"",
                         "aria-disabled=\"true\""
                 )
-                .doesNotContain("/records", "/notices");
+                .doesNotContain("/notices", "href=\"/records/main\"", "href=\"/records/interval\"");
+        assertThat(Pattern.compile("aria-disabled=\"true\"").matcher(navigation).results()).hasSize(1);
         assertThat(Pattern.compile("class=\"app-navigation-icon app-navigation-icon--")
                 .matcher(navigation)
                 .results())
@@ -288,9 +312,114 @@ class ParentChildDashboardWebIntegrationTest {
                 .hasSize(4);
     }
 
+    @Test
+    @DisplayName("홈 기록 카드는 자유형 50m를 기본으로 두고 빈 그래프에서도 상세 링크를 제공한다")
+    void recordCardUsesFreestyleFiftyDefaultAndKeepsExplicitEmptyState() throws Exception {
+        // given: 최근 메인 기록이 없는 본인 자녀
+        AppUser parent = saveActiveParent("empty.record.parent", "기록 없음 학부모");
+        Child child = childRepository.saveAndFlush(Child.create(parent, "기록 없음 학생"));
+
+        // when: 기록 필터 없이 자녀 홈을 조회
+        MvcResult result = mockMvc.perform(get(CHILDREN_PATH + "/{childId}", child.getId())
+                        .with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"))
+                .andReturn();
+
+        // then: 요약 카드는 없고 자유형 50m 빈 그래프와 같은 조건의 기록 상세 연결을 표시함
+        String body = result.getResponse().getContentAsString();
+        String recordCard = extractRecordCard(body);
+        assertThat(body).contains("href=\"/css/parent-record-chart.css\"")
+                .doesNotContain("dashboard-overview", "summary-label", "dashboard-level");
+        assertSelectedOption(recordCard, "FREESTYLE", "자유형");
+        assertSelectedOption(recordCard, "50", "50 m");
+        assertThat(recordCard).contains(
+                        "최근 3개월에 측정한 기록이 없습니다.",
+                        "href=\"/parent/children/" + child.getId()
+                                + "/records?tab=main&amp;stroke=FREESTYLE&amp;distanceM=50&amp;page=0\"",
+                        "기록 상세 보기"
+                )
+                .doesNotContain("parent-record-line", "parent-record-pb", "전체 기록 이력", "인터벌 기록");
+        assertThat(body).contains("name=\"returnTo\" value=\"/parent/children/" + child.getId()
+                + "?stroke=FREESTYLE&amp;distanceM=50\"");
+    }
+
+    @Test
+    @DisplayName("홈 기록 필터는 선택 자녀의 최근 3개월 그래프와 자녀·상세 이동 조건을 함께 바꾼다")
+    void recordFiltersRenderOnlySelectedChildRecentGraphAndPersistAcrossLinks() throws Exception {
+        // given: 선택 자녀와 형제 자녀에 기간 안팎·여러 영법의 메인 기록
+        AppUser parent = saveActiveParent("filtered.record.parent", "기록 조회 학부모");
+        Child selected = childRepository.saveAndFlush(Child.create(parent, "선택 학생"));
+        Child sibling = childRepository.saveAndFlush(Child.create(parent, "형제 학생"));
+        saveMain(parent, selected, TODAY.minusDays(2), SwimStroke.BACKSTROKE, 100, 64_250);
+        saveMain(parent, selected, TODAY, SwimStroke.BACKSTROKE, 100, 63_120);
+        saveMain(parent, selected, TODAY.minusMonths(3).minusDays(1),
+                SwimStroke.BACKSTROKE, 100, 80_000);
+        saveMain(parent, selected, TODAY.plusDays(1), SwimStroke.BACKSTROKE, 100, 81_000);
+        saveMain(parent, selected, TODAY, SwimStroke.FREESTYLE, 100, 11_110);
+        saveMain(parent, sibling, TODAY, SwimStroke.BACKSTROKE, 100, 22_220);
+
+        // when: 배영 100m 조건으로 선택 자녀의 홈을 조회
+        MvcResult result = mockMvc.perform(get(CHILDREN_PATH + "/{childId}", selected.getId())
+                        .queryParam("stroke", "BACKSTROKE")
+                        .queryParam("distanceM", "100")
+                        .with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        // then: 해당 자녀·조건·KST 기간의 값만 그래프에 있고 언어·자녀·상세 링크도 조건을 보존함
+        String body = result.getResponse().getContentAsString();
+        String recordCard = extractRecordCard(body);
+        assertSelectedOption(recordCard, "BACKSTROKE", "배영");
+        assertSelectedOption(recordCard, "100", "100 m");
+        assertThat(recordCard).contains(
+                        "role=\"img\" aria-labelledby=\"dashboard-record-graph-title dashboard-record-graph-description\"",
+                        "2026-09-01", "2026-09-03", "1:04.25", "1:03.12",
+                        "left:0.0000%;", "left:100.0000%;", "<polyline",
+                        "그래프 날짜별 기록",
+                        "href=\"/parent/children/" + selected.getId()
+                                + "/records?tab=main&amp;stroke=BACKSTROKE&amp;distanceM=100&amp;page=0\""
+                )
+                .doesNotContain("2026-06-02", "2026-09-04", "0:11.11", "0:22.22",
+                        "parent-record-pb", "parent-record-table", "parent-record-interval");
+        String detailLink = extractRecordDetailLink(recordCard);
+        assertThat(detailLink)
+                .contains("기록 상세 보기")
+                .doesNotContain("parent-record-graph", "2026-09-01", "1:04.25", "1:03.12");
+        assertThat(body).contains(
+                "href=\"/parent/children/" + sibling.getId()
+                        + "?stroke=BACKSTROKE&amp;distanceM=100\"",
+                "name=\"returnTo\" value=\"/parent/children/" + selected.getId()
+                        + "?stroke=BACKSTROKE&amp;distanceM=100\""
+        );
+    }
+
+    @ParameterizedTest(name = "영법={0}, 거리={1}")
+    @MethodSource("invalidRecordFilters")
+    @DisplayName("홈 기록 그래프는 비정규 영법·거리 쿼리를 400으로 거부한다")
+    void invalidRecordFiltersReturnSafeBadRequest(String stroke, String distanceM) throws Exception {
+        // given: 본인 자녀와 허용 목록에 없는 영법 또는 거리 문자열
+        AppUser parent = saveActiveParent("invalid.record.parent", "잘못된 기록 조회 학부모");
+        Child child = childRepository.saveAndFlush(Child.create(parent, "필터 확인 학생"));
+
+        // when: 비정규 기록 조건으로 자녀 홈을 요청
+        MvcResult result = mockMvc.perform(get(CHILDREN_PATH + "/{childId}", child.getId())
+                        .queryParam("stroke", stroke)
+                        .queryParam("distanceM", distanceM)
+                        .with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isBadRequest())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"))
+                .andReturn();
+
+        // then: 홈 정보나 일정을 조회하지 않고 보안 헤더가 있는 오류만 반환함
+        assertThat(result.getResponse().getContentAsString())
+                .doesNotContain(child.getName(), "dashboard-record-card", "다음 일정");
+        verify(calendarService, never()).findNext(parent.getId(), child.getId());
+    }
+
     @ParameterizedTest(name = "{0} 언어의 정규수업 카드")
     @ValueSource(strings = {"ko", "en"})
-    @DisplayName("다음 정규수업은 자녀 정보 아래에 현지화된 날짜·시간·요일과 상세 연결을 표시한다")
+    @DisplayName("다음 정규수업은 자녀 선택 아래에 현지화된 날짜·시간·요일과 상세 연결을 표시한다")
     void nextRegularLessonRendersLocalizedDateAndLinksToSameChildDetail(String language)
             throws Exception {
         // given: 선택한 자녀의 다음 수업과 한글 또는 영어를 선택한 세션
@@ -317,8 +446,10 @@ class ParentChildDashboardWebIntegrationTest {
         // then: 날짜·시간과 요일을 표시하고 카드 전체 링크는 같은 자녀·날짜의 기존 모달을 가리킴
         String body = result.getResponse().getContentAsString();
         String card = extractNextScheduleCard(body);
+        String recordCard = extractRecordCard(body);
         assertThat(body).contains("href=\"/css/parent-home.css\"");
-        assertThat(body.indexOf("dashboard-level")).isLessThan(body.indexOf("dashboard-next-schedule"));
+        assertThat(body.indexOf("dashboard-next-schedule")).isLessThan(body.indexOf("dashboard-record-card"));
+        assertThat(body).doesNotContain("dashboard-overview", "summary-label", "dashboard-level");
         assertThat(card).contains(
                 "href=\"/parent/children/" + child.getId()
                         + "/schedule?date=2026-09-10#parent-schedule-agenda\"",
@@ -327,9 +458,11 @@ class ParentChildDashboardWebIntegrationTest {
         if (language.equals("ko")) {
             assertThat(card).contains("다음 일정", "2026년 9월 10일 (목)", "수업",
                     "<span>월</span>", "<span>수</span>", "<span>금</span>", "일정 상세 보기");
+            assertThat(recordCard).contains("기록", "aria-label=\"기록 그래프 조건\"", "기록 상세 보기");
         } else {
             assertThat(card).contains("Next schedule", "Thu, Sep 10, 2026", "Lesson",
                     "<span>Mon</span>", "<span>Wed</span>", "<span>Fri</span>", "View schedule details");
+            assertThat(recordCard).contains("Records", "aria-label=\"Record chart filters\"", "View record details");
         }
         verify(calendarService).findNext(parent.getId(), child.getId());
     }
@@ -534,6 +667,18 @@ class ParentChildDashboardWebIntegrationTest {
                 .doesNotContain("<script>alert('xss')</script>");
     }
 
+    private static Stream<Arguments> invalidRecordFilters() {
+        return Stream.of(
+                Arguments.of("", "50"),
+                Arguments.of("freestyle", "50"),
+                Arguments.of("FREESTYLE_KICK", "50"),
+                Arguments.of("FREESTYLE", ""),
+                Arguments.of("FREESTYLE", "050"),
+                Arguments.of("FREESTYLE", "75"),
+                Arguments.of("FREESTYLE", "2147483648")
+        );
+    }
+
     private MvcResult performNotFoundRequest(AppUser currentParent, Long childId)
             throws Exception {
         return mockMvc.perform(get(CHILDREN_PATH + "/{childId}", childId)
@@ -565,6 +710,34 @@ class ParentChildDashboardWebIntegrationTest {
         return matcher.group();
     }
 
+    private String extractRecordCard(String html) {
+        var matcher = Pattern.compile(
+                "<section class=\"dashboard-record-card\"[^>]*>.*?</section>", Pattern.DOTALL
+        ).matcher(html);
+        assertThat(matcher.find()).isTrue();
+        return matcher.group();
+    }
+
+    private String extractRecordDetailLink(String html) {
+        var matcher = Pattern.compile(
+                "<a class=\"dashboard-record-detail\"[^>]*>.*?</a>", Pattern.DOTALL
+        ).matcher(html);
+        assertThat(matcher.find()).isTrue();
+        return matcher.group();
+    }
+
+    private void assertSelectedOption(String html, String value, String label) {
+        Pattern selectedOption = Pattern.compile(
+                "<option\\b(?=[^>]*\\bvalue=\"" + Pattern.quote(value)
+                        + "\")(?=[^>]*\\bselected(?:=\"selected\")?)[^>]*>\\s*"
+                        + Pattern.quote(label) + "\\s*</option>",
+                Pattern.CASE_INSENSITIVE | Pattern.DOTALL
+        );
+        assertThat(selectedOption.matcher(html).find())
+                .as("selected option %s", value)
+                .isTrue();
+    }
+
     private void assertHeadersEqual(MvcResult first, MvcResult second) {
         assertThat(first.getResponse().getHeaderNames())
                 .containsExactlyInAnyOrderElementsOf(second.getResponse().getHeaderNames());
@@ -588,5 +761,22 @@ class ParentChildDashboardWebIntegrationTest {
         AppUser parent = AppUser.createInvitedParent(name, null, null);
         parent.completeInvitation(loginId, "{noop}parent-password");
         return appUserRepository.saveAndFlush(parent);
+    }
+
+    private SwimRecord saveMain(AppUser creator, Child child, LocalDate measuredOn,
+                                SwimStroke stroke, int distanceM, int elapsedMs) {
+        return swimRecordRepository.saveAndFlush(SwimRecord.create(
+                child.getId(), measuredOn, stroke, distanceM, elapsedMs, creator.getId()
+        ));
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedClockConfiguration {
+
+        @Bean
+        @Primary
+        Clock parentDashboardRecordClock() {
+            return Clock.fixed(Instant.parse("2026-09-03T01:00:00Z"), ZoneOffset.UTC);
+        }
     }
 }

@@ -4,7 +4,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-final class SwimRecordTime {
+public final class SwimRecordTime {
 
     private static final Pattern FORMAT = Pattern.compile(
             "(?:(?<minutes>[0-9]{1,5})[:'’′](?<seconds>[0-5]?[0-9])|(?<totalSeconds>[0-9]{1,7}))"
@@ -35,7 +35,7 @@ final class SwimRecordTime {
         return (int) elapsed;
     }
 
-    static String format(Integer elapsedMs) {
+    public static String format(Integer elapsedMs) {
         if (elapsedMs == null) {
             return "";
         }
