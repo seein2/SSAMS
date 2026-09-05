@@ -264,7 +264,7 @@ class ParentChildDashboardWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("학부모 대시보드는 자녀별 일정·기록 링크와 비활성 공지 메뉴를 제공한다")
+    @DisplayName("학부모 대시보드는 자녀별 홈·일정·기록·공지 링크를 제공한다")
     void parentDashboardRendersAccessibleIconNavigation() throws Exception {
         // given: 홈 대시보드를 조회할 수 있는 ACTIVE 학부모와 연결 자녀
         AppUser parent = saveActiveParent("navigation.parent", "내비게이션 학부모");
@@ -278,13 +278,14 @@ class ParentChildDashboardWebIntegrationTest {
                 .andReturn();
         String navigation = extractAppNavigation(result.getResponse().getContentAsString());
 
-        // then: 홈·일정·기록에는 같은 자녀의 링크를 제공하고 아직 예정인 공지만 비활성 메뉴로 표시함
+        // then: 홈·일정·기록·공지 모두 같은 자녀 컨텍스트의 이동 링크로 제공함
         assertThat(navigation)
                 .contains(
                         "aria-label=\"주요 메뉴\"",
                         "href=\"/parent/children/" + child.getId() + "\"",
                         "href=\"/parent/children/" + child.getId() + "/schedule\"",
                         "href=\"/parent/children/" + child.getId() + "/records\"",
+                        "href=\"/parent/children/" + child.getId() + "/notices\"",
                         "aria-current=\"page\"",
                         "app-navigation-icon--home",
                         "app-navigation-icon--schedule",
@@ -293,11 +294,9 @@ class ParentChildDashboardWebIntegrationTest {
                         "data-i18n-ko=\"홈\" data-i18n-en=\"Home\"",
                         "data-i18n-ko=\"일정\" data-i18n-en=\"Schedule\"",
                         "data-i18n-ko=\"기록\" data-i18n-en=\"Records\"",
-                        "data-i18n-ko=\"공지\" data-i18n-en=\"Notices\"",
-                        "aria-disabled=\"true\""
+                        "data-i18n-ko=\"공지\" data-i18n-en=\"Notices\""
                 )
-                .doesNotContain("/notices", "href=\"/records/main\"", "href=\"/records/interval\"");
-        assertThat(Pattern.compile("aria-disabled=\"true\"").matcher(navigation).results()).hasSize(1);
+                .doesNotContain("aria-disabled=\"true\"", "href=\"/records/main\"", "href=\"/records/interval\"");
         assertThat(Pattern.compile("class=\"app-navigation-icon app-navigation-icon--")
                 .matcher(navigation)
                 .results())

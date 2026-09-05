@@ -1,0 +1,203 @@
+.parent-notice-shell {
+    place-items: start center;
+    background: var(--app-canvas);
+}
+
+.parent-notice-card {
+    width: min(100%, 900px);
+    padding: clamp(20px, 4vw, 40px);
+}
+
+.parent-notice-card h1 {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--font-size-page-title);
+}
+
+.parent-notice-card .child-selector {
+    margin-top: 12px;
+}
+
+.parent-notice-card .child-selector-list {
+    flex-wrap: wrap;
+    overflow-x: visible;
+}
+
+.parent-notice-empty {
+    margin: 28px 0 0;
+    padding: 22px 18px;
+    border: 1px dashed var(--app-border);
+    border-radius: var(--radius-panel);
+    color: var(--app-muted);
+    background: var(--app-surface-soft);
+    line-height: 1.6;
+    text-align: center;
+}
+
+.parent-notice-list {
+    display: grid;
+    gap: 12px;
+    margin: 28px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.parent-notice-link {
+    position: relative;
+    min-width: 0;
+    display: grid;
+    gap: 8px;
+    padding: 18px 48px 18px 18px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-panel);
+    color: var(--app-text);
+    background: var(--app-surface);
+    text-decoration: none;
+}
+
+.parent-notice-link:hover {
+    border-color: var(--app-primary);
+    background: var(--app-primary-soft);
+}
+
+.parent-notice-link:focus-visible {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: 2px;
+}
+
+.parent-notice-link time {
+    color: var(--app-muted);
+    font-size: var(--font-size-caption);
+    font-variant-numeric: tabular-nums;
+}
+
+.parent-notice-link h2 {
+    margin: 0;
+    overflow: hidden;
+    color: var(--app-text-strong);
+    font-size: 1.08rem;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.parent-notice-preview {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--app-muted);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.parent-notice-updated {
+    width: fit-content;
+    padding: 3px 7px;
+    border-radius: 999px;
+    color: var(--app-primary-strong);
+    background: var(--app-primary-soft);
+    font-size: var(--font-size-caption);
+    font-weight: 700;
+}
+
+.parent-notice-open {
+    position: absolute;
+    top: 50%;
+    right: 18px;
+    color: var(--app-primary-strong);
+    font-size: 1.2rem;
+    transform: translateY(-50%);
+}
+
+.parent-notice-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 24px;
+    color: var(--app-muted);
+    font-size: var(--font-size-help);
+}
+
+.parent-notice-eyebrow {
+    margin: 0 0 8px;
+    color: var(--app-primary-strong);
+    font-size: var(--font-size-label);
+    font-weight: 800;
+}
+
+.parent-notice-detail-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0 0;
+    color: var(--app-muted);
+    font-size: var(--font-size-caption);
+}
+
+.parent-notice-detail .child-selector {
+    margin-top: 24px;
+    padding-top: 22px;
+    border-top: 1px solid var(--app-border);
+}
+
+.parent-notice-body {
+    min-height: 160px;
+    margin-top: 24px;
+    padding: 24px 0;
+    border-top: 1px solid var(--app-border);
+    border-bottom: 1px solid var(--app-border);
+}
+
+.parent-notice-body p {
+    margin: 0;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.parent-notice-body .parent-notice-body-empty {
+    color: var(--app-muted);
+}
+
+.parent-notice-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 24px;
+}
+
+@media (max-width: 600px) {
+    .parent-notice-shell {
+        padding: 16px 12px;
+    }
+
+    .parent-notice-card {
+        padding: 20px 16px;
+    }
+
+    .parent-notice-list {
+        margin-top: 22px;
+    }
+
+    .parent-notice-link {
+        padding: 16px 42px 16px 14px;
+    }
+
+    .parent-notice-open {
+        right: 14px;
+    }
+
+    .parent-notice-body {
+        min-height: 120px;
+        padding: 20px 0;
+    }
+
+    .parent-notice-actions,
+    .parent-notice-actions .button {
+        width: 100%;
+    }
+}

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title th:text="#{notice.edit.title}">공지 수정</title>
+    <link rel="stylesheet" th:href="@{/css/admin-notice.css}">
+    <script defer th:src="@{/js/content/notice-form.js}"></script>
+    <script defer th:src="@{/js/form-submission.js}"></script>
+</head>
+<body class="app-layout admin-app-page admin-notice-page">
+<div th:replace="~{fragments/app-header :: appHeader(@{/admin/notices/{id}/edit(id=${notice.id})}, false, 'notice-management', null)}"></div>
+<main class="page-shell">
+    <section class="card form-card notice-form-card notice-page-content">
+        <div class="admin-page-heading">
+            <h1 th:text="#{notice.edit.heading}">공지 수정</h1>
+        </div>
+        <p class="notice-page-lead" th:text="#{notice.edit.description}">저장한 변경은 학부모 화면에 즉시 반영됩니다.</p>
+        <noscript>
+            <p class="alert warning" th:text="#{notice.javascriptRequired}">공개 범위를 변경하려면 JavaScript를 활성화해 주세요.</p>
+        </noscript>
+
+        <form id="noticeForm" class="notice-form"
+              th:action="@{/admin/notices/{id}(id=${notice.id})}" method="post"
+              th:object="${noticeForm}" autocomplete="off" novalidate data-notice-form
+              data-notice-edit-form data-submit-once data-submit-status-target="notice-edit-status"
+              th:attr="data-original-audience=${noticeOriginalAudience},
+                       data-original-target-ids=${noticeOriginalTargetIds},
+                       data-expansion-confirm-message=#{notice.edit.expansionConfirm},
+                       aria-describedby=${#fields.hasAnyErrors()} ? 'notice-form-error-summary' : null">
+            <th:block th:replace="~{content/admin/fragments/form-fields :: fields(${activeTargetOptions}, true, true)}"></th:block>
+
+            <div class="admin-form-actions notice-form-actions">
+                <button class="button primary" type="submit" th:text="#{notice.edit.submit}">변경 저장</button>
+                <a class="button secondary" th:href="@{/admin/notices/{id}(id=${notice.id})}"
+                   th:text="#{common.cancel}">취소</a>
+            </div>
+        </form>
+        <p id="notice-edit-status" class="field-help submit-status" role="status"
+           aria-live="polite" aria-atomic="true" data-submit-status
+           th:attr="data-message=#{common.submitting}"></p>
+    </section>
+</main>
+</body>
+</html>

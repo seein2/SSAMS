@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title th:text="#{notice.stale.title}">공지 변경 충돌</title>
+    <link rel="stylesheet" th:href="@{/css/admin-notice.css}">
+</head>
+<body class="app-layout admin-app-page admin-notice-page">
+<div th:replace="~{fragments/app-header :: appHeader('/admin/notices', false, 'notice-management', null)}"></div>
+<main class="page-shell">
+    <section class="notice-page-content notice-stale-panel">
+        <h1 th:text="#{notice.stale.heading}">최신 공지를 다시 확인해 주세요</h1>
+        <p class="alert warning" role="alert" th:text="#{notice.stale.description}">다른 사용자가 먼저 공지를 변경하거나 삭제했습니다.</p>
+        <div class="admin-page-actions">
+            <a class="button primary" th:href="@{/admin/notices}" th:text="#{notice.stale.back}">공지 목록 다시 불러오기</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

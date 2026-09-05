@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="fields(activeOptions, showInactiveTargets, editing)">
+    <div id="notice-form-error-summary" class="alert error" role="alert" tabindex="-1"
+         th:if="${#fields.hasAnyErrors()}">
+        <p th:text="#{notice.validation.summary}">입력 내용을 확인해 주세요.</p>
+        <p th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
+    </div>
+
+    <input th:if="${editing}" type="hidden" th:field="*{expectedVersion}">
+    <input type="hidden" th:field="*{expansionConfirmed}" data-notice-expansion-confirmed>
+
+    <fieldset class="form-section">
+        <legend th:text="#{notice.form.content}">공지 내용</legend>
+
+        <label for="title" th:text="#{notice.field.title}">제목</label>
+        <input id="title" type="text" th:field="*{title}" maxlength="100" required
+               autocomplete="off"
+               th:attr="aria-invalid=${#fields.hasErrors('title')} ? 'true' : null,
+                        aria-describedby=${#fields.hasErrors('title')} ? 'notice-title-error' : 'notice-title-help'">
+        <p id="notice-title-help" class="field-help" th:text="#{notice.field.titleHelp}">필수 · 최대 100자</p>
+        <p id="notice-title-error" class="field-error" th:if="${#fields.hasErrors('title')}"
+           th:errors="*{title}"></p>
+
+        <label for="body" th:text="#{notice.field.body}">본문</label>
+        <textarea id="body" th:field="*{body}" maxlength="10000" rows="12"
+                  th:attr="aria-invalid=${#fields.hasErrors('body')} ? 'true' : null,
+                           aria-describedby=${#fields.hasErrors('body')} ? 'notice-body-error' : 'notice-body-help'"></textarea>
+        <p id="notice-body-help" class="field-help" th:text="#{notice.field.bodyHelp}">선택 · 최대 10,000자이며 줄바꿈이 유지됩니다.</p>
+        <p id="notice-body-error" class="field-error" th:if="${#fields.hasErrors('body')}"
+           th:errors="*{body}"></p>
+    </fieldset>
+
+    <fieldset class="form-section"
+              th:with="targetInvalid=${#fields.hasErrors('audience') or #fields.hasErrors('selectedChildIds')}"
+              th:attr="aria-describedby=${targetInvalid} ? 'notice-target-error' : 'notice-target-help'">
+        <legend th:text="#{notice.field.audience}">공개 대상</legend>
+        <p id="notice-target-help" class="field-help"
+           th:text="#{notice.field.audienceHelp}">전체 학생 또는 선택 학생을 대상으로 지정합니다.</p>
+        <div class="choice-grid">
+            <label class="choice-card" th:each="audience : ${audiences}"
+                   th:for="${'audience-' + audience}">
+                <input type="radio" th:field="*{audience}" th:value="${audience}"
+                       th:id="${'audience-' + audience}"
+                       th:attr="aria-controls=${audience.name() == 'SELECTED_CHILDREN'} ? 'selectedNoticeTargetFields' : null,
+                                aria-invalid=${targetInvalid} ? 'true' : null,
+                                aria-describedby=${targetInvalid} ? 'notice-target-error' : 'notice-target-help'">
+                <span th:text="#{notice.audience.__${audience}__}">전체 학생</span>
+            </label>
+        </div>
+        <p class="field-help notice-all-audience-help"
+           th:text="#{notice.audience.ALL.help}">전체 공지는 이후 등록되는 학생에게도 표시됩니다.</p>
+        <div id="notice-target-error" class="field-error" th:if="${targetInvalid}">
+            <p th:if="${#fields.hasErrors('audience')}" th:errors="*{audience}"></p>
+            <p th:if="${#fields.hasErrors('selectedChildIds')}" th:errors="*{selectedChildIds}"></p>
+        </div>
+    </fieldset>
+
+    <fieldset id="selectedNoticeTargetFields" class="form-section" data-notice-target-selector
+              data-notice-audience-panel="SELECTED_CHILDREN"
+              th:disabled="${noticeForm.audience == null or noticeForm.audience.name() != 'SELECTED_CHILDREN'}"
+              th:hidden="${noticeForm.audience == null or noticeForm.audience.name() != 'SELECTED_CHILDREN'}">
+        <legend th:text="#{notice.field.selectedTargets}">선택 학생</legend>
+        <p class="field-help" th:text="#{notice.field.selectedTargetsHelp}">현재 활성 학생 중 한 명 이상을 선택해 주세요.</p>
+
+        <div class="notice-preserved-targets"
+             th:if="${showInactiveTargets and !#lists.isEmpty(inactiveSelectedTargets)}">
+            <p class="field-help" th:text="#{notice.edit.inactiveTargetsHelp}">비활성화된 기존 대상은 기본으로 유지되며 선택을 해제할 수 있습니다.</p>
+            <ul class="notice-target-history">
+                <li th:each="target : ${inactiveSelectedTargets}">
+                    <label class="notice-preserved-target-option"
+                           th:for="${'noticeInactiveTarget-' + target.childId}">
+                        <input type="checkbox" th:field="*{selectedChildIds}"
+                               th:value="${target.childId}"
+                               th:id="${'noticeInactiveTarget-' + target.childId}">
+                        <span th:text="${target.childName}">학생 이름</span>
+                    </label>
+                    <span class="status-pill status-pill--inactive"
+                          th:text="#{child.status.__${target.childStatus}__}">비활성</span>
+                </li>
+            </ul>
+        </div>
+
+        <p class="empty-state compact-empty"
+           th:if="${#lists.isEmpty(activeOptions)
+               and (!showInactiveTargets or #lists.isEmpty(inactiveSelectedTargets))}"
+           th:text="#{notice.field.noActiveTargets}">선택할 수 있는 활성 학생이 없습니다.</p>
+
+        <div class="notice-target-toolbar" th:unless="${#lists.isEmpty(activeOptions)}">
+            <span class="notice-selected-count" aria-live="polite" aria-atomic="true">
+                <strong data-notice-selected-count th:text="${activeSelectedTargetCount}">0</strong>
+                <span th:text="#{notice.field.selectedCountSuffix}">명 선택</span>
+            </span>
+            <span class="notice-target-actions">
+                <button class="button secondary compact-button" type="button"
+                        data-notice-select-all th:text="#{notice.field.selectAll}">전체 선택</button>
+                <button class="button secondary compact-button" type="button"
+                        data-notice-clear-all th:text="#{notice.field.clearAll}">전체 해제</button>
+            </span>
+        </div>
+
+        <div class="notice-target-list" data-notice-target-list
+             th:unless="${#lists.isEmpty(activeOptions)}">
+            <label class="notice-target-option" th:each="child : ${activeOptions}"
+                   th:for="${'noticeTarget-' + child.childId}">
+                <input type="checkbox" th:field="*{selectedChildIds}" th:value="${child.childId}"
+                       th:id="${'noticeTarget-' + child.childId}" data-notice-target-checkbox>
+                <span th:text="${child.childName}">학생 이름</span>
+            </label>
+        </div>
+    </fieldset>
+</th:block>
+</body>
+</html>
