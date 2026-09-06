@@ -42,7 +42,7 @@
     gap: 0;
     padding: 0;
     overflow: hidden;
-    border-color: var(--app-control-border, #7f8a9c);
+    border-color: var(--app-control-border);
     border-radius: var(--app-radius-control, 10px);
     background: var(--app-surface, #ffffff);
 }
@@ -52,7 +52,7 @@
 }
 
 .auth-app-page .language-switcher-options form + form {
-    border-left: 1px solid var(--app-control-border, #7f8a9c);
+    border-left: 1px solid var(--app-control-border);
 }
 
 .auth-app-page .language-option {
@@ -129,7 +129,7 @@
     width: 100%;
     min-height: var(--app-control-height, 44px);
     padding: 10px 12px;
-    border: 1px solid var(--app-control-border, #7f8a9c);
+    border: 1px solid var(--app-control-border);
     border-radius: var(--app-radius-control, 10px);
     color: var(--app-text, #172033);
     background: var(--app-surface, #ffffff);
@@ -202,7 +202,6 @@
 }
 
 .auth-app-page .auth-surface .button.secondary {
-    border-color: var(--app-control-border, #7f8a9c);
     color: var(--app-primary-strong, #1d4ed8);
     background: var(--app-surface, #ffffff);
 }

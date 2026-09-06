@@ -165,7 +165,7 @@
 .admin-schedule-page .choice-card {
     min-height: 50px;
     margin: 0;
-    border-color: var(--admin-control-border);
+    border-color: var(--app-control-border);
     color: var(--admin-text);
     background: var(--admin-surface);
     font-weight: 600;
