@@ -23,10 +23,6 @@
     margin-top: 12px;
 }
 
-.parent-schedule-page .child-selector .selector-label {
-    display: none;
-}
-
 .parent-schedule-page .child-selector-list {
     flex-wrap: wrap;
     overflow-x: visible;

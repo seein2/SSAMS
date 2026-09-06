@@ -124,7 +124,7 @@
             <p class="parent-schedule-empty"
                th:if="${#lists.isEmpty(calendar.focusedDay().closures)
                     and #lists.isEmpty(calendar.focusedDay().entries)}"
-               th:text="#{parentSchedule.entry.empty}">이 날짜에 표시할 수업이나 일정이 없습니다.</p>
+               th:text="#{parentSchedule.entry.empty}">이 날짜에는 일정이 없습니다.</p>
 
             <ol class="parent-schedule-entry-list"
                 th:if="${!#lists.isEmpty(calendar.focusedDay().closures)

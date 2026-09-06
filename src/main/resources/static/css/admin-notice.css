@@ -12,12 +12,6 @@
     box-shadow: none;
 }
 
-.admin-notice-page .notice-page-lead {
-    margin: 10px 0 0;
-    color: var(--admin-muted);
-    line-height: 1.6;
-}
-
 .admin-notice-page .notice-add-button {
     flex: 0 0 auto;
     padding-inline: 15px;
@@ -335,15 +329,8 @@
 }
 
 .admin-notice-page .notice-detail-heading h1 {
-    margin-top: 6px;
-    overflow-wrap: anywhere;
-}
-
-.admin-notice-page .notice-detail-eyebrow {
     margin: 0;
-    color: var(--admin-primary-strong);
-    font-size: var(--font-size-caption);
-    font-weight: 700;
+    overflow-wrap: anywhere;
 }
 
 .admin-notice-page .notice-facts {
@@ -395,15 +382,10 @@
 }
 
 .admin-notice-page .notice-body {
-    margin: 18px 0 0;
+    margin: 0;
     line-height: 1.75;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
-}
-
-.admin-notice-page .notice-body-empty {
-    margin: 18px 0 0;
-    color: var(--admin-muted);
 }
 
 .admin-notice-page .notice-detail-actions {
@@ -415,10 +397,6 @@
 .admin-notice-page .notice-detail-actions form {
     display: flex;
     margin: 0;
-}
-
-.admin-notice-page .notice-delete-help {
-    text-align: right;
 }
 
 .admin-notice-page .notice-stale-panel {

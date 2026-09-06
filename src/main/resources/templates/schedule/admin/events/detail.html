@@ -50,7 +50,7 @@
                 th:if="${event.targetScope.name() == 'SELECTED' and !#lists.isEmpty(event.selectedTargets)}">
                 <li th:each="target : ${event.selectedTargets}">
                     <span th:text="${target.childName}">학생 이름</span>
-                    <span class="status-pill" th:text="#{child.status.__${target.childStatus}__}">ACTIVE</span>
+                    <span class="status-pill" th:text="#{child.status.__${target.childStatus}__}">활성</span>
                 </li>
             </ul>
         </section>
@@ -61,7 +61,7 @@
                th:text="#{scheduleEvent.detail.edit}">특별 일정 수정</a>
             <form th:action="@{/admin/schedule/events/{id}/hide(id=${event.id})}"
                   method="post" data-submit-once
-                  th:attr="data-confirm-message=#{scheduleEvent.detail.hideConfirm}">
+                  th:attr="data-confirm-message=#{scheduleEvent.detail.hideConfirm(${event.title})}">
                 <button class="button danger" type="submit"
                         th:attr="aria-label=${#messages.msg('scheduleEvent.detail.hide') + ' · ' + event.title}"
                         th:text="#{scheduleEvent.detail.hide}">특별 일정 삭제</button>
@@ -69,7 +69,6 @@
             <a class="button secondary" th:href="@{/admin/schedule(date=${event.eventDate})}"
                th:text="#{scheduleEvent.backToCalendar}">일정 관리로 돌아가기</a>
         </div>
-        <p class="field-help" th:text="#{scheduleEvent.detail.hideHelp}">삭제하면 캘린더와 특별 일정 목록에서 숨겨지며 복구할 수 없습니다.</p>
     </section>
 </main>
 </body>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
-    <title th:text="#{parent.dashboard.title}">자녀 홈</title>
+    <title th:text="#{parent.dashboard.title}">홈</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <link rel="stylesheet" th:href="@{/css/parent-record-chart.css}">
     <link rel="stylesheet" th:href="@{/css/parent-home.css}">
@@ -15,8 +15,7 @@
         ${'/parent/children/' + selectedChildId})}"></div>
 <main class="page-shell">
     <section class="card dashboard-card">
-        <h1 th:text="#{parent.dashboard.heading}">자녀 홈</h1>
-        <p class="lead" th:text="#{parent.dashboard.description}">선택한 자녀의 현재 정보를 확인합니다.</p>
+        <h1 class="visually-hidden" th:text="#{parent.dashboard.heading}">홈</h1>
 
         <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
                 ${dashboard.selectableChildren}, ${selectedChildId}, ${parentHomeSectionSuffix})}"></div>
@@ -55,7 +54,7 @@
             </a>
             <div class="next-schedule-card next-schedule-empty" th:unless="${nextSchedule.entry != null}">
                 <h2 id="next-schedule-heading" th:text="#{parent.dashboard.nextSchedule.heading}">다음 일정</h2>
-                <p th:text="#{parent.dashboard.nextSchedule.empty}">예정된 수업이나 일정이 없어요</p>
+                <p th:text="#{parent.dashboard.nextSchedule.empty}">예정된 일정이 없습니다.</p>
                 <a class="button secondary"
                    th:href="@{/parent/children/{childId}/schedule(
                         childId=${selectedChildId},date=${nextSchedule.today})}"

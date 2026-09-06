@@ -37,7 +37,7 @@
                    th:attr="aria-invalid=${#fields.hasErrors('lastOperationDate')} ? 'true' : null,
                             aria-describedby=${#fields.hasErrors('lastOperationDate')} ? 'lastOperationDate-help lastOperationDate-error' : 'lastOperationDate-help'">
             <p id="lastOperationDate-help" class="field-help"
-               th:text="#{schedule.end.help}">선택한 날짜 이후까지 이어지는 참여기간이나 개별 변경 회차를 먼저 정리해 주세요.</p>
+               th:text="#{schedule.end.help}">선택한 날짜까지 수업을 운영합니다. 이후의 수강 기간과 개별 변경 일정을 먼저 정리해 주세요.</p>
             <p id="lastOperationDate-error" class="field-error"
                th:if="${#fields.hasErrors('lastOperationDate')}"
                th:errors="*{lastOperationDate}"></p>

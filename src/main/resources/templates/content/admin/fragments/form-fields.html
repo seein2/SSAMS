@@ -27,17 +27,15 @@
         <textarea id="body" th:field="*{body}" maxlength="10000" rows="12"
                   th:attr="aria-invalid=${#fields.hasErrors('body')} ? 'true' : null,
                            aria-describedby=${#fields.hasErrors('body')} ? 'notice-body-error' : 'notice-body-help'"></textarea>
-        <p id="notice-body-help" class="field-help" th:text="#{notice.field.bodyHelp}">선택 · 최대 10,000자이며 줄바꿈이 유지됩니다.</p>
+        <p id="notice-body-help" class="field-help" th:text="#{notice.field.bodyHelp}">선택 · 최대 10,000자</p>
         <p id="notice-body-error" class="field-error" th:if="${#fields.hasErrors('body')}"
            th:errors="*{body}"></p>
     </fieldset>
 
     <fieldset class="form-section"
               th:with="targetInvalid=${#fields.hasErrors('audience') or #fields.hasErrors('selectedChildIds')}"
-              th:attr="aria-describedby=${targetInvalid} ? 'notice-target-error' : 'notice-target-help'">
+              th:attr="aria-describedby=${targetInvalid} ? 'notice-target-error' : null">
         <legend th:text="#{notice.field.audience}">공개 대상</legend>
-        <p id="notice-target-help" class="field-help"
-           th:text="#{notice.field.audienceHelp}">전체 학생 또는 선택 학생을 대상으로 지정합니다.</p>
         <div class="choice-grid">
             <label class="choice-card" th:each="audience : ${audiences}"
                    th:for="${'audience-' + audience}">
@@ -45,12 +43,14 @@
                        th:id="${'audience-' + audience}"
                        th:attr="aria-controls=${audience.name() == 'SELECTED_CHILDREN'} ? 'selectedNoticeTargetFields' : null,
                                 aria-invalid=${targetInvalid} ? 'true' : null,
-                                aria-describedby=${targetInvalid} ? 'notice-target-error' : 'notice-target-help'">
+                                aria-describedby=${targetInvalid} ? 'notice-target-error' : null">
                 <span th:text="#{notice.audience.__${audience}__}">전체 학생</span>
             </label>
         </div>
         <p class="field-help notice-all-audience-help"
-           th:text="#{notice.audience.ALL.help}">전체 공지는 이후 등록되는 학생에게도 표시됩니다.</p>
+           data-notice-audience-panel="ALL"
+           th:hidden="${noticeForm.audience == null or noticeForm.audience.name() != 'ALL'}"
+           th:text="#{notice.audience.ALL.help}">이후 등록되는 학생에게도 표시됩니다.</p>
         <div id="notice-target-error" class="field-error" th:if="${targetInvalid}">
             <p th:if="${#fields.hasErrors('audience')}" th:errors="*{audience}"></p>
             <p th:if="${#fields.hasErrors('selectedChildIds')}" th:errors="*{selectedChildIds}"></p>

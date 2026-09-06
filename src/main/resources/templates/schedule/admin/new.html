@@ -48,7 +48,7 @@
             <input id="startDate" type="date" th:field="*{startDate}" th:max="${scheduleToday}" required
                    th:attr="aria-invalid=${#fields.hasErrors('startDate')} ? 'true' : null,
                             aria-describedby=${#fields.hasErrors('startDate')} ? 'startDate-help startDate-error' : 'startDate-help'">
-            <p id="startDate-help" class="field-help" th:text="#{schedule.field.startDateHelp}">오늘 날짜가 기본으로 입력되며, 이미 시작한 수업은 과거 날짜를 선택할 수 있습니다.</p>
+            <p id="startDate-help" class="field-help" th:text="#{schedule.field.startDateHelp}">이미 시작한 수업은 과거 날짜로 등록할 수 있습니다.</p>
             <p id="startDate-error" class="field-error" th:if="${#fields.hasErrors('startDate')}"
                th:errors="*{startDate}"></p>
 

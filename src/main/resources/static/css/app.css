@@ -587,20 +587,17 @@ select:focus-visible {
     margin-top: 28px;
 }
 
-.selector-label {
-    margin: 0;
-    color: var(--app-muted);
-    font-size: 0.9rem;
-}
-
-.selector-label {
+.child-selector-current {
+    color: var(--app-text-strong);
+    font-size: 1rem;
     font-weight: 700;
+    overflow-wrap: anywhere;
 }
 
 .child-selector-list {
     display: flex;
     gap: 10px;
-    margin: 10px 0 0;
+    margin: 0;
     padding: 0 0 4px;
     overflow-x: auto;
     list-style: none;

@@ -52,7 +52,7 @@
                     <p th:if="${#fields.hasErrors('stroke')}" th:errors="*{stroke}"></p>
                     <p th:if="${#fields.hasErrors('distanceM')}" th:errors="*{distanceM}"></p>
                     <p th:if="${#fields.hasErrors('entries')}" th:errors="*{entries}"></p>
-                    <p th:if="${recordConflict}" th:text="#{swim.conflict.help}">입력과 원래 버전을 유지했습니다. 최신 기록을 다시 불러온 뒤 확인해 주세요.</p>
+                    <p th:if="${recordConflict}" th:text="#{swim.conflict.help}">입력한 내용은 유지됩니다. 최신 기록을 불러와 확인해 주세요.</p>
                     <a th:href="${recordReturnTo}" th:text="#{swim.reload}">입력을 버리고 최신 기록 불러오기</a>
                 </div>
                 <p class="empty-state" th:if="${#lists.isEmpty(recordBatchForm.entries)}" th:text="#{swim.roster.empty}">기록을 입력할 활성 학생이 없습니다.</p>

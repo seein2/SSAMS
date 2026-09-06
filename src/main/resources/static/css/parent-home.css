@@ -1,3 +1,7 @@
+.dashboard-card > .child-selector {
+    margin-top: 0;
+}
+
 .dashboard-next-schedule {
     margin-top: 24px;
 }

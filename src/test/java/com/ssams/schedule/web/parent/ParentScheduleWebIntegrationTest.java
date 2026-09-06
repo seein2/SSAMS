@@ -195,13 +195,15 @@ class ParentScheduleWebIntegrationTest {
                 .andExpect(content().string(containsString(
                         "href=\"/parent/children/43/schedule?date=2026-09-10\""
                 )))
+                .andExpect(content().string(containsString("aria-label=\"자녀 선택\"")))
                 .andExpect(content().string(containsString(
                         "href=\"/parent/children/42/schedule?date=2026-08-01\""
                 )))
                 .andExpect(content().string(containsString(
                         "href=\"/parent/children/42/schedule?date=2026-10-01\""
                 )))
-                .andExpect(content().string(containsString("aria-current=\"page\"")));
+                .andExpect(content().string(containsString("aria-current=\"page\"")))
+                .andExpect(content().string(not(containsString("class=\"selector-label\""))));
         verify(calendarService).findMonth(PARENT_ID, CHILD_ID, null);
     }
 
@@ -423,7 +425,6 @@ class ParentScheduleWebIntegrationTest {
                 );
         assertThat(parentCss)
                 .contains(
-                        ".parent-schedule-page .child-selector .selector-label {\n    display: none;",
                         ".parent-calendar-day-link {\n    min-width: 0;\n    height: 100%;",
                         ".parent-calendar-day-link:focus-visible",
                         "outline: 3px solid var(--focus-ring-color);",
@@ -432,6 +433,7 @@ class ParentScheduleWebIntegrationTest {
                         "body.has-parent-calendar-dialog"
                 )
                 .doesNotContain(
+                        ".selector-label",
                         ".parent-calendar-grid {",
                         ".parent-calendar-week {",
                         ".parent-calendar-day-number {"

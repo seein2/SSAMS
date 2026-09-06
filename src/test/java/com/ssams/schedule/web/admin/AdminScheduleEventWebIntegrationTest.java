@@ -138,8 +138,8 @@ class AdminScheduleEventWebIntegrationTest {
                         "name=\"returnToList\" value=\"true\""
                 )))
                 .andExpect(content().string(containsString(
-                        "data-confirm-message=\"이 특별 일정을 삭제하시겠습니까? "
-                                + "v0.2에서는 복구할 수 없습니다.\""
+                        "data-confirm-message=\"“관리 일정” 일정을 삭제할까요? "
+                                + "삭제 후 복구할 수 없습니다.\""
                 )))
                 .andExpect(content().string(containsString(
                         "href=\"/admin/schedule/events/new\""
@@ -244,13 +244,13 @@ class AdminScheduleEventWebIntegrationTest {
                 .andExpect(content().string(not(containsString("Asia/Seoul"))))
                 .andExpect(content().string(containsString("전체 학생")))
                 .andExpect(content().string(containsString(
-                        "특별 일정 시간까지 등록된 학생이 자동으로 포함됩니다."
+                        "일정 시작 시점까지 등록된 학생도 포함됩니다."
                 )))
                 .andExpect(content().string(not(containsString("id=\"event-targets-heading\""))))
                 .andExpect(content().string(containsString("name=\"_csrf\"")))
                 .andExpect(content().string(containsString(
-                        "data-confirm-message=\"이 특별 일정을 삭제하시겠습니까? "
-                                + "v0.2에서는 복구할 수 없습니다.\""
+                        "data-confirm-message=\"“구청장배 수영 대회” 일정을 삭제할까요? "
+                                + "삭제 후 복구할 수 없습니다.\""
                 )));
     }
 
