@@ -1,3 +1,7 @@
+.parent-record-page {
+    --parent-record-chart-height: 176px;
+}
+
 .parent-record-shell {
     place-items: start center;
     background: var(--app-canvas);
@@ -91,7 +95,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 20px;
-    padding: 22px;
+    margin-top: 24px;
+    padding: 16px 20px;
     border: 1px solid var(--app-border);
     border-radius: var(--radius-panel);
     background: var(--app-primary-soft);
@@ -99,7 +104,7 @@
 
 .parent-record-pb-time {
     color: var(--app-primary-strong);
-    font-size: clamp(1.7rem, 4vw, 2.2rem);
+    font-size: clamp(1.6rem, 4vw, 2rem);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
@@ -222,12 +227,13 @@
 }
 
 @media (max-width: 600px) {
+    .parent-record-page { --parent-record-chart-height: 160px; }
     .parent-record-shell { padding: 16px 12px; }
     .parent-record-card { padding: 20px 16px; }
     .parent-record-tabs a { flex: 1; padding-inline: 8px; }
     .parent-record-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .parent-record-filters .button { grid-column: 1 / -1; }
-    .parent-record-pb { flex-direction: column; align-items: start; gap: 14px; padding: 18px; }
+    .parent-record-pb { flex-direction: column; align-items: start; gap: 8px; margin-top: 20px; padding: 14px 16px; }
     .parent-record-table th, .parent-record-table td { padding: 13px 8px; }
     .parent-record-interval-entry { flex-direction: column; align-items: stretch; gap: 18px; padding: 18px; }
     .parent-record-interval-values { justify-content: space-between; gap: 16px; }

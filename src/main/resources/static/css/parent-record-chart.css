@@ -14,7 +14,7 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    height: 200px;
+    height: var(--parent-record-chart-height, 200px);
     color: var(--app-muted);
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
@@ -26,14 +26,14 @@
 
 .parent-record-plot {
     position: relative;
-    height: 200px;
+    height: var(--parent-record-chart-height, 200px);
     min-width: 0;
 }
 
 .parent-record-line {
     display: block;
     width: 100%;
-    height: 200px;
+    height: var(--parent-record-chart-height, 200px);
     overflow: visible;
 }
 
