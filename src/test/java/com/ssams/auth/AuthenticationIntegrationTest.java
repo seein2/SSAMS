@@ -20,6 +20,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.context.SecurityContext;
@@ -455,7 +456,9 @@ class AuthenticationIntegrationTest {
 				"auth-app-page auth-login-page",
 				"class=\"site-header\"",
 				"class=\"site-logo\"",
-				">로고</span>",
+				"class=\"site-logo-image\"",
+				"src=\"/images/gu-logo.png\"",
+				"alt=\"GU grow up\"",
 				">KO</button>",
 				">EN</button>",
 				"초대 코드를 받으셨나요?",
@@ -467,6 +470,18 @@ class AuthenticationIntegrationTest {
 				"language-switcher-label",
 				">SSAMS</a>"
 			);
+	}
+
+	@Test
+	@DisplayName("익명 사용자도 공통 헤더 로고 PNG를 조회할 수 있다")
+	void anonymousUserCanLoadHeaderLogoImage() throws Exception {
+		// given: 로그인하지 않은 사용자가 공통 헤더에서 요청하는 로고 이미지 경로
+
+		// when: 인증 세션 없이 로고 이미지를 조회
+		// then: 로그인 화면으로 이동하지 않고 PNG 리소스가 정상 제공됨
+		mockMvc.perform(get("/images/gu-logo.png"))
+			.andExpect(status().isOk())
+			.andExpect(content().contentTypeCompatibleWith(MediaType.IMAGE_PNG));
 	}
 
 	@Test

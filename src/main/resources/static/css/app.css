@@ -122,15 +122,24 @@ textarea {
 
 .site-logo {
     display: inline-flex;
-    min-width: var(--control-target-size);
+    width: 88px;
+    height: 56px;
     min-height: var(--control-target-size);
     align-items: center;
+    justify-content: center;
     flex: 0 0 auto;
-    color: var(--app-primary-strong);
-    font-size: 1.55rem;
-    font-weight: 900;
-    letter-spacing: -0.03em;
+    overflow: hidden;
+    border-radius: 4px;
     text-decoration: none;
+}
+
+.site-logo-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    /* 원본의 흰 여백만 줄여 보이게 하고 로고 전체와 비율은 유지한다. */
+    transform: scale(1.3);
 }
 
 .app-navigation {
@@ -660,7 +669,8 @@ textarea:focus-visible {
     }
 
     .site-logo {
-        font-size: 1.35rem;
+        width: 76px;
+        height: 48px;
     }
 
     .site-header-actions {

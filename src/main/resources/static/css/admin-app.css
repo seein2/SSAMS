@@ -76,13 +76,6 @@
     padding: 0 24px;
 }
 
-.admin-app-page .site-logo {
-    color: var(--admin-text);
-    font-size: 1.15rem;
-    font-weight: 700;
-    letter-spacing: -0.04em;
-}
-
 .admin-app-page .site-header-actions {
     gap: 8px;
     margin-left: auto;
@@ -530,10 +523,6 @@
     .admin-app-page .site-header-inner {
         gap: 8px;
         padding: 0 12px;
-    }
-
-    .admin-app-page .site-logo {
-        font-size: 1.05rem;
     }
 
     .admin-app-page .site-header-actions {

@@ -8,7 +8,8 @@
            th:attr="aria-label=#{common.logoHome}"
            data-i18n-ko="홈으로 이동" data-i18n-en="Go to the home"
            data-i18n-attribute="aria-label">
-            <span th:text="#{common.logo}" data-i18n-ko="로고" data-i18n-en="Logo">로고</span>
+            <img class="site-logo-image" th:src="@{/images/gu-logo.png}"
+                 alt="GU grow up" width="1448" height="1086">
         </a>
 
         <nav class="app-navigation" sec:authorize="isAuthenticated()"

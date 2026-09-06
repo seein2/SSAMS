@@ -26,13 +26,6 @@
     padding: 0 24px;
 }
 
-.auth-app-page .site-logo {
-    color: var(--app-text, #172033);
-    font-size: 1.15rem;
-    font-weight: 700;
-    letter-spacing: -0.04em;
-}
-
 .auth-app-page .site-header-actions {
     gap: 8px;
     margin-left: auto;
@@ -280,10 +273,6 @@
     .auth-app-page .site-header-inner {
         gap: 8px;
         padding: 0 12px;
-    }
-
-    .auth-app-page .site-logo {
-        font-size: 1.05rem;
     }
 
     .auth-app-page .language-option {
