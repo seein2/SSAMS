@@ -42,7 +42,7 @@
                     </select></div>
             </div>
             <div><label for="time" th:text="#{swim.field.time}">기록</label>
-                <input id="time" type="text" th:field="*{time}" required maxlength="20" placeholder="1'04 / 30.4" spellcheck="false" autocapitalize="off"
+                <input id="time" type="text" th:field="*{time}" required maxlength="20" spellcheck="false" autocapitalize="off"
                        th:attr="aria-invalid=${#fields.hasErrors('time')} ? 'true' : null,
                                 aria-describedby=${#fields.hasErrors('time')} ? 'time-error' : null">
                 <p id="time-error" class="field-error" th:if="${#fields.hasErrors('time')}" th:errors="*{time}"></p></div>

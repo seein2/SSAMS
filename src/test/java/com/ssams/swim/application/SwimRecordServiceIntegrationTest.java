@@ -254,15 +254,33 @@ class SwimRecordServiceIntegrationTest {
         setStatus(child, ChildStatus.INACTIVE);
 
         // when: 강사가 기존 기록의 날짜·영법·거리·시간을 정정
-        recordService.update(coach.getId(), stored.getId(), new UpdateCommand(
+        long returnedVersion = recordService.update(coach.getId(), stored.getId(), new UpdateCommand(
                 child.getId(), stored.getVersion(), TODAY.minusDays(1), BACKSTROKE, 100, 79_990));
 
-        // then: 학생 상태와 작성자에 관계없이 기존 기록은 같은 ID로 정정
+        // then: 학생 상태와 작성자에 관계없이 기존 기록은 같은 ID로 정정하고 저장된 새 버전을 반환
         RecordDetail detail = recordService.find(stored.getId());
         assertThat(detail.measuredOn()).isEqualTo(TODAY.minusDays(1));
         assertThat(detail.stroke()).isEqualTo(BACKSTROKE);
         assertThat(detail.distanceM()).isEqualTo(100);
         assertThat(detail.elapsedMs()).isEqualTo(79_990);
+        assertThat(returnedVersion).isEqualTo(detail.version()).isGreaterThan(stored.getVersion());
+    }
+
+    @Test
+    void unchangedIndividualUpdateReturnsExistingVersionWithoutAdvancingIt() {
+        // given: 화면에 표시된 값과 버전이 그대로인 기존 기록
+        Child child = child("개별 미변경", ChildStatus.ACTIVE);
+        SwimRecord stored = stored(child, TODAY, FREESTYLE, 50, 80_120);
+
+        // when: 같은 날짜·영법·거리·시간으로 개별 수정을 요청
+        long returnedVersion = recordService.update(coach.getId(), stored.getId(), new UpdateCommand(
+                child.getId(), stored.getVersion(), TODAY, FREESTYLE, 50, 80_120));
+
+        // then: 의미 없는 버전 증가 없이 화면이 제출한 기존 버전을 그대로 반환
+        RecordDetail detail = recordService.find(stored.getId());
+        assertThat(returnedVersion).isEqualTo(stored.getVersion());
+        assertThat(detail.version()).isEqualTo(stored.getVersion());
+        assertThat(detail.elapsedMs()).isEqualTo(80_120);
     }
 
     @Test

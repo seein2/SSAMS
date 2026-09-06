@@ -27,6 +27,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -44,7 +45,9 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -60,6 +63,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -100,7 +104,6 @@ class SwimRecordWebTest {
                 .andExpect(content().string(containsString("<h1>기록 관리</h1>")))
                 .andExpect(content().string(not(containsString("메인 기록"))))
                 .andExpect(content().string(containsString(">기록 입력</h2>")))
-                .andExpect(content().string(containsString(">기록</label>")))
                 .andExpect(content().string(containsString(">저장</button>")))
                 .andExpect(content().string(not(containsString("학생별 측정 결과"))))
                 .andExpect(content().string(not(containsString("기록 시간"))))
@@ -130,7 +133,6 @@ class SwimRecordWebTest {
                 .andExpect(content().string(containsString("<h1>Record management</h1>")))
                 .andExpect(content().string(not(containsString("Main record"))))
                 .andExpect(content().string(containsString(">Record entry</h2>")))
-                .andExpect(content().string(containsString(">Record</label>")))
                 .andExpect(content().string(containsString(">Save</button>")))
                 .andExpect(content().string(not(containsString("Student results"))))
                 .andExpect(content().string(not(containsString("Record time"))))
@@ -221,17 +223,23 @@ class SwimRecordWebTest {
         for (int index = 0; index < rows.size(); index++) {
             assertThat(rows.get(index)).containsSubsequence(
                     "<legend>" + names.get(index) + "</legend>",
-                    "<label for=\"entries" + index + ".time\">기록</label>",
+                    "<label class=\"visually-hidden\" for=\"entries" + index + ".time\">기록</label>",
                     "id=\"entries" + index + ".time\"");
             assertThat(rows.get(index)).contains("name=\"entries[" + index + "].time\"")
                     .doesNotContain("aria-describedby");
         }
         assertThat(rows.getFirst()).containsSubsequence("id=\"entries0.time\"",
                 "class=\"swim-row-meta\"", "PB: 1:19.00");
-        assertThat(rows.getFirst()).doesNotContain("기존 기록", "swim-roster-time-help");
-        assertThat(rows.get(1)).doesNotContain("swim-row-meta");
+        assertThat(rows.getFirst())
+                .contains("data-record-id", "data-record-version", "data-record-actions",
+                        "data-record-edit", "data-record-delete", "data-record-feedback", "aria-live=\"polite\"",
+                        "data-record-pb")
+                .doesNotContain("기존 기록", "swim-roster-time-help");
+        assertThat(rows.get(1)).doesNotContain("swim-row-meta", "data-record-actions",
+                "data-record-edit", "data-record-delete");
         assertThat(rows.get(2)).containsSubsequence("id=\"entries2.time\"",
                 "class=\"swim-row-meta\"", "비활성");
+        assertThat(rows.get(2)).contains("data-record-actions", "data-record-edit", "data-record-delete");
     }
 
     @ParameterizedTest
@@ -292,6 +300,9 @@ class SwimRecordWebTest {
                 .andExpect(content().string(containsString("value=\"2:10.55\"")))
                 .andExpect(content().string(containsString("aria-describedby=\"record-time-help-0\"")))
                 .andExpect(content().string(containsString("id=\"record-time-help-0\"")))
+                .andExpect(content().string(containsString("data-record-error-summary")))
+                .andExpect(content().string(containsString("data-record-field-error")))
+                .andExpect(content().string(not(containsString("data-record-common-error"))))
                 .andExpect(content().string(not(containsString("swim-roster-time-help"))))
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString())
                         .containsPattern("name=\"entries\\[0]\\.expectedVersion\"[^>]*value=\"3\""));
@@ -398,7 +409,7 @@ class SwimRecordWebTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "/91/edit", "/91/delete"})
+    @ValueSource(strings = {"", "/91/edit", "/91/delete", "/91/edit?inline=true", "/91/delete?inline=true"})
     void writesRequireCsrf(String suffix) throws Exception {
         // given: CSRF 토큰을 포함하지 않은 강사 쓰기 요청
 
@@ -410,7 +421,7 @@ class SwimRecordWebTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "/91/edit", "/91/delete"})
+    @ValueSource(strings = {"", "/91/edit", "/91/delete", "/91/edit?inline=true", "/91/delete?inline=true"})
     void parentCannotWriteEvenWithCsrf(String suffix) throws Exception {
         // given: 유효한 CSRF 토큰을 갖춘 PARENT
 
@@ -524,6 +535,136 @@ class SwimRecordWebTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andExpect(content().string(not(containsString("김활성"))));
         verify(records).findHistory(0, null, name, null, null);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ADMIN", "COACH"})
+    void inlineUpdateReturnsNormalizedTimeVersionAndPersonalBestWithoutSavingOtherRows(String role)
+            throws Exception {
+        // given: 대상 기록 수정값과 함께 전송된 다른 학생의 아직 저장하지 않은 입력
+        var command = new SwimRecordService.UpdateCommand(11, 3L, DATE, SwimStroke.FREESTYLE, 50, 64_000);
+        when(records.update(42L, 91L, command)).thenReturn(4L);
+        when(records.findPersonalBest(11L, SwimStroke.FREESTYLE, 50)).thenReturn(63_990);
+
+        // when: ADMIN 또는 COACH가 대상 행의 현장 표기 시간을 인라인 수정
+        mvc.perform(inlineEdit(role, "1'04")
+                        .param("entries[1].childId", "12")
+                        .param("entries[1].time", "2:10.55"))
+                // then: 대상 행만 수정하고 정규화 시간·저장 버전·갱신된 PB를 캐시 금지 JSON으로 반환
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value("기록을 수정했습니다."))
+                .andExpect(jsonPath("$.time").value("1:04.00"))
+                .andExpect(jsonPath("$.version").value(4))
+                .andExpect(jsonPath("$.personalBest").value("1:03.99"));
+        verify(records).update(42L, 91L, command);
+        verify(records).findPersonalBest(11L, SwimStroke.FREESTYLE, 50);
+        verify(records, never()).saveBatch(anyLong(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ADMIN", "COACH"})
+    void inlineDeleteReturnsEmptyRecordSnapshotWithoutSavingOtherRows(String role) throws Exception {
+        // given: 삭제할 기존 기록과 함께 전송된 다른 학생의 아직 저장하지 않은 입력
+        when(records.findPersonalBest(11L, SwimStroke.FREESTYLE, 50)).thenReturn(null);
+
+        // when: ADMIN 또는 COACH가 확인을 마친 대상 행만 인라인 삭제
+        mvc.perform(inlineDelete(role)
+                        .param("entries[1].childId", "12")
+                        .param("entries[1].time", "2:10.55"))
+                // then: 삭제된 값·버전은 비우고 PB가 없음을 빈 문자열로 알리는 캐시 금지 JSON을 반환
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value("기록을 삭제했습니다."))
+                .andExpect(jsonPath("$.time").value(""))
+                .andExpect(jsonPath("$.version").value(nullValue()))
+                .andExpect(jsonPath("$.personalBest").value(""));
+        verify(records).find(91L);
+        verify(records).delete(42L, 91L, 11L, 3L);
+        verify(records).findPersonalBest(11L, SwimStroke.FREESTYLE, 50);
+        verify(records, never()).saveBatch(anyLong(), any());
+    }
+
+    @Test
+    void invalidInlineTimeReturnsBadRequestWithNoRecordSnapshot() throws Exception {
+        // given: 허용하는 소수 둘째 자리를 넘긴 인라인 수정 시간
+
+        // when: 관리자가 잘못된 시간을 인라인 수정으로 제출
+        mvc.perform(inlineEdit("ADMIN", "1:20.123"))
+                // then: 저장 서비스 없이 입력 오류와 null 스냅샷을 캐시 금지 JSON으로 반환
+                .andExpect(status().isBadRequest())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value(containsString("기록을 확인해 주세요.")))
+                .andExpect(jsonPath("$.time").value(nullValue()))
+                .andExpect(jsonPath("$.version").value(nullValue()))
+                .andExpect(jsonPath("$.personalBest").value(nullValue()));
+        verify(records, never()).update(anyLong(), anyLong(), any());
+        verify(records, never()).findPersonalBest(anyLong(), any(), anyInt());
+        verify(records, never()).saveBatch(anyLong(), any());
+    }
+
+    @Test
+    void staleInlineUpdateReturnsConflictWithoutRefreshingTheSubmittedSnapshot() throws Exception {
+        // given: 화면을 연 뒤 다른 운영자가 먼저 변경해 제출 버전이 오래된 기록
+        doThrow(new SwimRecordValidationException(SwimRecordValidationException.Reason.STALE_RECORD))
+                .when(records).update(anyLong(), anyLong(), any());
+
+        // when: 강사가 이전 버전으로 인라인 수정을 제출
+        mvc.perform(inlineEdit("COACH", "1:21.23"))
+                // then: 최신값을 자동 조회하지 않고 충돌 안내와 null 스냅샷을 캐시 금지 JSON으로 반환
+                .andExpect(status().isConflict())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value(containsString("최신 기록을 확인해 주세요.")))
+                .andExpect(jsonPath("$.time").value(nullValue()))
+                .andExpect(jsonPath("$.version").value(nullValue()))
+                .andExpect(jsonPath("$.personalBest").value(nullValue()));
+        verify(records, never()).find(anyLong());
+        verify(records, never()).findPersonalBest(anyLong(), any(), anyInt());
+    }
+
+    @Test
+    void staleInlineDeleteReturnsConflictWithoutRefreshingTheRecordSnapshot() throws Exception {
+        // given: 삭제 확인 뒤 다른 운영자가 먼저 수정해 제출 버전이 오래된 기존 기록
+        doThrow(new SwimRecordValidationException(SwimRecordValidationException.Reason.STALE_RECORD))
+                .when(records).delete(42L, 91L, 11L, 3L);
+
+        // when: 강사가 이전 버전으로 인라인 삭제를 제출
+        mvc.perform(inlineDelete("COACH"))
+                // then: 삭제 후 조회나 자동 재시도 없이 충돌 안내와 null 스냅샷을 반환
+                .andExpect(status().isConflict())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value(containsString("최신 기록을 확인해 주세요.")))
+                .andExpect(jsonPath("$.time").value(nullValue()))
+                .andExpect(jsonPath("$.version").value(nullValue()))
+                .andExpect(jsonPath("$.personalBest").value(nullValue()));
+        verify(records).find(91L);
+        verify(records).delete(42L, 91L, 11L, 3L);
+        verify(records, never()).findPersonalBest(anyLong(), any(), anyInt());
+    }
+
+    @Test
+    void alreadyDeletedInlineRecordReturnsConflictBeforeAnotherDeleteAttempt() throws Exception {
+        // given: 확인 뒤 다른 운영자가 먼저 물리 삭제해 더는 조회할 수 없는 기록
+        when(records.find(91L)).thenThrow(new SwimRecordNotFoundException());
+
+        // when: 관리자가 이전 화면에서 해당 기록의 인라인 삭제를 제출
+        mvc.perform(inlineDelete("ADMIN"))
+                // then: 두 번째 삭제를 실행하지 않고 충돌 안내와 null 스냅샷을 반환
+                .andExpect(status().isConflict())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value(containsString("최신 기록을 확인해 주세요.")))
+                .andExpect(jsonPath("$.time").value(nullValue()))
+                .andExpect(jsonPath("$.version").value(nullValue()))
+                .andExpect(jsonPath("$.personalBest").value(nullValue()));
+        verify(records).find(91L);
+        verify(records, never()).delete(anyLong(), anyLong(), anyLong(), any());
+        verify(records, never()).findPersonalBest(anyLong(), any(), anyInt());
     }
 
     @ParameterizedTest
@@ -697,6 +838,20 @@ class SwimRecordWebTest {
                 .param("measuredOn", DATE.toString()).param("stroke", "FREESTYLE").param("distanceM", "50")
                 .param("entries[0].childId", "11").param("entries[0].recordId", "91")
                 .param("entries[0].expectedVersion", "3").param("entries[0].time", time);
+    }
+
+    private static MockHttpServletRequestBuilder inlineEdit(String role, String time) {
+        return post(PATH + "/91/edit").queryParam("inline", "true")
+                .with(user(principal(role))).with(csrf()).locale(Locale.KOREAN)
+                .param("childId", "11").param("expectedVersion", "3")
+                .param("measuredOn", DATE.toString()).param("stroke", "FREESTYLE")
+                .param("distanceM", "50").param("time", time);
+    }
+
+    private static MockHttpServletRequestBuilder inlineDelete(String role) {
+        return post(PATH + "/91/delete").queryParam("inline", "true")
+                .with(user(principal(role))).with(csrf()).locale(Locale.KOREAN)
+                .param("childId", "11").param("expectedVersion", "3");
     }
 
     private static SsamsPrincipal principal(String role) {

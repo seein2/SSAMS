@@ -41,17 +41,20 @@
 
             <form th:action="@{/records/main}" th:object="${recordBatchForm}" method="post"
                   data-record-batch novalidate autocomplete="off"
-                  th:attr="data-unsaved-message=#{swim.unsaved.confirm},data-submit-failed=${#fields.hasAnyErrors()}">
+                  th:attr="data-unsaved-message=#{swim.unsaved.confirm},data-submit-failed=${#fields.hasAnyErrors()},
+                           data-inline-processing-message=#{swim.inline.processing},
+                           data-inline-unavailable-message=#{swim.inline.unavailable},
+                           data-personal-best-prefix=#{swim.personalBest.prefix}">
                 <input id="batchMeasuredOn" type="hidden" th:field="*{measuredOn}">
                 <input id="batchStroke" type="hidden" th:field="*{stroke}">
                 <input id="batchDistanceM" type="hidden" th:field="*{distanceM}">
-                <div class="alert error" role="alert" tabindex="-1" th:if="${#fields.hasAnyErrors()}">
+                <div class="alert error" role="alert" tabindex="-1" th:if="${#fields.hasAnyErrors()}" data-record-error-summary>
                     <p th:text="#{swim.validation.summary}">저장하지 않았습니다. 입력 내용을 확인해 주세요.</p>
-                    <ul th:if="${#fields.hasGlobalErrors()}"><li th:each="error : ${#fields.globalErrors()}" th:text="${error}"></li></ul>
-                    <p th:if="${#fields.hasErrors('measuredOn')}" th:errors="*{measuredOn}"></p>
-                    <p th:if="${#fields.hasErrors('stroke')}" th:errors="*{stroke}"></p>
-                    <p th:if="${#fields.hasErrors('distanceM')}" th:errors="*{distanceM}"></p>
-                    <p th:if="${#fields.hasErrors('entries')}" th:errors="*{entries}"></p>
+                    <ul th:if="${#fields.hasGlobalErrors()}" data-record-common-error><li th:each="error : ${#fields.globalErrors()}" th:text="${error}"></li></ul>
+                    <p th:if="${#fields.hasErrors('measuredOn')}" th:errors="*{measuredOn}" data-record-common-error></p>
+                    <p th:if="${#fields.hasErrors('stroke')}" th:errors="*{stroke}" data-record-common-error></p>
+                    <p th:if="${#fields.hasErrors('distanceM')}" th:errors="*{distanceM}" data-record-common-error></p>
+                    <p th:if="${#fields.hasErrors('entries')}" th:errors="*{entries}" data-record-common-error></p>
                     <p th:if="${recordConflict}" th:text="#{swim.conflict.help}">입력한 내용은 유지됩니다. 최신 기록을 불러와 확인해 주세요.</p>
                     <a th:href="${recordReturnTo}" th:text="#{swim.reload}">입력을 버리고 최신 기록 불러오기</a>
                 </div>
@@ -61,31 +64,49 @@
                               th:with="student=${recordStudents[row.childId]}"
                               th:attr="data-initial-time=${recordInitialTimes[row.childId]}" data-record-row>
                         <legend th:text="${student != null ? student.childName : #messages.msg('swim.student.unavailable')}">학생 이름</legend>
-                        <input type="hidden" th:field="*{entries[__${rowStat.index}__].childId}">
-                        <input type="hidden" th:field="*{entries[__${rowStat.index}__].recordId}">
-                        <input type="hidden" th:field="*{entries[__${rowStat.index}__].expectedVersion}">
+                        <input type="hidden" th:field="*{entries[__${rowStat.index}__].childId}" data-record-child-id>
+                        <input type="hidden" th:field="*{entries[__${rowStat.index}__].recordId}" data-record-id>
+                        <input type="hidden" th:field="*{entries[__${rowStat.index}__].expectedVersion}" data-record-version>
                         <div class="swim-row-controls">
                             <div class="swim-time-field">
-                                <label th:for="${'entries' + rowStat.index + '.time'}" th:text="#{swim.field.time}">기록</label>
+                                <label class="visually-hidden" th:for="${'entries' + rowStat.index + '.time'}"
+                                       th:text="#{swim.field.time}">기록</label>
                                 <input type="text" th:field="*{entries[__${rowStat.index}__].time}" data-record-time
-                                       placeholder="1'04 / 30.4" maxlength="20" spellcheck="false" autocapitalize="off"
+                                       maxlength="20" spellcheck="false" autocapitalize="off"
                                        th:attr="aria-invalid=${#fields.hasErrors('entries[' + rowStat.index + '].*')} ? 'true' : null,
                                                 aria-describedby=${#fields.hasErrors('entries[' + rowStat.index + '].*')
                                                     ? 'record-time-help-' + rowStat.index : null}">
                             </div>
-                            <a th:if="${student != null and student.recordId != null}" class="button secondary"
-                               th:href="@{/records/main/{id}/edit(id=${student.recordId})}" th:text="#{swim.record.manage}">수정·삭제</a>
+                            <div class="swim-row-actions" data-record-actions hidden
+                                 th:if="${student != null and row.recordId != null and row.expectedVersion != null}">
+                                <button class="button secondary" type="button" data-record-edit
+                                        th:attr="data-action-url=@{/records/main/{id}/edit(id=${row.recordId},inline=true)},
+                                                 aria-label=#{swim.inline.edit.label(${student.childName})}"
+                                        th:text="#{swim.inline.edit}">수정</button>
+                                <button class="button danger" type="button" data-record-delete
+                                        th:attr="data-action-url=@{/records/main/{id}/delete(id=${row.recordId},inline=true)},
+                                                 data-confirm-message=#{swim.inline.delete.confirm(${student.childName})},
+                                                 aria-label=#{swim.inline.delete.label(${student.childName})}"
+                                        th:text="#{swim.inline.delete}">삭제</button>
+                            </div>
+                            <noscript th:if="${student != null and row.recordId != null}">
+                                <a class="button secondary" th:href="@{/records/main/{id}/edit(id=${row.recordId})}"
+                                   th:text="#{swim.record.manage}">수정·삭제</a>
+                            </noscript>
                         </div>
-                        <div class="swim-row-meta"
-                             th:if="${student != null and (student.childStatus.name() == 'INACTIVE' or student.personalBestMs != null)}">
+                        <div class="swim-row-meta" data-record-meta
+                             th:if="${student != null and (student.childStatus.name() == 'INACTIVE' or student.personalBestMs != null or row.recordId != null)}"
+                             th:hidden="${student.childStatus.name() != 'INACTIVE' and student.personalBestMs == null}">
                             <span class="status-pill status-pill--inactive" th:if="${student != null and student.childStatus.name() == 'INACTIVE'}"
-                                  th:text="#{child.status.INACTIVE}">비활성</span>
-                            <span th:if="${student != null and student.personalBestMs != null}" class="swim-pb"
+                                  th:text="#{child.status.INACTIVE}" data-record-inactive>비활성</span>
+                            <span th:if="${student != null and (student.personalBestMs != null or row.recordId != null)}" class="swim-pb"
+                                  th:hidden="${student.personalBestMs == null}" data-record-pb
                                   th:text="#{swim.personalBest(${recordPersonalBests[row.childId]})}">PB: 1:20.12</span>
                         </div>
                         <p class="field-error" th:id="${'record-time-help-' + rowStat.index}"
                            th:if="${#fields.hasErrors('entries[' + rowStat.index + '].*')}"
-                           th:errors="*{entries[__${rowStat.index}__].*}"></p>
+                           th:errors="*{entries[__${rowStat.index}__].*}" data-record-field-error></p>
+                        <p class="swim-row-feedback" role="status" aria-live="polite" hidden data-record-feedback></p>
                     </fieldset>
                 </div>
                 <button class="button primary swim-save-button" type="submit" data-record-submit

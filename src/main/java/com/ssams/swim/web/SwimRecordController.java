@@ -15,6 +15,8 @@ import jakarta.validation.constraints.PositiveOrZero;
 import org.springframework.beans.InvalidPropertyException;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -194,6 +197,56 @@ public class SwimRecordController {
         return "swim/delete";
     }
 
+    @PostMapping(value = "/{recordId}/edit", params = "inline", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    ResponseEntity<InlineResult> updateInline(
+            @PathVariable long recordId, @AuthenticationPrincipal SsamsPrincipal principal,
+            @Valid @ModelAttribute(EDIT_FORM) SwimRecordEditForm form, BindingResult errors,
+            HttpServletResponse response, Locale locale
+    ) {
+        SensitiveResponseHeaders.preventCaching(response);
+        validateTime(errors, "time", form.getTime(), false);
+        if (errors.hasErrors()) {
+            return inlineError(HttpStatus.BAD_REQUEST.value(), messages.get(errors.getAllErrors().getFirst(), locale));
+        }
+        try {
+            var command = form.toCommand();
+            // 저장 트랜잭션의 버전을 반환해 다른 사용자의 후속 변경 버전과 섞이지 않게 한다.
+            long version = records.update(principal.getUserId(), recordId, command);
+            String personalBest = SwimRecordTime.format(records.findPersonalBest(
+                    command.childId(), command.stroke(), command.distanceM()));
+            return ResponseEntity.ok(new InlineResult(messages.get("swim.update.success", locale),
+                    SwimRecordTime.format(command.elapsedMs()), version, personalBest));
+        } catch (SwimRecordValidationException exception) {
+            return inlineError(status(exception), messages.get("swim.error." + exception.getReason().name(), locale));
+        }
+    }
+
+    @PostMapping(value = "/{recordId}/delete", params = "inline", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    ResponseEntity<InlineResult> deleteInline(
+            @PathVariable long recordId, @AuthenticationPrincipal SsamsPrincipal principal,
+            @Valid @ModelAttribute("recordDeleteForm") DeleteForm form, BindingResult errors,
+            HttpServletResponse response, Locale locale
+    ) {
+        SensitiveResponseHeaders.preventCaching(response);
+        if (errors.hasErrors()) {
+            return inlineError(HttpStatus.BAD_REQUEST.value(), messages.get("swim.error.INVALID_INPUT", locale));
+        }
+        try {
+            var record = records.find(recordId);
+            records.delete(principal.getUserId(), recordId, form.getChildId(), form.getExpectedVersion());
+            String personalBest = SwimRecordTime.format(records.findPersonalBest(
+                    record.childId(), record.stroke(), record.distanceM()));
+            return ResponseEntity.ok(new InlineResult(messages.get("swim.delete.success", locale),
+                    "", null, personalBest));
+        } catch (SwimRecordValidationException exception) {
+            return inlineError(status(exception), messages.get("swim.error." + exception.getReason().name(), locale));
+        } catch (SwimRecordNotFoundException exception) {
+            return inlineError(HttpStatus.CONFLICT.value(), messages.get("swim.error.STALE_RECORD", locale));
+        }
+    }
+
     @PostMapping("/{recordId}/delete")
     String delete(
             @PathVariable long recordId, @AuthenticationPrincipal SsamsPrincipal principal,
@@ -323,6 +376,10 @@ public class SwimRecordController {
                 ? HttpStatus.CONFLICT.value() : HttpStatus.BAD_REQUEST.value();
     }
 
+    private static ResponseEntity<InlineResult> inlineError(int status, String message) {
+        return ResponseEntity.status(status).body(new InlineResult(message, null, null, null));
+    }
+
     private static String registerPath(LocalDate date, SwimStroke stroke, int distance) {
         return "/records/main?measuredOn=" + date + "&stroke=" + stroke.name() + "&distanceM=" + distance;
     }
@@ -333,6 +390,11 @@ public class SwimRecordController {
                 + "&childName=" + URLEncoder.encode(name, StandardCharsets.UTF_8)
                 + "&distanceM=" + (distance == null ? "" : distance)
                 + "&stroke=" + (stroke == null ? "" : stroke.name());
+    }
+
+    public record InlineResult(String message, String time, Long version, String personalBest) {
+        @Override
+        public String toString() { return "InlineResult{record=[REDACTED]}"; }
     }
 
     public static class DeleteForm {
