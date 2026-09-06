@@ -134,7 +134,8 @@
     font-weight: 600;
 }
 
-.admin-notice-page .notice-form input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]),
+/* 기본 스타일이 오류·포커스 상태를 덮지 않도록 제외 조건의 우선순위를 낮춘다. */
+.admin-notice-page .notice-form input:where(:not([type="hidden"], [type="radio"], [type="checkbox"])),
 .admin-notice-page .notice-form textarea {
     width: 100%;
     min-width: 0;
@@ -146,7 +147,7 @@
     font: inherit;
 }
 
-.admin-notice-page .notice-form input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]) {
+.admin-notice-page .notice-form input:where(:not([type="hidden"], [type="radio"], [type="checkbox"])) {
     min-height: var(--control-target-size);
 }
 
@@ -156,8 +157,7 @@
     resize: vertical;
 }
 
-.admin-notice-page .notice-form input:focus-visible,
-.admin-notice-page .notice-form textarea:focus-visible {
+.admin-notice-page .notice-form :where(input, textarea):focus-visible {
     border-color: var(--admin-primary);
     outline: 3px solid var(--focus-ring-color);
     outline-offset: 2px;
