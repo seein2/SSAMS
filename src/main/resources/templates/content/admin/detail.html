@@ -11,10 +11,7 @@
 <main class="page-shell">
     <article class="notice-page-content">
         <header class="notice-detail-heading">
-            <div>
-                <p class="notice-detail-eyebrow" th:text="#{notice.detail.heading}">공지 상세</p>
-                <h1 th:text="${notice.title}">공지 제목</h1>
-            </div>
+            <h1 th:text="${notice.title}">공지 제목</h1>
         </header>
 
         <th:block th:replace="~{fragments/admin-feedback :: messages(${noticeSuccess}, null)}"></th:block>
@@ -36,12 +33,10 @@
             </div>
         </dl>
 
-        <section class="notice-detail-content" aria-labelledby="notice-body-heading">
-            <h2 id="notice-body-heading" th:text="#{notice.detail.body}">본문</h2>
-            <p class="notice-body" th:if="${notice.body != null and !#strings.isEmpty(notice.body)}"
-               th:text="${notice.body}">공지 본문</p>
-            <p class="notice-body-empty" th:unless="${notice.body != null and !#strings.isEmpty(notice.body)}"
-               th:text="#{notice.body.empty}">추가 내용이 없습니다.</p>
+        <section class="notice-detail-content" aria-labelledby="notice-body-heading"
+                 th:if="${notice.body != null and !#strings.isEmpty(notice.body)}">
+            <h2 id="notice-body-heading" class="visually-hidden" th:text="#{notice.detail.body}">본문</h2>
+            <p class="notice-body" th:text="${notice.body}">공지 본문</p>
         </section>
 
         <section class="notice-targets-section" aria-labelledby="notice-targets-heading"
@@ -67,7 +62,6 @@
             </form>
             <a class="button secondary" th:href="@{/admin/notices}" th:text="#{notice.backToList}">목록으로 돌아가기</a>
         </div>
-        <p class="field-help notice-delete-help" th:text="#{notice.delete.help}">삭제한 공지는 복구할 수 없습니다.</p>
     </article>
 </main>
 </body>

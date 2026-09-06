@@ -221,6 +221,7 @@ class ParentChildDashboardWebIntegrationTest {
                                 + "?stroke=FREESTYLE&amp;distanceM=50\"",
                         "href=\"/parent/children/" + inactiveChild.getId()
                                 + "?stroke=FREESTYLE&amp;distanceM=50\"",
+                        "aria-label=\"자녀 선택\"",
                         "aria-current=\"page\""
                 )
                 .doesNotContain(
@@ -232,6 +233,7 @@ class ParentChildDashboardWebIntegrationTest {
                         "summary-label",
                         "현재 수영 단계",
                         "RED",
+                        "class=\"selector-label\"",
                         "class=\"parent-navigation\""
                 );
         assertThat(dashboard.toString())
@@ -276,9 +278,22 @@ class ParentChildDashboardWebIntegrationTest {
                         .with(user(SsamsPrincipal.from(parent))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String navigation = extractAppNavigation(result.getResponse().getContentAsString());
+        String html = result.getResponse().getContentAsString();
+        String navigation = extractAppNavigation(html);
 
-        // then: 홈·일정·기록·공지 모두 같은 자녀 컨텍스트의 이동 링크로 제공함
+        // then: 단일 자녀 이름은 정적으로 표시하고 메뉴는 모두 같은 자녀 컨텍스트의 링크로 제공함
+        assertThat(html)
+                .contains(
+                        "<h1 class=\"visually-hidden\">홈</h1>",
+                        "class=\"child-selector child-selector-current\"",
+                        ">메뉴 확인 학생</p>"
+                )
+                .doesNotContain(
+                        "class=\"lead\"",
+                        "class=\"selector-label\"",
+                        "class=\"child-selector-list\"",
+                        "선택한 자녀의 현재 정보를 확인합니다."
+                );
         assertThat(navigation)
                 .contains(
                         "aria-label=\"주요 메뉴\"",
@@ -508,7 +523,7 @@ class ParentChildDashboardWebIntegrationTest {
 
         // then: 빈 상태 안내와 오늘 달력 버튼을 유지하되 날짜 상세 모달을 자동으로 열지 않음
         String card = extractNextScheduleCard(result.getResponse().getContentAsString());
-        assertThat(card).contains("다음 일정", "예정된 수업이나 일정이 없어요", "일정 보기",
+        assertThat(card).contains("다음 일정", "예정된 일정이 없습니다.", "일정 보기",
                 "href=\"/parent/children/" + child.getId() + "/schedule?date=2026-09-03\"")
                 .doesNotContain("#parent-schedule-agenda", "class=\"next-schedule-when\"");
     }

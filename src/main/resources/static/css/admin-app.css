@@ -6,7 +6,6 @@
     --admin-text: #172033;
     --admin-muted: #667189;
     --admin-border: #dde3ec;
-    --admin-control-border: #7f8a9c;
     --admin-control-hover-border: #b8c6da;
     --admin-primary: #2563eb;
     --admin-primary-strong: #1d4ed8;
@@ -44,7 +43,6 @@
     --app-text: var(--admin-text);
     --app-muted: var(--admin-muted);
     --app-border: var(--admin-border);
-    --app-control-border: var(--admin-control-border);
     --app-control-hover-border: var(--admin-control-hover-border);
     --app-primary: var(--admin-primary);
     --app-primary-strong: var(--admin-primary-strong);
@@ -78,13 +76,6 @@
     padding: 0 24px;
 }
 
-.admin-app-page .site-logo {
-    color: var(--admin-text);
-    font-size: 1.15rem;
-    font-weight: 700;
-    letter-spacing: -0.04em;
-}
-
 .admin-app-page .site-header-actions {
     gap: 8px;
     margin-left: auto;
@@ -93,7 +84,7 @@
 .admin-app-page .language-switcher-options {
     gap: 0;
     padding: 0;
-    border-color: var(--admin-control-border);
+    border-color: var(--app-control-border);
     border-radius: var(--radius-control);
     background: var(--admin-surface);
 }
@@ -103,7 +94,7 @@
 }
 
 .admin-app-page .language-switcher-options form + form {
-    border-left: 1px solid var(--admin-control-border);
+    border-left: 1px solid var(--app-control-border);
 }
 
 .admin-app-page .language-option {
@@ -124,7 +115,7 @@
 }
 
 .admin-app-page .header-logout {
-    border-color: var(--admin-control-border);
+    border-color: var(--app-control-border);
     border-radius: var(--radius-control);
     color: var(--admin-muted);
     background: var(--admin-surface);
@@ -198,7 +189,7 @@
 
 .admin-app-page input,
 .admin-app-page select {
-    border-color: var(--admin-control-border);
+    border-color: var(--app-control-border);
     color: var(--admin-text);
     background: var(--admin-surface);
 }
@@ -232,7 +223,6 @@
 }
 
 .admin-app-page .button.secondary {
-    border-color: var(--admin-control-border);
     color: var(--admin-primary-strong);
     background: var(--admin-surface);
 }
@@ -533,10 +523,6 @@
     .admin-app-page .site-header-inner {
         gap: 8px;
         padding: 0 12px;
-    }
-
-    .admin-app-page .site-logo {
-        font-size: 1.05rem;
     }
 
     .admin-app-page .site-header-actions {

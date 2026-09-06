@@ -218,17 +218,41 @@ class AdminNoticeWebIntegrationTest {
                 .andExpect(view().name("content/admin/new"))
                 .andReturn();
 
-        // then: 전체 공개 패널은 비활성·숨김이고 선택 공개 패널만 학생 목록과 함께 표시됨
+        // then: 선택 공개에서만 학생 목록을 표시하고 이후 등록 학생 안내는 전체 공개에서만 표시함
         assertThat(selectedTargetFieldset(allAudienceForm))
                 .contains("disabled=\"disabled\"", "hidden=\"hidden\"");
         assertThat(selectedTargetFieldset(selectedAudienceForm))
                 .doesNotContain("disabled=\"disabled\"", "hidden=\"hidden\"");
         assertThat(selectedAudienceForm.getResponse().getContentAsString())
                 .contains(child.getName(), "value=\"" + child.getId() + "\"");
+        assertThat(allAudienceForm.getResponse().getContentAsString())
+                .containsPattern("<p[^>]*data-notice-audience-panel=\"ALL\"[^>]*>")
+                .doesNotContainPattern("<p[^>]*data-notice-audience-panel=\"ALL\"[^>]*hidden=");
+        assertThat(selectedAudienceForm.getResponse().getContentAsString())
+                .containsPattern("<p[^>]*data-notice-audience-panel=\"ALL\"[^>]*hidden=\"hidden\"");
         assertThat(noticeCss).contains(
                 ".admin-notice-page [data-notice-audience-panel][hidden] {",
                 "display: none;"
         );
+    }
+
+    @Test
+    @DisplayName("제목만 있는 공지는 빈 본문 영역 없이 표시하고 삭제 확인에 제목과 복구 불가를 알린다")
+    void titleOnlyNoticeOmitsBodyAndKeepsTargetedDeleteConfirmation() throws Exception {
+        // given: 본문을 입력하지 않은 전체 공지와 관리자
+        AppUser admin = saveAdmin("notice-title-only-admin");
+        Notice notice = publish("수업 휴강 안내", null, ALL);
+
+        // when: 관리자가 공지 상세를 조회
+        String html = mockMvc.perform(get(LIST_PATH + "/{id}", notice.getId()).with(admin(admin)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // then: 제목과 삭제 대상 확인은 남기고 비어 있는 본문·중복 경고 영역은 표시하지 않음
+        assertThat(html).contains("<h1>수업 휴강 안내</h1>",
+                        "data-confirm-message=\"“수업 휴강 안내” 공지를 삭제할까요? 삭제 후 복구할 수 없습니다.\"")
+                .doesNotContain("notice-body-heading", "notice-body-empty", "notice-delete-help");
+        assertThat(noticeRepository.existsById(notice.getId())).isTrue();
     }
 
     @Test

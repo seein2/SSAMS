@@ -7,7 +7,8 @@
     --app-text-strong: #172033;
     --app-muted: #667189;
     --app-border: #dde3ec;
-    --app-control-border: #7f8a9c;
+    /* 버튼·검색·입력·선택 컨트롤의 기본 테두리는 이 값에서 함께 조정한다. */
+    --app-control-border: #dde3ec;
     --app-control-hover-border: #7baabd;
     --app-primary: #2563eb;
     --app-primary-strong: #1d4ed8;
@@ -70,7 +71,8 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
     font: inherit;
 }
 
@@ -120,15 +122,22 @@ select {
 
 .site-logo {
     display: inline-flex;
-    min-width: var(--control-target-size);
+    width: 132px;
+    height: 56px;
     min-height: var(--control-target-size);
     align-items: center;
+    justify-content: center;
     flex: 0 0 auto;
-    color: var(--app-primary-strong);
-    font-size: 1.55rem;
-    font-weight: 900;
-    letter-spacing: -0.03em;
+    overflow: hidden;
+    border-radius: 4px;
     text-decoration: none;
+}
+
+.site-logo-image {
+    display: block;
+    width: 100%;
+    /* 가로형 로고를 너비에 맞추고, 위아래의 흰 여백은 부모 영역에서 정리한다. */
+    height: auto;
 }
 
 .app-navigation {
@@ -325,7 +334,8 @@ select {
 }
 
 input,
-select {
+select,
+textarea {
     width: 100%;
     padding: 13px 14px;
     border: 1px solid var(--app-control-border);
@@ -360,12 +370,14 @@ input[type="time"]::-webkit-date-and-time-value {
 }
 
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
     border-color: var(--app-primary);
 }
 
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible {
     outline: 3px solid var(--focus-ring-color);
     outline-offset: 2px;
 }
@@ -499,7 +511,7 @@ select:focus-visible {
     align-items: center;
     justify-content: center;
     padding: 10px var(--button-inline-padding);
-    border: 1px solid transparent;
+    border: 1px solid var(--app-control-border);
     border-radius: var(--radius-control);
     cursor: pointer;
     font-size: var(--font-size-button);
@@ -514,7 +526,6 @@ select:focus-visible {
 
 .button.secondary {
     color: var(--app-primary-strong);
-    border-color: var(--app-control-border);
     background: var(--app-surface);
 }
 
@@ -587,20 +598,17 @@ select:focus-visible {
     margin-top: 28px;
 }
 
-.selector-label {
-    margin: 0;
-    color: var(--app-muted);
-    font-size: 0.9rem;
-}
-
-.selector-label {
+.child-selector-current {
+    color: var(--app-text-strong);
+    font-size: 1rem;
     font-weight: 700;
+    overflow-wrap: anywhere;
 }
 
 .child-selector-list {
     display: flex;
     gap: 10px;
-    margin: 10px 0 0;
+    margin: 0;
     padding: 0 0 4px;
     overflow-x: auto;
     list-style: none;
@@ -659,7 +667,8 @@ select:focus-visible {
     }
 
     .site-logo {
-        font-size: 1.35rem;
+        width: 112px;
+        height: 48px;
     }
 
     .site-header-actions {

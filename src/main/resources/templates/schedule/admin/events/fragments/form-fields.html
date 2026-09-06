@@ -61,10 +61,8 @@
 
     <fieldset class="form-section"
               th:with="targetInvalid=${#fields.hasErrors('targetScope') or #fields.hasErrors('selectedChildIds')}"
-              th:attr="aria-describedby=${targetInvalid} ? 'event-target-error' : 'event-target-help'">
+              th:attr="aria-describedby=${targetInvalid} ? 'event-target-error' : null">
         <legend th:text="#{scheduleEvent.field.targetScope}">대상 범위</legend>
-        <p id="event-target-help" class="field-help"
-           th:text="#{scheduleEvent.field.targetScopeHelp}">전체 학생 또는 선택 학생을 대상으로 지정합니다.</p>
         <div class="choice-grid">
             <label class="choice-card" th:each="scope : ${targetScopes}"
                    th:for="${'targetScope-' + scope}">
@@ -72,7 +70,7 @@
                        th:id="${'targetScope-' + scope}"
                        th:attr="aria-controls=${scope.name() == 'SELECTED'} ? 'selectedTargetFields' : null,
                                 aria-invalid=${targetInvalid} ? 'true' : null,
-                                aria-describedby=${targetInvalid} ? 'event-target-error' : 'event-target-help'">
+                                aria-describedby=${targetInvalid} ? 'event-target-error' : null">
                 <span th:text="#{scheduleEvent.targetScope.__${scope}__}">전체 학생</span>
             </label>
         </div>
@@ -87,16 +85,16 @@
               th:disabled="${scheduleEventForm.targetScope == null or scheduleEventForm.targetScope.name() != 'SELECTED'}"
               th:hidden="${scheduleEventForm.targetScope == null or scheduleEventForm.targetScope.name() != 'SELECTED'}">
         <legend th:text="#{scheduleEvent.field.selectedTargets}">선택 학생</legend>
-        <p class="field-help" th:text="#{scheduleEvent.field.selectedTargetsHelp}">현재 ACTIVE 학생 중 한 명 이상을 선택해 주세요.</p>
+        <p class="field-help" th:text="#{scheduleEvent.field.selectedTargetsHelp}">활성 학생을 한 명 이상 선택해 주세요.</p>
 
         <div class="event-preserved-targets"
              th:if="${showInactiveTargets and !#lists.isEmpty(inactiveSelectedTargets)}">
-            <p class="field-help" th:text="#{scheduleEvent.edit.inactiveTargetsHelp}">현재 INACTIVE인 기존 대상은 이력 보호를 위해 그대로 유지됩니다.</p>
+            <p class="field-help" th:text="#{scheduleEvent.edit.inactiveTargetsHelp}">비활성 학생은 기존 대상에 그대로 포함됩니다.</p>
             <ul class="event-history-list">
                 <li th:each="target : ${inactiveSelectedTargets}">
                     <span th:text="${target.childName}">학생 이름</span>
                     <span class="status-pill"
-                          th:text="#{child.status.__${target.childStatus}__}">INACTIVE</span>
+                          th:text="#{child.status.__${target.childStatus}__}">비활성</span>
                 </li>
             </ul>
         </div>
@@ -104,7 +102,7 @@
         <p class="empty-state compact-empty"
            th:if="${#lists.isEmpty(activeOptions)
                and (!showInactiveTargets or #lists.isEmpty(inactiveSelectedTargets))}"
-           th:text="#{scheduleEvent.field.noActiveTargets}">선택할 수 있는 ACTIVE 학생이 없습니다.</p>
+           th:text="#{scheduleEvent.field.noActiveTargets}">선택할 수 있는 활성 학생이 없습니다.</p>
         <div class="event-target-toolbar" th:unless="${#lists.isEmpty(activeOptions)}">
             <span class="event-selected-count" aria-live="polite" aria-atomic="true">
                 <strong data-selected-target-count th:text="${activeSelectedTargetCount}">0</strong>

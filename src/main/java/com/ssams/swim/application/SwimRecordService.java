@@ -186,7 +186,7 @@ public class SwimRecordService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void update(long actorId, long recordId, UpdateCommand command) {
+    public long update(long actorId, long recordId, UpdateCommand command) {
         requireStaff(actorId);
         if (command == null || command.childId() <= 0 || !validVersion(command.expectedVersion())) {
             throw new SwimRecordValidationException(INVALID_INPUT);
@@ -204,7 +204,7 @@ public class SwimRecordService {
         }
         if (record.getMeasuredOn().equals(command.measuredOn()) && record.getStroke() == command.stroke()
                 && record.getDistanceM() == command.distanceM() && record.getElapsedMs() == command.elapsedMs()) {
-            return;
+            return record.getVersion();
         }
         record.update(command.measuredOn(), command.stroke(), command.distanceM(), command.elapsedMs());
         try {
@@ -212,6 +212,7 @@ public class SwimRecordService {
         } catch (DataIntegrityViolationException exception) {
             throw new SwimRecordValidationException(STALE_RECORD);
         }
+        return record.getVersion();
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

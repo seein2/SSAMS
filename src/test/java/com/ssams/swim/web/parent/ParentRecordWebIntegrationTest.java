@@ -135,8 +135,12 @@ class ParentRecordWebIntegrationTest {
                 .andExpect(content().string(matchesPattern("(?s).*value=\"50\"\\s+selected=\"selected\".*")))
                 .andExpect(content().string(containsString("name=\"returnTo\" value=\"/parent/children/42/records?tab=main&amp;stroke=FREESTYLE&amp;distanceM=50&amp;page=0\"")))
                 .andExpect(content().string(containsString("href=\"/parent/children/43/records?tab=main&amp;stroke=FREESTYLE&amp;distanceM=50&amp;page=0\"")))
+                .andExpect(content().string(containsString("aria-label=\"자녀 선택\"")))
                 .andExpect(content().string(containsString("1:04.25")))
                 .andExpect(content().string(containsString("1:05.01")))
+                .andExpect(content().string(not(containsString("class=\"selector-label\""))))
+                .andExpect(content().string(not(containsString(
+                        "선택한 영법과 거리의 기록을 최신 측정일 순으로 표시합니다."))))
                 .andExpect(content().string(not(containsString("/edit"))))
                 .andExpect(content().string(not(containsString("/delete"))))
                 .andExpect(content().string(not(containsString("createdBy"))))
@@ -384,13 +388,13 @@ class ParentRecordWebIntegrationTest {
         String html = mvc.perform(get(PATH).locale(Locale.KOREAN).with(user(parent))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        // then: 가짜 추세선이나 중복 원자료 표 없이 중앙 점·단일 값 안내와 전체 이력을 제공함
+        // then: 가짜 추세선이나 중복 설명 없이 중앙 점·정확한 값·접근 가능한 그래프 정보를 제공함
         assertThat(html).contains("left:50.0000%;top:50.0000%", "parent-record-single-value",
                         "1:04.25", "2026-09-03", "그래프 날짜별 기록", "전체 기록 이력",
-                        "측정 기록이 1건이어서 점 하나로 표시합니다.",
                         "role=\"img\" aria-labelledby=\"parent-record-graph-title parent-record-graph-description\"")
                 .doesNotContain("<polyline", "NaN", "Infinity", "<details", "<summary",
-                        "parent-record-graph-data", "그래프 날짜별 기록 보기");
+                        "parent-record-graph-data", "그래프 날짜별 기록 보기",
+                        "측정 기록이 1건이어서 점 하나로 표시합니다.");
     }
 
     @Test

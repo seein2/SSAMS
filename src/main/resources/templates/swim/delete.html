@@ -20,7 +20,7 @@
                 <div><dt th:text="#{swim.field.distance}">거리</dt><dd th:text="${record.distanceM + ' m'}">50 m</dd></div>
                 <div><dt th:text="#{swim.field.time}">기록</dt><dd class="swim-result-time" th:text="${recordTime}">1:20.12</dd></div>
             </dl>
-            <p class="alert warning" th:text="#{swim.delete.warning}">이 기록을 영구 삭제합니다. 복구할 수 없으며 전체 PB에도 즉시 반영됩니다.</p>
+            <p class="alert warning" th:text="#{swim.delete.warning}">삭제 후 복구할 수 없으며, 전체 PB에도 반영됩니다.</p>
             <form th:action="@{/records/main/{id}/delete(id=${record.id})}" th:object="${recordDeleteForm}" method="post" data-submit-once>
                 <input type="hidden" th:field="*{childId}">
                 <input type="hidden" th:field="*{expectedVersion}">

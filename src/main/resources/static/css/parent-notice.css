@@ -123,13 +123,6 @@
     font-size: var(--font-size-help);
 }
 
-.parent-notice-eyebrow {
-    margin: 0 0 8px;
-    color: var(--app-primary-strong);
-    font-size: var(--font-size-label);
-    font-weight: 800;
-}
-
 .parent-notice-detail-meta {
     display: flex;
     flex-wrap: wrap;
@@ -158,10 +151,6 @@
     line-height: 1.8;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
-}
-
-.parent-notice-body .parent-notice-body-empty {
-    color: var(--app-muted);
 }
 
 .parent-notice-actions {

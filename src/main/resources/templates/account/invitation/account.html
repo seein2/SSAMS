@@ -49,7 +49,7 @@
                            aria-invalid=${#fields.hasErrors('password')
                                or #fields.hasErrors('passwordWithinByteLimit')
                                or #fields.hasErrors('passwordCodePointLengthValid')} ? 'true' : null">
-                <p id="passwordHelp" class="field-help" th:text="#{invitation.account.passwordHelp}">10자 이상, UTF-8 기준 72바이트 이하로 입력해 주세요.</p>
+                <p id="passwordHelp" class="field-help" th:text="#{invitation.account.passwordHelp}">10자 이상 입력해 주세요.</p>
                 <p id="passwordError" class="field-error" th:if="${#fields.hasErrors('password')}"
                    th:errors="*{password}"></p>
                 <p id="passwordWithinByteLimitError" class="field-error"

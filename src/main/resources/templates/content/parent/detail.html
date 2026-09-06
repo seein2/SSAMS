@@ -13,7 +13,6 @@
         ${parentNoticeReturnTo}, false, 'parent-notices', ${parentHomePath})}"></div>
 <main class="page-shell parent-notice-shell">
     <article class="card parent-notice-card parent-notice-detail">
-        <p class="parent-notice-eyebrow" th:text="#{parentNotice.detail.heading}">공지</p>
         <h1 th:text="${notice.title}">공지 제목</h1>
         <p class="parent-notice-detail-meta">
             <time th:datetime="${notice.createdAt}"
@@ -24,13 +23,10 @@
         <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
                 ${dashboard.selectableChildren}, ${selectedChildId}, ${parentNoticeSectionSuffix})}"></div>
 
-        <section class="parent-notice-body" aria-labelledby="parent-notice-body-heading">
+        <section class="parent-notice-body" aria-labelledby="parent-notice-body-heading"
+                 th:if="${notice.body != null and !#strings.isEmpty(notice.body)}">
             <h2 id="parent-notice-body-heading" class="visually-hidden" th:text="#{notice.detail.body}">본문</h2>
-            <p th:if="${notice.body != null and !#strings.isEmpty(notice.body)}"
-               th:text="${notice.body}">공지 본문</p>
-            <p class="parent-notice-body-empty"
-               th:unless="${notice.body != null and !#strings.isEmpty(notice.body)}"
-               th:text="#{notice.body.empty}">추가 내용이 없습니다.</p>
+            <p th:text="${notice.body}">공지 본문</p>
         </section>
 
         <div class="parent-notice-actions">

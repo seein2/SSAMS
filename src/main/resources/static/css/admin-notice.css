@@ -12,12 +12,6 @@
     box-shadow: none;
 }
 
-.admin-notice-page .notice-page-lead {
-    margin: 10px 0 0;
-    color: var(--admin-muted);
-    line-height: 1.6;
-}
-
 .admin-notice-page .notice-add-button {
     flex: 0 0 auto;
     padding-inline: 15px;
@@ -140,19 +134,20 @@
     font-weight: 600;
 }
 
-.admin-notice-page .notice-form input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]),
+/* 기본 스타일이 오류·포커스 상태를 덮지 않도록 제외 조건의 우선순위를 낮춘다. */
+.admin-notice-page .notice-form input:where(:not([type="hidden"], [type="radio"], [type="checkbox"])),
 .admin-notice-page .notice-form textarea {
     width: 100%;
     min-width: 0;
     padding: 10px 12px;
-    border: 1px solid var(--admin-control-border);
+    border: 1px solid var(--app-control-border);
     border-radius: var(--radius-control);
     color: var(--admin-text);
     background: var(--admin-surface);
     font: inherit;
 }
 
-.admin-notice-page .notice-form input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]) {
+.admin-notice-page .notice-form input:where(:not([type="hidden"], [type="radio"], [type="checkbox"])) {
     min-height: var(--control-target-size);
 }
 
@@ -162,8 +157,7 @@
     resize: vertical;
 }
 
-.admin-notice-page .notice-form input:focus-visible,
-.admin-notice-page .notice-form textarea:focus-visible {
+.admin-notice-page .notice-form :where(input, textarea):focus-visible {
     border-color: var(--admin-primary);
     outline: 3px solid var(--focus-ring-color);
     outline-offset: 2px;
@@ -196,7 +190,7 @@
 .admin-notice-page .choice-card {
     min-height: 50px;
     margin: 0;
-    border-color: var(--admin-control-border);
+    border-color: var(--app-control-border);
     color: var(--admin-text);
     background: var(--admin-surface);
     font-weight: 600;
@@ -335,15 +329,8 @@
 }
 
 .admin-notice-page .notice-detail-heading h1 {
-    margin-top: 6px;
-    overflow-wrap: anywhere;
-}
-
-.admin-notice-page .notice-detail-eyebrow {
     margin: 0;
-    color: var(--admin-primary-strong);
-    font-size: var(--font-size-caption);
-    font-weight: 700;
+    overflow-wrap: anywhere;
 }
 
 .admin-notice-page .notice-facts {
@@ -395,15 +382,10 @@
 }
 
 .admin-notice-page .notice-body {
-    margin: 18px 0 0;
+    margin: 0;
     line-height: 1.75;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
-}
-
-.admin-notice-page .notice-body-empty {
-    margin: 18px 0 0;
-    color: var(--admin-muted);
 }
 
 .admin-notice-page .notice-detail-actions {
@@ -415,10 +397,6 @@
 .admin-notice-page .notice-detail-actions form {
     display: flex;
     margin: 0;
-}
-
-.admin-notice-page .notice-delete-help {
-    text-align: right;
 }
 
 .admin-notice-page .notice-stale-panel {

@@ -43,7 +43,7 @@
                            th:text="#{scheduleEvent.list.edit}">수정</a>
                         <form th:action="@{/admin/schedule/events/{id}/hide(id=${event.id})}"
                               method="post" data-submit-once
-                              th:attr="data-confirm-message=#{scheduleEvent.detail.hideConfirm}">
+                              th:attr="data-confirm-message=#{scheduleEvent.detail.hideConfirm(${event.title})}">
                             <input type="hidden" name="returnToList" value="true">
                             <button class="button danger" type="submit"
                                     th:attr="aria-label=${#messages.msg('scheduleEvent.list.delete') + ' · ' + event.title}"

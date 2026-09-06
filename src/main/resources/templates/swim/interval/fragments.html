@@ -27,14 +27,14 @@
                spellcheck="false" autocapitalize="off"
                th:attr="aria-invalid=${#fields.hasErrors('targetInterval')} ? 'true' : null,
                         aria-describedby=${#fields.hasErrors('targetInterval')} ? 'targetInterval-help targetInterval-error' : 'targetInterval-help'">
-        <p id="targetInterval-help" class="field-hint" th:text="#{interval.time.help}">분:초(m:ss). 실제 소요 시간이 아닌 출발 간격입니다.</p>
+        <p id="targetInterval-help" class="field-hint" th:text="#{interval.time.help}">출발 간격을 분:초로 입력해 주세요. 예: 1:20</p>
         <p id="targetInterval-error" class="field-error" th:if="${#fields.hasErrors('targetInterval')}" th:errors="*{targetInterval}"></p></div>
     <div><label for="plannedRepetitions" th:text="#{interval.field.plannedRepetitions}">횟수</label>
         <input id="plannedRepetitions" type="number" th:field="*{plannedRepetitions}" min="1" max="2147483647" step="1" required
                inputmode="numeric"
                th:attr="aria-invalid=${#fields.hasErrors('plannedRepetitions')} ? 'true' : null,
                         aria-describedby=${#fields.hasErrors('plannedRepetitions')} ? 'plannedRepetitions-help plannedRepetitions-error' : 'plannedRepetitions-help'">
-        <p id="plannedRepetitions-help" class="field-hint" th:text="#{interval.repetitions.help}">실제 완주 횟수가 아닌 훈련에서 정한 횟수입니다.</p>
+        <p id="plannedRepetitions-help" class="field-hint" th:text="#{interval.repetitions.help}">완주 횟수가 아닌 계획한 횟수입니다.</p>
         <p id="plannedRepetitions-error" class="field-error" th:if="${#fields.hasErrors('plannedRepetitions')}" th:errors="*{plannedRepetitions}"></p></div>
 </div>
 </body></html>

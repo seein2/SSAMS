@@ -108,6 +108,40 @@ class ParentNoticeWebIntegrationTest {
     }
 
     @Test
+    @DisplayName("단일 자녀의 제목만 있는 공지는 선택 UI와 빈 본문 영역을 생략한다")
+    void titleOnlyNoticeForSingleChildOmitsSelectorControlsAndBodySection() throws Exception {
+        // given: ACTIVE 학부모의 유일한 자녀와 본문 없이 제목만 있는 전체 공지
+        AppUser parent = saveActiveParent("notice-single-parent", "단일 자녀 학부모");
+        Child child = saveChild(parent, "단일 자녀 학생", ChildStatus.ACTIVE);
+        Notice notice = publish("제목만 있는 공지", null, ALL);
+
+        // when: 학부모가 해당 자녀의 공지 목록과 제목만 있는 공지 상세를 조회
+        MvcResult listResult = mockMvc.perform(get(noticeListPath(child)).with(parent(parent)))
+                .andExpect(status().isOk())
+                .andReturn();
+        MvcResult detailResult = mockMvc.perform(
+                        get(noticeListPath(child) + "/{noticeId}", notice.getId()).with(parent(parent)))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        // then: 두 화면은 자녀 이름만 정적으로 표시하고 상세는 제목 외 빈 본문 영역을 만들지 않음
+        assertThat(listResult.getResponse().getContentAsString())
+                .contains("class=\"child-selector child-selector-current\"", ">단일 자녀 학생</p>")
+                .doesNotContain("class=\"child-selector-list\"", "class=\"selector-label\"");
+        assertThat(detailResult.getResponse().getContentAsString())
+                .contains(
+                        "class=\"child-selector child-selector-current\"",
+                        ">단일 자녀 학생</p>",
+                        "제목만 있는 공지"
+                )
+                .doesNotContain(
+                        "class=\"parent-notice-eyebrow\"",
+                        "class=\"parent-notice-body\"",
+                        "추가 내용이 없습니다."
+                );
+    }
+
+    @Test
     @DisplayName("학부모는 현재 자녀의 전체·선택 공지만 보고 자녀를 바꿔 같은 공지 섹션으로 이동한다")
     void parentSeesOnlyCurrentChildAudienceAndCanSwitchChildren() throws Exception {
         // given: ACTIVE·INACTIVE인 본인 자녀와 타인 자녀 및 서로 다른 공개 대상 공지
@@ -165,6 +199,7 @@ class ParentNoticeWebIntegrationTest {
                                 + "/notices?page=0\"",
                         "href=\"/parent/children/" + current.getId() + "/schedule\"",
                         "href=\"/parent/children/" + current.getId() + "/records\"",
+                        "aria-label=\"자녀 선택\"",
                         "aria-current=\"page\""
                 )
                 .doesNotContain(
@@ -178,7 +213,8 @@ class ParentNoticeWebIntegrationTest {
                         "SELECTED_CHILDREN",
                         "notice_target_child",
                         "targetChildIds",
-                        "name=\"audience\""
+                        "name=\"audience\"",
+                        "class=\"selector-label\""
                 );
         assertThat(currentDetail.getResponse().getContentAsString())
                 .contains("&lt;script&gt;alert(1)&lt;/script&gt;")

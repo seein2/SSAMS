@@ -173,7 +173,7 @@
     align-items: center;
     justify-content: center;
     padding: 7px 5px;
-    border: 1px solid var(--admin-control-border);
+    border: 1px solid var(--app-control-border);
     border-radius: 8px;
     color: var(--admin-muted);
     background: var(--admin-surface);
