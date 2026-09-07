@@ -5,6 +5,7 @@ import com.ssams.child.application.ChildDashboardNotFoundException;
 import com.ssams.child.application.ParentChildDashboard;
 import com.ssams.child.application.ParentChildDashboardService;
 import com.ssams.child.application.UnavailableParentAccountException;
+import com.ssams.content.application.ParentNoticeService;
 import com.ssams.global.web.SensitiveResponseHeaders;
 import com.ssams.schedule.application.ParentScheduleCalendarService;
 import com.ssams.swim.application.ParentRecordService;
@@ -39,15 +40,18 @@ public class ParentChildDashboardController {
     private final ParentChildDashboardService dashboardService;
     private final ParentScheduleCalendarService calendarService;
     private final ParentRecordService recordService;
+    private final ParentNoticeService noticeService;
 
     public ParentChildDashboardController(
             ParentChildDashboardService dashboardService,
             ParentScheduleCalendarService calendarService,
-            ParentRecordService recordService
+            ParentRecordService recordService,
+            ParentNoticeService noticeService
     ) {
         this.dashboardService = dashboardService;
         this.calendarService = calendarService;
         this.recordService = recordService;
+        this.noticeService = noticeService;
     }
 
     @GetMapping({"/parent", "/parent/children"})
@@ -87,6 +91,9 @@ public class ParentChildDashboardController {
             model.addAttribute("nextSchedule", calendarService.findNext(
                     principal.getUserId(), childId
             ));
+            model.addAttribute("latestNotice", noticeService.findLatest(
+                    principal.getUserId(), childId
+            ).orElse(null));
             model.addAttribute("recordGraph", ParentRecordGraph.from(mainGraph.graph()));
             model.addAttribute("recordStroke", stroke);
             model.addAttribute("recordDistance", distanceM);

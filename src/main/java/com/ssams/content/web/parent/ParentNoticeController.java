@@ -106,7 +106,7 @@ public class ParentNoticeController {
         SensitiveResponseHeaders.preventCaching(response);
         response.setStatus(HttpStatus.NOT_FOUND.value());
         log.warn("security_event=parent_notice_not_found");
-        return "error/404";
+        return "child/parent/not-found";
     }
 
     @ExceptionHandler({

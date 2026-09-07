@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -76,26 +77,29 @@ class ParentNoticeWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("자녀별 공지는 해당 학부모만 조회하며 성공·거부 응답을 저장하지 않는다")
-    void childNoticesRequireParentRoleAndUseNoStore() throws Exception {
+    @DisplayName("홈·일정·기록·공지는 학부모 역할만 접근하며 공지 성공·거부 응답을 저장하지 않는다")
+    void childScreensRequireParentRoleAndNoticesUseNoStore() throws Exception {
         // given: ACTIVE 학부모와 본인 자녀, 그 자녀에게 보이는 전체 공지
         AppUser parent = saveActiveParent("notice-role-parent", "권한 학부모");
         Child child = saveChild(parent, "권한 학생", ChildStatus.ACTIVE);
         Notice notice = publish("권한 공지", null, ALL);
         String listPath = noticeListPath(child);
 
-        // when: 익명·ADMIN·COACH·현재 학부모가 목록을 요청하고 학부모가 상세도 요청
-        // then: 학부모의 no-store 목록·상세만 허용되고 나머지는 로그인 또는 403으로 종료
-        mockMvc.perform(get(listPath))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/login"));
-        mockMvc.perform(get(listPath).with(user("admin").roles("ADMIN")))
-                .andExpect(status().isForbidden())
-                .andExpect(forwardedUrl("/access-denied"))
-                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
-        mockMvc.perform(get(listPath).with(user("coach").roles("COACH")))
-                .andExpect(status().isForbidden())
-                .andExpect(forwardedUrl("/access-denied"));
+        // when: 익명·ADMIN·COACH가 네 화면을 요청하고 현재 학부모가 공지 목록·상세를 요청
+        // then: 비학부모는 모든 화면에서 로그인 또는 403으로 종료되고 학부모 공지만 no-store로 허용
+        List<String> protectedPaths = new ArrayList<>(childScreenPaths(child.getId()));
+        protectedPaths.add(listPath + "/" + notice.getId());
+        for (String path : protectedPaths) {
+            mockMvc.perform(get(path))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/login"));
+            for (String role : List.of("ADMIN", "COACH")) {
+                mockMvc.perform(get(path).with(user("staff").roles(role)))
+                        .andExpect(status().isForbidden())
+                        .andExpect(forwardedUrl("/access-denied"))
+                        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
+            }
+        }
         mockMvc.perform(get(listPath).with(parent(parent)))
                 .andExpect(status().isOk())
                 .andExpect(view().name("content/parent/list"))
@@ -233,7 +237,7 @@ class ParentNoticeWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("타인·없는 자녀와 미대상·없는 공지는 구분할 수 없는 동일한 404를 반환한다")
+    @DisplayName("네 화면의 타인·없는 자녀와 미대상·없는 공지는 동일한 학부모 HTML 404를 반환한다")
     void ownershipAndVisibilityFailuresHaveIdenticalNotFoundResponses() throws Exception {
         // given: 현재 학부모의 자녀, 타인 자녀, 현재 자녀에게 미공개인 비밀 공지
         AppUser currentParent = saveActiveParent("notice-secure-parent", "보호 학부모");
@@ -247,13 +251,17 @@ class ParentNoticeWebIntegrationTest {
                 foreign.getId()
         );
 
-        // when: 타인 자녀·없는 자녀·미대상 공지·없는 공지를 같은 principal로 각각 직접 요청
-        List<MvcResult> results = List.of(
-                performNotFound(currentParent, foreign.getId(), secret.getId()),
-                performNotFound(currentParent, Long.MAX_VALUE, secret.getId()),
-                performNotFound(currentParent, owned.getId(), secret.getId()),
-                performNotFound(currentParent, owned.getId(), Long.MAX_VALUE)
-        );
+        // when: 홈·일정·기록·공지의 타인·없는 자녀와 미대상·없는 공지를 같은 principal로 직접 요청
+        List<MvcResult> results = new ArrayList<>();
+        for (long childId : List.of(foreign.getId(), Long.MAX_VALUE)) {
+            for (String path : childScreenPaths(childId)) {
+                results.add(performNotFound(currentParent, path));
+            }
+            results.add(performNotFound(currentParent,
+                    "/parent/children/" + childId + "/notices/" + secret.getId()));
+        }
+        results.add(performNotFound(currentParent, noticeListPath(owned) + "/" + secret.getId()));
+        results.add(performNotFound(currentParent, noticeListPath(owned) + "/" + Long.MAX_VALUE));
 
         // then: CSRF 마스크 외 본문과 전체 헤더가 같고 어떤 식별·내용·실패 이유도 노출되지 않음
         MvcResult baseline = results.getFirst();
@@ -283,16 +291,17 @@ class ParentNoticeWebIntegrationTest {
     @Test
     @DisplayName("학부모 공지 목록은 페이지당 10개이며 빈 초과 페이지는 첫 페이지로 이동한다")
     void listUsesTenItemsAndRedirectsPastLastPage() throws Exception {
-        // given: ACTIVE 학부모의 자녀에게 모두 보이는 전체 공지 11건
+        // given: ACTIVE 학부모의 자녀 둘에게 모두 보이는 전체 공지 11건
         AppUser parent = saveActiveParent("notice-page-parent", "페이지 학부모");
         Child child = saveChild(parent, "페이지 학생", ChildStatus.ACTIVE);
+        Child sibling = saveChild(parent, "형제 페이지 학생", ChildStatus.ACTIVE);
         for (int index = 1; index <= 11; index++) {
             publish("학부모 페이지 공지 " + index, null, ALL);
         }
         String listPath = noticeListPath(child);
 
         // when: 첫 페이지·둘째 페이지·내용이 없는 셋째 페이지를 차례로 조회
-        // then: 10개와 1개로 나뉘고 자녀별 이전·다음 링크가 있으며 초과 페이지는 no-store page 0으로 이동
+        // then: 10개와 1개로 나뉘고 형제 전환·초과 페이지는 첫 페이지로 이동하며 현재 자녀 페이지는 유지
         MvcResult firstPage = mockMvc.perform(
                         get(listPath).queryParam("page", "0").with(parent(parent)))
                 .andExpect(status().isOk())
@@ -319,17 +328,16 @@ class ParentNoticeWebIntegrationTest {
                 secondPage.getResponse().getContentAsString(),
                 "<a class=\"parent-notice-link\""
         )).isEqualTo(1);
+        assertThat(secondPage.getResponse().getContentAsString())
+                .contains("href=\"" + noticeListPath(sibling) + "?page=0\"")
+                .doesNotContain("href=\"" + noticeListPath(sibling) + "?page=1\"");
     }
 
-    private MvcResult performNotFound(AppUser parent, long childId, long noticeId)
+    private MvcResult performNotFound(AppUser parent, String path)
             throws Exception {
-        return mockMvc.perform(get(
-                        "/parent/children/{childId}/notices/{noticeId}",
-                        childId,
-                        noticeId
-                ).with(parent(parent)))
+        return mockMvc.perform(get(path).with(parent(parent)))
                 .andExpect(status().isNotFound())
-                .andExpect(view().name("error/404"))
+                .andExpect(view().name("child/parent/not-found"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"))
                 .andExpect(header().string(HttpHeaders.PRAGMA, "no-cache"))
                 .andExpect(header().string("Referrer-Policy", "no-referrer"))
@@ -338,6 +346,12 @@ class ParentNoticeWebIntegrationTest {
                         "noindex, nofollow, noarchive"
                 ))
                 .andReturn();
+    }
+
+    private List<String> childScreenPaths(long childId) {
+        String home = "/parent/children/" + childId;
+        return List.of(home, home + "/schedule", home + "/records?tab=main",
+                home + "/records?tab=interval", home + "/notices");
     }
 
     private void assertHeadersEqual(MvcResult expected, MvcResult actual) {
