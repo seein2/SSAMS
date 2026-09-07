@@ -132,10 +132,9 @@
     font-size: var(--font-size-caption);
 }
 
-.parent-notice-detail .child-selector {
-    margin-top: 24px;
-    padding-top: 22px;
-    border-top: 1px solid var(--app-border);
+.parent-notice-image-count {
+    color: var(--app-muted);
+    font-size: var(--font-size-caption);
 }
 
 .parent-notice-body {

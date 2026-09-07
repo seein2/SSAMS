@@ -4,6 +4,7 @@
     <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{notice.detail.title}">공지 상세</title>
     <link rel="stylesheet" th:href="@{/css/admin-notice.css}">
+    <link rel="stylesheet" th:href="@{/css/notice-images.css}">
     <script defer th:src="@{/js/form-submission.js}"></script>
 </head>
 <body class="app-layout admin-app-page admin-notice-page">
@@ -37,6 +38,15 @@
                  th:if="${notice.body != null and !#strings.isEmpty(notice.body)}">
             <h2 id="notice-body-heading" class="visually-hidden" th:text="#{notice.detail.body}">본문</h2>
             <p class="notice-body" th:text="${notice.body}">공지 본문</p>
+        </section>
+
+        <section class="notice-image-gallery" th:unless="${#lists.isEmpty(notice.images)}"
+                 th:attr="aria-label=#{notice.images.heading}">
+            <img th:each="image, state : ${notice.images}"
+                 th:src="@{/notice-images/{noticeId}/{imageId}(noticeId=${notice.id},imageId=${image.id})}"
+                 th:width="${image.width}" th:height="${image.height}"
+                 th:alt="#{notice.images.item(${state.count})}"
+                 th:loading="${state.first} ? 'eager' : 'lazy'" decoding="async">
         </section>
 
         <section class="notice-targets-section" aria-labelledby="notice-targets-heading"

@@ -40,15 +40,18 @@ public class AdminNoticeService {
     private final NoticeRepository noticeRepository;
     private final ChildScheduleSelectionService childSelectionService;
     private final AppUserRepository userRepository;
+    private final NoticeImageService imageService;
 
     public AdminNoticeService(
             NoticeRepository noticeRepository,
             ChildScheduleSelectionService childSelectionService,
-            AppUserRepository userRepository
+            AppUserRepository userRepository,
+            NoticeImageService imageService
     ) {
         this.noticeRepository = noticeRepository;
         this.childSelectionService = childSelectionService;
         this.userRepository = userRepository;
+        this.imageService = imageService;
     }
 
     public Page<AdminSummary> findAll(int page) {
@@ -65,7 +68,8 @@ public class AdminNoticeService {
                 notice.getAudience(),
                 targetCounts.getOrDefault(notice.getId(), 0L),
                 notice.getCreatedAt(),
-                notice.getUpdatedAt()
+                notice.getUpdatedAt(),
+                notice.getImageCount()
         ));
     }
 
@@ -83,6 +87,11 @@ public class AdminNoticeService {
 
     @Transactional
     public long create(long actorId, NoticeCommand command) {
+        return create(actorId, command, NoticeImageCommand.unchanged());
+    }
+
+    @Transactional
+    public long create(long actorId, NoticeCommand command, NoticeImageCommand images) {
         requireActiveAdmin(actorId);
         ValidatedCommand input = validate(command);
         requireCreatableTargets(input);
@@ -93,6 +102,7 @@ public class AdminNoticeService {
                     input.audience(),
                     input.targetChildIds()
             );
+            imageService.replace(notice, images);
             return noticeRepository.saveAndFlush(notice).getId();
         } catch (IllegalArgumentException | NullPointerException exception) {
             throw new NoticeValidationException(INVALID_NOTICE);
@@ -105,6 +115,14 @@ public class AdminNoticeService {
             long noticeId,
             Long expectedVersion,
             NoticeCommand command
+    ) {
+        update(actorId, noticeId, expectedVersion, command, NoticeImageCommand.unchanged());
+    }
+
+    @Transactional
+    public void update(
+            long actorId, long noticeId, Long expectedVersion,
+            NoticeCommand command, NoticeImageCommand images
     ) {
         requireActiveAdmin(actorId);
         requireVersion(expectedVersion);
@@ -120,6 +138,7 @@ public class AdminNoticeService {
                     input.audience(),
                     input.targetChildIds()
             );
+            imageService.replace(notice, images);
             noticeRepository.flush();
         } catch (IllegalArgumentException | NullPointerException exception) {
             throw new NoticeValidationException(INVALID_NOTICE);
@@ -131,6 +150,7 @@ public class AdminNoticeService {
         requireActiveAdmin(actorId);
         requireVersion(expectedVersion);
         Notice notice = lockCurrent(noticeId, expectedVersion);
+        imageService.deleteAll(notice);
         noticeRepository.delete(notice);
         noticeRepository.flush();
     }
@@ -296,7 +316,8 @@ public class AdminNoticeService {
                 targets,
                 notice.getCreatedAt(),
                 notice.getUpdatedAt(),
-                notice.getVersion()
+                notice.getVersion(),
+                NoticeImageService.summaries(notice)
         );
     }
 
@@ -325,7 +346,8 @@ public class AdminNoticeService {
             Notice.Audience audience,
             long targetCount,
             Instant createdAt,
-            Instant updatedAt
+            Instant updatedAt,
+            int imageCount
     ) {
         @Override
         public String toString() {
@@ -342,10 +364,12 @@ public class AdminNoticeService {
             List<TargetOption> selectedTargets,
             Instant createdAt,
             Instant updatedAt,
-            long version
+            long version,
+            List<NoticeImageService.ImageSummary> images
     ) {
         public AdminDetail {
             selectedTargets = List.copyOf(selectedTargets);
+            images = List.copyOf(images);
         }
 
         @Override

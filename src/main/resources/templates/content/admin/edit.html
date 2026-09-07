@@ -19,7 +19,8 @@
         </noscript>
 
         <form id="noticeForm" class="notice-form"
-              th:action="@{/admin/notices/{id}(id=${notice.id})}" method="post"
+              th:action="@{/admin/notices/{id}(id=${notice.id},_csrf=${_csrf.token})}" method="post"
+              enctype="multipart/form-data"
               th:object="${noticeForm}" autocomplete="off" novalidate data-notice-form
               data-notice-edit-form data-submit-once data-submit-status-target="notice-edit-status"
               th:attr="data-original-audience=${noticeOriginalAudience},

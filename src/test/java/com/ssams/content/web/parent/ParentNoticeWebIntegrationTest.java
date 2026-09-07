@@ -108,7 +108,7 @@ class ParentNoticeWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("단일 자녀의 제목만 있는 공지는 선택 UI와 빈 본문 영역을 생략한다")
+    @DisplayName("제목만 있는 공지의 상세는 자녀 선택과 빈 본문 영역을 생략한다")
     void titleOnlyNoticeForSingleChildOmitsSelectorControlsAndBodySection() throws Exception {
         // given: ACTIVE 학부모의 유일한 자녀와 본문 없이 제목만 있는 전체 공지
         AppUser parent = saveActiveParent("notice-single-parent", "단일 자녀 학부모");
@@ -124,17 +124,15 @@ class ParentNoticeWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
 
-        // then: 두 화면은 자녀 이름만 정적으로 표시하고 상세는 제목 외 빈 본문 영역을 만들지 않음
+        // then: 목록은 자녀 이름만 정적으로 표시하고 상세는 자녀 선택과 빈 본문 영역을 만들지 않음
         assertThat(listResult.getResponse().getContentAsString())
                 .contains("class=\"child-selector child-selector-current\"", ">단일 자녀 학생</p>")
                 .doesNotContain("class=\"child-selector-list\"", "class=\"selector-label\"");
         assertThat(detailResult.getResponse().getContentAsString())
-                .contains(
-                        "class=\"child-selector child-selector-current\"",
-                        ">단일 자녀 학생</p>",
-                        "제목만 있는 공지"
-                )
+                .contains("제목만 있는 공지")
                 .doesNotContain(
+                        "class=\"child-selector",
+                        "aria-label=\"자녀 선택\"",
                         "class=\"parent-notice-eyebrow\"",
                         "class=\"parent-notice-body\"",
                         "추가 내용이 없습니다."
@@ -219,6 +217,8 @@ class ParentNoticeWebIntegrationTest {
         assertThat(currentDetail.getResponse().getContentAsString())
                 .contains("&lt;script&gt;alert(1)&lt;/script&gt;")
                 .doesNotContain(
+                        "class=\"child-selector",
+                        "aria-label=\"자녀 선택\"",
                         foreign.getName(),
                         "SELECTED_CHILDREN",
                         "targetChildIds",

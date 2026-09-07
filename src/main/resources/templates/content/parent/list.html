@@ -32,6 +32,8 @@
                        th:text="${notice.body}">공지 본문 미리보기</p>
                     <span class="parent-notice-updated" th:if="${notice.modified}"
                           th:text="#{parentNotice.updated}">수정됨</span>
+                    <span class="parent-notice-image-count" th:if="${notice.imageCount > 0}"
+                          th:text="#{notice.images.count(${notice.imageCount})}">사진 2장</span>
                     <span class="parent-notice-open" aria-hidden="true">→</span>
                 </a>
             </li>

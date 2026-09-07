@@ -4,6 +4,12 @@ import com.ssams.auth.web.RoleBasedAuthenticationSuccessHandler;
 import com.ssams.auth.web.SafeAccessDeniedHandler;
 import com.ssams.auth.web.SafeAuthenticationEntryPoint;
 import com.ssams.auth.web.SafeAuthenticationFailureHandler;
+import com.ssams.global.web.SensitiveResponseHeaders;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
+import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -15,10 +21,20 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
+import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.savedrequest.NullRequestCache;
+
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.function.Supplier;
 
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
+
+	private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
 
 	@Bean
 	PasswordEncoder passwordEncoder() {
@@ -46,10 +62,14 @@ public class SecurityConfig {
 	) throws Exception {
 		return http
 			.authenticationManager(authenticationManager)
+			.csrf(csrf -> csrf.csrfTokenRequestHandler(new NoticeMultipartCsrfHandler()))
 			.authorizeHttpRequests(authorize -> authorize
 				.requestMatchers(HttpMethod.POST, "/language").permitAll()
 				.requestMatchers(HttpMethod.GET, "/not-found").permitAll()
 				.requestMatchers(HttpMethod.HEAD, "/not-found").permitAll()
+				// 이미지 컨트롤러가 매 요청의 계정·소유권을 확인하고 거부 사유를 같은 404로 통일한다.
+				.requestMatchers(HttpMethod.GET, "/notice-images/*/*").permitAll()
+				.requestMatchers(HttpMethod.HEAD, "/notice-images/*/*").permitAll()
 				.requestMatchers(
 					HttpMethod.GET,
 					"/invitations/complete",
@@ -95,7 +115,16 @@ public class SecurityConfig {
 			)
 			.exceptionHandling(exceptions -> exceptions
 				.authenticationEntryPoint(authenticationEntryPoint)
-				.accessDeniedHandler(accessDeniedHandler)
+				.accessDeniedHandler((request, response, exception) -> {
+					if (NoticeMultipartCsrfHandler.isNoticeMultipart(request)) {
+						// 오류 화면으로 forward하면 거부된 multipart를 MVC가 다시 파싱하므로 여기서 끝낸다.
+						log.warn("security_event=access_denied area=admin");
+						SensitiveResponseHeaders.preventCaching(response);
+						response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+					} else {
+						accessDeniedHandler.handle(request, response, exception);
+					}
+				})
 			)
 			.requestCache(cache -> cache
 				.requestCache(new NullRequestCache())
@@ -104,5 +133,59 @@ public class SecurityConfig {
 				.sessionFixation(fixation -> fixation.changeSessionId())
 			)
 			.build();
+	}
+
+	private static final class NoticeMultipartCsrfHandler implements CsrfTokenRequestHandler {
+
+		private final XorCsrfTokenRequestAttributeHandler delegate = new XorCsrfTokenRequestAttributeHandler();
+
+		@Override
+		public void handle(HttpServletRequest request, HttpServletResponse response, Supplier<CsrfToken> token) {
+			delegate.handle(request, response, token);
+		}
+
+		@Override
+		public String resolveCsrfTokenValue(HttpServletRequest request, CsrfToken token) {
+			if (!isNoticeMultipart(request) || request.getHeader(token.getHeaderName()) != null) {
+				return delegate.resolveCsrfTokenValue(request, token);
+			}
+			String queryToken = queryToken(request.getQueryString(), token.getParameterName());
+			if (queryToken == null) return null;
+			// Tomcat의 getParameter는 query 값이 있어도 multipart 전체를 파싱하므로 CSRF 값만 가로챈다.
+			return delegate.resolveCsrfTokenValue(new HttpServletRequestWrapper(request) {
+				@Override
+				public String getParameter(String name) {
+					return token.getParameterName().equals(name) ? queryToken : super.getParameter(name);
+				}
+			}, token);
+		}
+
+		private static boolean isNoticeMultipart(HttpServletRequest request) {
+			String contentType = request.getContentType();
+			String path = request.getRequestURI().substring(request.getContextPath().length());
+			return HttpMethod.POST.matches(request.getMethod())
+					&& contentType != null
+					&& contentType.toLowerCase(Locale.ROOT).startsWith("multipart/form-data")
+					&& path.matches("/admin/notices(?:/[0-9]+)?");
+		}
+
+		private static String queryToken(String query, String parameterName) {
+			if (query == null || query.isEmpty()) return null;
+			String found = null;
+			try {
+				for (String part : query.split("&", -1)) {
+					int separator = part.indexOf('=');
+					String rawName = separator < 0 ? part : part.substring(0, separator);
+					String name = URLDecoder.decode(rawName, StandardCharsets.UTF_8);
+					if (!parameterName.equals(name)) continue;
+					if (found != null || separator < 0) return null;
+					found = URLDecoder.decode(part.substring(separator + 1), StandardCharsets.UTF_8);
+					if (found.isEmpty()) return null;
+				}
+				return found;
+			} catch (IllegalArgumentException exception) {
+				return null;
+			}
+		}
 	}
 }

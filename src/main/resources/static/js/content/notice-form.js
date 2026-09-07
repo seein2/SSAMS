@@ -4,6 +4,95 @@
         return;
     }
 
+    const imageEditor = form.querySelector('[data-notice-image-editor]');
+    if (imageEditor && typeof DataTransfer === 'function') {
+        const imageInput = imageEditor.querySelector('[data-notice-image-input]');
+        const imageList = imageEditor.querySelector('[data-notice-image-order]');
+        const imageError = imageEditor.querySelector('[data-notice-image-error]');
+        const entries = Array.from(imageList.querySelectorAll('[data-existing-image-id]'))
+            .map((item) => ({id: item.dataset.existingImageId}));
+        const maxFileBytes = 5 * 1024 * 1024;
+        const maxTotalBytes = 25 * 1024 * 1024;
+
+        const synchronizeImages = (focusIndex, focusAction) => {
+            const transfer = new DataTransfer();
+            entries.filter((entry) => entry.file).forEach((entry) => transfer.items.add(entry.file));
+            imageInput.files = transfer.files;
+            imageList.replaceChildren();
+            let uploadIndex = 0;
+            entries.forEach((entry, index) => {
+                const item = document.createElement('li');
+                item.className = 'notice-image-item';
+                const order = document.createElement('input');
+                order.type = 'hidden';
+                order.name = 'imageOrder';
+                order.value = entry.file ? `new:${uploadIndex++}` : `existing:${entry.id}`;
+                const label = document.createElement('span');
+                label.className = 'notice-image-label';
+                const photoLabel = `${imageEditor.dataset.imageLabel} ${index + 1}`;
+                label.textContent = entry.file
+                    ? `${photoLabel} · ${imageEditor.dataset.imageNew}`
+                    : photoLabel;
+                const actions = document.createElement('span');
+                actions.className = 'notice-image-actions';
+
+                const addAction = (action, disabled, onClick) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'button secondary';
+                    button.textContent = imageEditor.dataset[action];
+                    button.setAttribute('aria-label', `${photoLabel} ${button.textContent}`);
+                    button.dataset.imageAction = action;
+                    button.disabled = disabled;
+                    button.addEventListener('click', onClick);
+                    actions.append(button);
+                };
+                const move = (destination, action) => {
+                    [entries[index], entries[destination]] = [entries[destination], entries[index]];
+                    synchronizeImages(destination, action);
+                };
+                addAction('imageUp', index === 0, () => move(index - 1, 'imageUp'));
+                addAction('imageDown', index === entries.length - 1, () => move(index + 1, 'imageDown'));
+                addAction('imageRemove', false, () => {
+                    entries.splice(index, 1);
+                    synchronizeImages(Math.min(index, entries.length - 1), 'imageRemove');
+                    if (entries.length === 0) {
+                        imageInput.focus();
+                    }
+                });
+                item.append(order, label, actions);
+                imageList.append(item);
+            });
+            if (focusIndex >= 0 && focusAction) {
+                const item = imageList.children[focusIndex];
+                const button = item?.querySelector(`[data-image-action="${focusAction}"]`);
+                if (button && !button.disabled) {
+                    button.focus();
+                } else {
+                    item?.querySelector('[data-image-action="imageRemove"]')?.focus();
+                }
+            }
+        };
+
+        imageInput.addEventListener('change', () => {
+            const additions = Array.from(imageInput.files);
+            const files = entries.filter((entry) => entry.file).map((entry) => entry.file).concat(additions);
+            const invalid = entries.length + additions.length > 5
+                || files.some((file) => file.size === 0 || file.size > maxFileBytes
+                    || !['image/jpeg', 'image/png'].includes(file.type))
+                || files.reduce((total, file) => total + file.size, 0) > maxTotalBytes;
+            imageError.hidden = !invalid;
+            imageError.textContent = invalid ? imageEditor.dataset.imageInvalid : '';
+            imageInput.setAttribute('aria-invalid', String(invalid));
+            if (!invalid) {
+                entries.push(...additions.map((file) => ({file})));
+            }
+            synchronizeImages();
+        });
+        synchronizeImages();
+        imageEditor.querySelector('[data-notice-image-order-present]').value = 'true';
+    }
+
     const audienceInputs = Array.from(form.querySelectorAll('input[name="audience"]'));
     const audiencePanels = Array.from(form.querySelectorAll('[data-notice-audience-panel]'));
     const expansionConfirmed = form.querySelector('[data-notice-expansion-confirmed]');

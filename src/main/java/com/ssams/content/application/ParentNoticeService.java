@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import static com.ssams.content.application.NoticeValidationException.Reason.INVALID_PAGE;
@@ -66,7 +67,8 @@ public class ParentNoticeService {
                 .map(notice -> new LatestNotice(
                         notice.getId(),
                         notice.getTitle(),
-                        notice.getCreatedAt()
+                        notice.getCreatedAt(),
+                        notice.getImageCount()
                 ));
     }
 
@@ -76,7 +78,8 @@ public class ParentNoticeService {
                 notice.getTitle(),
                 notice.getBody(),
                 notice.getCreatedAt(),
-                notice.getUpdatedAt()
+                notice.getUpdatedAt(),
+                notice.getImageCount()
         );
     }
 
@@ -86,7 +89,8 @@ public class ParentNoticeService {
                 notice.getTitle(),
                 notice.getBody(),
                 notice.getCreatedAt(),
-                notice.getUpdatedAt()
+                notice.getUpdatedAt(),
+                NoticeImageService.summaries(notice)
         );
     }
 
@@ -121,7 +125,8 @@ public class ParentNoticeService {
             String title,
             String body,
             Instant createdAt,
-            Instant updatedAt
+            Instant updatedAt,
+            int imageCount
     ) {
         public boolean modified() {
             return !createdAt.equals(updatedAt);
@@ -138,7 +143,8 @@ public class ParentNoticeService {
             String title,
             String body,
             Instant createdAt,
-            Instant updatedAt
+            Instant updatedAt,
+            List<NoticeImageService.ImageSummary> images
     ) {
         public boolean modified() {
             return !createdAt.equals(updatedAt);
@@ -150,7 +156,7 @@ public class ParentNoticeService {
         }
     }
 
-    public record LatestNotice(long id, String title, Instant createdAt) {
+    public record LatestNotice(long id, String title, Instant createdAt, int imageCount) {
         @Override
         public String toString() {
             return "LatestNotice{id=" + id + ", title=[REDACTED]}";

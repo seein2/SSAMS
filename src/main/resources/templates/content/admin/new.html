@@ -18,7 +18,8 @@
             <p class="alert warning" th:text="#{notice.javascriptRequired}">공개 범위를 변경하려면 JavaScript를 활성화해 주세요.</p>
         </noscript>
 
-        <form id="noticeForm" class="notice-form" th:action="@{/admin/notices}" method="post"
+        <form id="noticeForm" class="notice-form" th:action="@{/admin/notices(_csrf=${_csrf.token})}" method="post"
+              enctype="multipart/form-data"
               th:object="${noticeForm}" autocomplete="off" novalidate data-notice-form
               data-submit-once data-submit-status-target="notice-create-status"
               th:attr="aria-describedby=${#fields.hasAnyErrors()} ? 'notice-form-error-summary' : null">

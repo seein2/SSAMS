@@ -8,6 +8,12 @@ spring:
   messages:
     fallback-to-system-locale: false
 
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      # 파일 합계 25MiB 외에 폼 필드·multipart 경계 크기를 허용한다.
+      max-request-size: 26MB
+
   docker:
     compose:
       enabled: false
@@ -51,6 +57,9 @@ management:
       show-details: never
 
 ssams:
+  notice:
+    images:
+      directory: ${SSAMS_NOTICE_IMAGE_DIRECTORY:${user.home}/.ssams/notice-images}
   invitation:
     ttl: PT72H
     completion-grant-ttl: PT10M
