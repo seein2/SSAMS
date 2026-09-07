@@ -4,6 +4,8 @@ import com.ssams.auth.security.SsamsPrincipal;
 import com.ssams.content.application.AdminNoticeService;
 import com.ssams.content.application.AdminNoticeService.AdminDetail;
 import com.ssams.content.application.AdminNoticeService.TargetOption;
+import com.ssams.content.application.NoticeImageCommand;
+import com.ssams.content.application.NoticeImageService.ImageSummary;
 import com.ssams.content.application.NoticeNotFoundException;
 import com.ssams.content.application.NoticeValidationException;
 import com.ssams.content.domain.Notice;
@@ -28,16 +30,20 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.ssams.content.application.NoticeValidationException.Reason.EXPANSION_CONFIRMATION_REQUIRED;
+import static com.ssams.content.application.NoticeValidationException.Reason.INVALID_IMAGES;
+import static com.ssams.content.application.NoticeValidationException.Reason.IMAGE_STORAGE_FAILED;
 import static com.ssams.content.application.NoticeValidationException.Reason.STALE_NOTICE;
 
 @Controller
@@ -50,6 +56,8 @@ public class AdminNoticeController {
     private static final String DETAIL_VIEW = "content/admin/detail";
     private static final String EDIT_VIEW = "content/admin/edit";
     private static final String STALE_VIEW = "content/admin/stale";
+    private static final long MAX_IMAGE_BYTES = 5L * 1024 * 1024;
+    private static final long MAX_TOTAL_IMAGE_BYTES = 25L * 1024 * 1024;
 
     private final AdminNoticeService noticeService;
     private final LocalizedMessages messages;
@@ -70,7 +78,9 @@ public class AdminNoticeController {
                 "audience",
                 "selectedChildIds",
                 "expectedVersion",
-                "expansionConfirmed"
+                "expansionConfirmed",
+                "imageOrder",
+                "imageOrderPresent"
         );
     }
 
@@ -114,6 +124,7 @@ public class AdminNoticeController {
             @AuthenticationPrincipal SsamsPrincipal principal,
             @Valid @ModelAttribute(FORM_ATTRIBUTE) NoticeForm form,
             BindingResult bindingResult,
+            @RequestParam(name = "images", required = false) List<MultipartFile> images,
             Model model,
             HttpServletResponse response,
             RedirectAttributes redirectAttributes,
@@ -121,11 +132,14 @@ public class AdminNoticeController {
     ) {
         SensitiveResponseHeaders.preventCaching(response);
         if (bindingResult.hasErrors()) {
+            addImageReselectionMessage(model, images);
             addFormModel(model, null);
             return CREATE_VIEW;
         }
         try {
-            long noticeId = noticeService.create(principal.getUserId(), form.toCommand());
+            long noticeId = noticeService.create(
+                    principal.getUserId(), form.toCommand(), imageCommand(form, images)
+            );
             redirectAttributes.addFlashAttribute(
                     "noticeSuccess",
                     messages.get("notice.create.success", locale)
@@ -133,6 +147,7 @@ public class AdminNoticeController {
             return detailRedirect(noticeId);
         } catch (NoticeValidationException exception) {
             reject(bindingResult, exception);
+            addImageReselectionMessage(model, images);
             addFormModel(model, null);
             return CREATE_VIEW;
         }
@@ -170,6 +185,7 @@ public class AdminNoticeController {
             @AuthenticationPrincipal SsamsPrincipal principal,
             @Valid @ModelAttribute(FORM_ATTRIBUTE) NoticeForm form,
             BindingResult bindingResult,
+            @RequestParam(name = "images", required = false) List<MultipartFile> images,
             Model model,
             HttpServletResponse response,
             RedirectAttributes redirectAttributes,
@@ -184,6 +200,7 @@ public class AdminNoticeController {
             );
         }
         if (bindingResult.hasErrors()) {
+            addImageReselectionMessage(model, images);
             addFormModel(model, notice);
             return EDIT_VIEW;
         }
@@ -192,7 +209,8 @@ public class AdminNoticeController {
                     principal.getUserId(),
                     noticeId,
                     form.getExpectedVersion(),
-                    form.toCommand()
+                    form.toCommand(),
+                    imageCommand(form, images)
             );
             redirectAttributes.addFlashAttribute(
                     "noticeSuccess",
@@ -204,6 +222,7 @@ public class AdminNoticeController {
                 return stale(model, response, noticeId, false);
             }
             reject(bindingResult, exception);
+            addImageReselectionMessage(model, images);
             addFormModel(model, noticeService.find(noticeId));
             return EDIT_VIEW;
         }
@@ -284,6 +303,63 @@ public class AdminNoticeController {
                 : notice.selectedTargets().stream()
                 .map(target -> Long.toString(target.childId()))
                 .collect(Collectors.joining(",")));
+        addImageFormModel(model, notice);
+    }
+
+    private static void addImageFormModel(Model model, AdminDetail notice) {
+        NoticeForm form = (NoticeForm) model.getAttribute(FORM_ATTRIBUTE);
+        var existingImages = notice == null ? List.<ImageSummary>of()
+                : notice.images();
+        var imagesByToken = existingImages.stream().collect(Collectors.toMap(
+                image -> "existing:" + image.id(), image -> image
+        ));
+        List<String> existingOrder = form.isImageOrderPresent()
+                ? form.getImageOrder().stream()
+                .filter(imagesByToken::containsKey)
+                .distinct()
+                .toList()
+                : existingImages.stream().map(image -> "existing:" + image.id()).toList();
+        if (form.getImageOrder().stream().anyMatch(token -> token != null && token.startsWith("new:"))) {
+            model.addAttribute("noticeImageReselectRequired", true);
+        }
+        form.setImageOrder(existingOrder);
+        model.addAttribute("noticeFormImages", existingOrder.stream().map(imagesByToken::get).toList());
+    }
+
+    private static void addImageReselectionMessage(Model model, List<MultipartFile> images) {
+        if (images != null && images.stream().anyMatch(file -> !file.isEmpty())) {
+            model.addAttribute("noticeImageReselectRequired", true);
+        }
+    }
+
+    private static NoticeImageCommand imageCommand(NoticeForm form, List<MultipartFile> images) {
+        List<MultipartFile> uploads = new ArrayList<>();
+        long totalBytes = 0;
+        if (images != null) {
+            for (MultipartFile image : images) {
+                if (image.isEmpty()
+                        && (image.getOriginalFilename() == null || image.getOriginalFilename().isEmpty())) {
+                    continue;
+                }
+                if (image.isEmpty() || image.getSize() > MAX_IMAGE_BYTES || uploads.size() == 5) {
+                    throw new NoticeValidationException(INVALID_IMAGES);
+                }
+                totalBytes += image.getSize();
+                if (totalBytes > MAX_TOTAL_IMAGE_BYTES) {
+                    throw new NoticeValidationException(INVALID_IMAGES);
+                }
+                uploads.add(image);
+            }
+        }
+        List<byte[]> bytes = new ArrayList<>(uploads.size());
+        try {
+            for (MultipartFile image : uploads) {
+                bytes.add(image.getBytes());
+            }
+        } catch (IOException exception) {
+            throw new NoticeValidationException(IMAGE_STORAGE_FAILED);
+        }
+        return new NoticeImageCommand(bytes, form.isImageOrderPresent() ? form.getImageOrder() : null);
     }
 
     private static long activeSelectedTargetCount(
@@ -329,6 +405,8 @@ public class AdminNoticeController {
             case INVALID_TARGETS -> "validation.notice.targets.invalid";
             case EXPANSION_CONFIRMATION_REQUIRED ->
                     "validation.notice.expansionConfirmation.required";
+            case INVALID_IMAGES -> "validation.notice.images.invalid";
+            case IMAGE_STORAGE_FAILED -> "validation.notice.images.storage";
             default -> "validation.notice.invalid";
         };
         bindingResult.reject(code);

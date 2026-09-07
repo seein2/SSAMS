@@ -7,6 +7,7 @@
     <title th:text="#{parentNotice.detail.title}">공지 상세</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <link rel="stylesheet" th:href="@{/css/parent-notice.css}">
+    <link rel="stylesheet" th:href="@{/css/notice-images.css}">
 </head>
 <body class="app-layout parent-notice-page">
 <div th:replace="~{fragments/app-header :: appHeader(
@@ -24,6 +25,15 @@
                  th:if="${notice.body != null and !#strings.isEmpty(notice.body)}">
             <h2 id="parent-notice-body-heading" class="visually-hidden" th:text="#{notice.detail.body}">본문</h2>
             <p th:text="${notice.body}">공지 본문</p>
+        </section>
+
+        <section class="notice-image-gallery" th:unless="${#lists.isEmpty(notice.images)}"
+                 th:attr="aria-label=#{notice.images.heading}">
+            <img th:each="image, state : ${notice.images}"
+                 th:src="@{/notice-images/{noticeId}/{imageId}(noticeId=${notice.id},imageId=${image.id},childId=${selectedChildId})}"
+                 th:width="${image.width}" th:height="${image.height}"
+                 th:alt="#{notice.images.item(${state.count})}"
+                 th:loading="${state.first} ? 'eager' : 'lazy'" decoding="async">
         </section>
 
         <div class="parent-notice-actions">

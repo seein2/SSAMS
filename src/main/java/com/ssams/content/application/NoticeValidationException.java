@@ -19,6 +19,8 @@ public final class NoticeValidationException extends RuntimeException {
         INVALID_TARGETS,
         EXPANSION_CONFIRMATION_REQUIRED,
         STALE_NOTICE,
-        INVALID_PAGE
+        INVALID_PAGE,
+        INVALID_IMAGES,
+        IMAGE_STORAGE_FAILED
     }
 }

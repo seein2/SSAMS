@@ -32,6 +32,32 @@
            th:errors="*{body}"></p>
     </fieldset>
 
+    <fieldset class="form-section notice-image-editor" data-notice-image-editor
+              th:attr="data-image-label=#{notice.images.label},
+                       data-image-new=#{notice.images.new},
+                       data-image-up=#{notice.images.up},
+                       data-image-down=#{notice.images.down},
+                       data-image-remove=#{notice.images.remove},
+                       data-image-invalid=#{validation.notice.images.invalid}">
+        <legend th:text="#{notice.images.heading}">사진</legend>
+        <p id="notice-images-help" class="field-help" th:text="#{notice.images.help}">JPEG·PNG 사진을 최대 5장까지 첨부할 수 있습니다. 사진당 5MB, 합계 25MB 이하입니다.</p>
+        <p class="field-help" th:text="#{notice.images.orderHelp}">위에서부터 상세 화면에 표시됩니다. 사진은 상세 화면에서 확인할 수 있습니다.</p>
+        <p class="alert warning" th:if="${noticeImageReselectRequired == true}"
+           th:text="#{notice.images.reselect}">새로 선택한 사진은 다시 선택해 주세요. 기존 사진의 순서와 제거 선택은 유지했습니다.</p>
+        <input type="hidden" name="imageOrderPresent" value="false" data-notice-image-order-present>
+        <ol class="notice-image-order" data-notice-image-order>
+            <li th:each="image, state : ${noticeFormImages}"
+                class="notice-image-item" th:attr="data-existing-image-id=${image.id}">
+                <input type="hidden" name="imageOrder" th:value="${'existing:' + image.id}">
+                <span th:text="#{notice.images.item(${state.count})}">사진 1</span>
+            </li>
+        </ol>
+        <label for="notice-images" th:text="#{notice.images.add}">사진 추가</label>
+        <input id="notice-images" name="images" type="file" accept="image/jpeg,image/png" multiple
+               aria-describedby="notice-images-help notice-images-error" data-notice-image-input>
+        <p id="notice-images-error" class="field-error" role="alert" data-notice-image-error hidden></p>
+    </fieldset>
+
     <fieldset class="form-section"
               th:with="targetInvalid=${#fields.hasErrors('audience') or #fields.hasErrors('selectedChildIds')}"
               th:attr="aria-describedby=${targetInvalid} ? 'notice-target-error' : null">

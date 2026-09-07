@@ -33,6 +33,10 @@ public final class NoticeForm {
 
     private boolean expansionConfirmed;
 
+    private List<String> imageOrder = new ArrayList<>();
+
+    private boolean imageOrderPresent;
+
     static NoticeForm from(AdminDetail notice) {
         NoticeForm form = new NoticeForm();
         form.title = notice.title();
@@ -42,6 +46,10 @@ public final class NoticeForm {
                 .map(target -> target.childId())
                 .toList();
         form.expectedVersion = notice.version();
+        form.imageOrder = notice.images().stream()
+                .map(image -> "existing:" + image.id())
+                .toList();
+        form.imageOrderPresent = true;
         return form;
     }
 
@@ -103,6 +111,24 @@ public final class NoticeForm {
 
     public void setExpansionConfirmed(boolean expansionConfirmed) {
         this.expansionConfirmed = expansionConfirmed;
+    }
+
+    public List<String> getImageOrder() {
+        return imageOrder;
+    }
+
+    public void setImageOrder(List<String> imageOrder) {
+        this.imageOrder = imageOrder == null
+                ? new ArrayList<>()
+                : new ArrayList<>(imageOrder);
+    }
+
+    public boolean isImageOrderPresent() {
+        return imageOrderPresent;
+    }
+
+    public void setImageOrderPresent(boolean imageOrderPresent) {
+        this.imageOrderPresent = imageOrderPresent;
     }
 
     @Override

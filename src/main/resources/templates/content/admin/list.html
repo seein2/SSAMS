@@ -31,6 +31,8 @@
                             <span class="status-pill" th:text="#{notice.audience.__${notice.audience}__}">전체 학생</span>
                             <span th:if="${notice.audience.name() == 'SELECTED_CHILDREN'}"
                                   th:text="#{notice.targetCount(${notice.targetCount})}">3명</span>
+                            <span th:if="${notice.imageCount > 0}"
+                                  th:text="#{notice.images.count(${notice.imageCount})}">사진 2장</span>
                         </span>
                     </a>
                     <div class="notice-admin-actions">

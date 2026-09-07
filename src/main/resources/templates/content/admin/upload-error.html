@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title th:text="#{notice.images.uploadError.title}">사진 첨부 오류</title>
+    <link rel="stylesheet" th:href="@{/css/admin-notice.css}">
+</head>
+<body class="app-layout admin-app-page admin-notice-page">
+<div th:replace="~{fragments/app-header :: appHeader('/admin/notices', false, 'notice-management', null)}"></div>
+<main class="page-shell">
+    <section class="notice-page-content notice-stale-panel">
+        <h1 th:text="#{notice.images.uploadError.heading}">사진을 첨부하지 못했습니다</h1>
+        <p class="alert error" role="alert" th:if="${noticeUploadTooLarge}"
+           th:text="#{validation.notice.images.invalid}">사진 첨부 용량을 확인해 주세요.</p>
+        <p class="alert error" role="alert" th:unless="${noticeUploadTooLarge}"
+           th:text="#{notice.images.uploadError.invalidRequest}">첨부 요청을 처리하지 못했습니다.</p>
+        <p th:text="#{notice.images.uploadError.retry}">입력 내용은 저장되지 않았습니다. 작성 화면을 다시 열어 내용을 입력하고 사진을 다시 선택해 주세요.</p>
+        <div class="admin-page-actions">
+            <a class="button primary" th:href="@{/admin/notices/new}"
+               th:text="#{notice.list.add}">공지 게시</a>
+            <a class="button secondary" th:href="@{/admin/notices}"
+               th:text="#{notice.backToList}">공지 목록으로 돌아가기</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

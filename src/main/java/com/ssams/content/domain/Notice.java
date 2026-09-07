@@ -20,7 +20,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -64,6 +66,17 @@ public class Notice extends BaseTimeEntity {
     )
     @Column(name = "child_id", nullable = false)
     private Set<Long> targetChildIds = new LinkedHashSet<>();
+
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(
+            name = "notice_image",
+            joinColumns = @JoinColumn(name = "notice_id", nullable = false,
+                    foreignKey = @ForeignKey(name = "fk_notice_image_notice"))
+    )
+    private Set<NoticeImage> images = new LinkedHashSet<>();
+
+    @Column(name = "image_count", nullable = false)
+    private int imageCount;
 
     protected Notice() {
     }
@@ -123,6 +136,29 @@ public class Notice extends BaseTimeEntity {
 
     public Set<Long> getTargetChildIds() {
         return Set.copyOf(targetChildIds);
+    }
+
+    public List<NoticeImage> getImages() {
+        return images.stream().sorted(Comparator.comparingInt(NoticeImage::getDisplayOrder)).toList();
+    }
+
+    public int getImageCount() {
+        return imageCount;
+    }
+
+    public void replaceImages(List<NoticeImage> orderedImages) {
+        if (orderedImages == null || orderedImages.size() > 5
+                || orderedImages.stream().anyMatch(Objects::isNull)
+                || orderedImages.stream().map(NoticeImage::getId).distinct().count() != orderedImages.size()) {
+            throw new IllegalArgumentException("invalid notice images");
+        }
+        LinkedHashSet<NoticeImage> replacements = new LinkedHashSet<>();
+        for (int index = 0; index < orderedImages.size(); index++) {
+            replacements.add(orderedImages.get(index).atPosition(index));
+        }
+        images.clear();
+        images.addAll(replacements);
+        imageCount = images.size();
     }
 
     @Override
