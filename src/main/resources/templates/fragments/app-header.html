@@ -87,7 +87,9 @@
             </a>
 
             <a sec:authorize="hasRole('PARENT')"
-               th:href="${parentHomePath != null ? parentHomePath : '/parent'}"
+               th:href="${activeNav == 'parent-home'
+                   ? languageReturnTo
+                   : (parentHomePath != null ? parentHomePath : '/parent')}"
                th:classappend="${activeNav == 'parent-home'} ? 'is-active' : ''"
                th:attr="aria-current=${activeNav == 'parent-home'} ? 'page' : null">
                 <svg class="app-navigation-icon app-navigation-icon--home" aria-hidden="true"

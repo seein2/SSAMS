@@ -297,7 +297,8 @@ class ParentChildDashboardWebIntegrationTest {
         assertThat(navigation)
                 .contains(
                         "aria-label=\"주요 메뉴\"",
-                        "href=\"/parent/children/" + child.getId() + "\"",
+                        "href=\"/parent/children/" + child.getId()
+                                + "?stroke=FREESTYLE&amp;distanceM=50\"",
                         "href=\"/parent/children/" + child.getId() + "/schedule\"",
                         "href=\"/parent/children/" + child.getId() + "/records\"",
                         "href=\"/parent/children/" + child.getId() + "/notices\"",
@@ -340,7 +341,7 @@ class ParentChildDashboardWebIntegrationTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"))
                 .andReturn();
 
-        // then: 요약 카드는 없고 자유형 50m 빈 그래프와 같은 조건의 기록 상세 연결을 표시함
+        // then: 요약 카드 없이 자유형 50m 빈 상태를 상세 링크의 접근 가능한 설명으로 제공함
         String body = result.getResponse().getContentAsString();
         String recordCard = extractRecordCard(body);
         assertThat(body).contains("href=\"/css/parent-record-chart.css\"")
@@ -356,10 +357,16 @@ class ParentChildDashboardWebIntegrationTest {
                 .doesNotContain("parent-record-line", "parent-record-pb", "전체 기록 이력", "인터벌 기록");
         assertThat(body).contains("name=\"returnTo\" value=\"/parent/children/" + child.getId()
                 + "?stroke=FREESTYLE&amp;distanceM=50\"");
+        assertThat(extractRecordDetailLink(recordCard))
+                .contains("aria-labelledby=\"dashboard-record-detail-label\"",
+                        "aria-describedby=\"dashboard-record-empty-message\"",
+                        "id=\"dashboard-record-empty-message\"",
+                        "최근 3개월에 측정한 기록이 없습니다.", "기록 상세 보기")
+                .doesNotContain("<form", "<select");
     }
 
     @Test
-    @DisplayName("홈 기록 필터는 선택 자녀의 최근 3개월 그래프와 자녀·상세 이동 조건을 함께 바꾼다")
+    @DisplayName("홈 기록 필터는 선택 자녀 그래프와 홈 메뉴·자녀·상세 이동 조건에 유지된다")
     void recordFiltersRenderOnlySelectedChildRecentGraphAndPersistAcrossLinks() throws Exception {
         // given: 선택 자녀와 형제 자녀에 기간 안팎·여러 영법의 메인 기록
         AppUser parent = saveActiveParent("filtered.record.parent", "기록 조회 학부모");
@@ -381,7 +388,7 @@ class ParentChildDashboardWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
 
-        // then: 해당 자녀·조건·KST 기간의 값만 그래프에 있고 언어·자녀·상세 링크도 조건을 보존함
+        // then: 본인 자녀·조건의 그래프와 링크 밖 대체 설명을 제공하고 모든 이동 링크도 조건을 보존함
         String body = result.getResponse().getContentAsString();
         String recordCard = extractRecordCard(body);
         assertSelectedOption(recordCard, "BACKSTROKE", "배영");
@@ -398,14 +405,56 @@ class ParentChildDashboardWebIntegrationTest {
                         "parent-record-pb", "parent-record-table", "parent-record-interval");
         String detailLink = extractRecordDetailLink(recordCard);
         assertThat(detailLink)
-                .contains("기록 상세 보기")
-                .doesNotContain("parent-record-graph", "2026-09-01", "1:04.25", "1:03.12");
+                .contains("aria-labelledby=\"dashboard-record-detail-label\"", "기록 상세 보기",
+                        "parent-record-graph", "2026-09-01", "1:04.25", "1:03.12")
+                .doesNotContain("<form", "<select", "dashboard-record-graph-text", "그래프 날짜별 기록",
+                        "aria-describedby", "dashboard-record-empty-message");
+        assertThat(recordCard.substring(recordCard.indexOf("</a>") + "</a>".length()))
+                .contains("class=\"visually-hidden\" id=\"dashboard-record-graph-text\"",
+                        "최근 3개월 기록 변화", "가로축은 측정일, 세로축은 실제 기록 시간입니다.", "그래프 날짜별 기록",
+                        "<time datetime=\"2026-09-01\">2026-09-01</time>", "<span>1:04.25</span>",
+                        "<time datetime=\"2026-09-03\">2026-09-03</time>", "<span>1:03.12</span>");
         assertThat(body).contains(
                 "href=\"/parent/children/" + sibling.getId()
                         + "?stroke=BACKSTROKE&amp;distanceM=100\"",
                 "name=\"returnTo\" value=\"/parent/children/" + selected.getId()
                         + "?stroke=BACKSTROKE&amp;distanceM=100\""
         );
+        assertThat(extractAppNavigation(body))
+                .contains("href=\"/parent/children/" + selected.getId()
+                        + "?stroke=BACKSTROKE&amp;distanceM=100\"")
+                .doesNotContain("href=\"/parent/children/" + selected.getId() + "\"");
+    }
+
+    @ParameterizedTest(name = "{0} 언어의 공지 빈 상태")
+    @ValueSource(strings = {"ko", "en"})
+    @DisplayName("홈 최근 공지가 없으면 현지화된 빈 상태와 같은 자녀의 공지 목록 연결을 제공한다")
+    void latestNoticeEmptyStateIsLocalizedAndLinksToSameChildNotices(String language)
+            throws Exception {
+        // given: 조회할 공지가 없는 본인 자녀와 한국어 또는 영어를 선택한 세션
+        AppUser parent = saveActiveParent("empty.notice.parent", "공지 없음 학부모");
+        Child child = childRepository.saveAndFlush(Child.create(parent, "공지 없음 학생"));
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(SessionLocaleResolver.LOCALE_SESSION_ATTRIBUTE_NAME,
+                Locale.forLanguageTag(language));
+
+        // when: 현재 자녀의 홈을 선택한 언어로 조회
+        MvcResult result = mockMvc.perform(get(CHILDREN_PATH + "/{childId}", child.getId())
+                        .session(session)
+                        .with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"))
+                .andReturn();
+
+        // then: 공지 이미지 없이 빈 상태를 알리고 동일 자녀의 공지 목록으로 이동할 수 있음
+        String card = extractLatestNoticeCard(result.getResponse().getContentAsString());
+        assertThat(card)
+                .contains("latest-notice-empty",
+                        "href=\"/parent/children/" + child.getId() + "/notices\"",
+                        language.equals("ko") ? "최근 공지" : "Latest notice",
+                        language.equals("ko") ? "공지사항 없음" : "No notices",
+                        language.equals("ko") ? "공지 목록 보기" : "View notices")
+                .doesNotContain("<img", "/notice-images/");
     }
 
     @ParameterizedTest(name = "영법={0}, 거리={1}")
@@ -727,6 +776,14 @@ class ParentChildDashboardWebIntegrationTest {
     private String extractRecordCard(String html) {
         var matcher = Pattern.compile(
                 "<section class=\"dashboard-record-card\"[^>]*>.*?</section>", Pattern.DOTALL
+        ).matcher(html);
+        assertThat(matcher.find()).isTrue();
+        return matcher.group();
+    }
+
+    private String extractLatestNoticeCard(String html) {
+        var matcher = Pattern.compile(
+                "<section class=\"dashboard-latest-notice\"[^>]*>.*?</section>", Pattern.DOTALL
         ).matcher(html);
         assertThat(matcher.find()).isTrue();
         return matcher.group();

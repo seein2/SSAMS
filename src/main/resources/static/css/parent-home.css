@@ -6,7 +6,8 @@
     margin-top: 24px;
 }
 
-.next-schedule-card {
+.next-schedule-card,
+.latest-notice-card {
     display: block;
     min-width: 0;
     padding: 20px;
@@ -16,22 +17,26 @@
     background: var(--app-surface);
 }
 
-.next-schedule-card h2 {
+.next-schedule-card h2,
+.latest-notice-card h2 {
     margin: 0;
     font-size: var(--font-size-section-title);
 }
 
-.next-schedule-link {
+.next-schedule-link,
+.latest-notice-link {
     border-color: var(--app-control-hover-border);
     text-decoration: none;
 }
 
-.next-schedule-link:hover {
+.next-schedule-link:hover,
+.latest-notice-link:hover {
     border-color: var(--app-primary);
     background: var(--app-surface-soft);
 }
 
-.next-schedule-link:focus-visible {
+.next-schedule-link:focus-visible,
+.latest-notice-link:focus-visible {
     outline: 3px solid var(--focus-ring-color);
     outline-offset: 3px;
 }
@@ -80,7 +85,8 @@
     overflow-wrap: anywhere;
 }
 
-.next-schedule-action {
+.next-schedule-action,
+.latest-notice-action {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -93,7 +99,8 @@
     font-weight: 700;
 }
 
-.next-schedule-empty p {
+.next-schedule-empty p,
+.latest-notice-empty p {
     margin: 12px 0;
     color: var(--app-muted);
     line-height: 1.6;
@@ -153,6 +160,7 @@
 
 .dashboard-record-detail:hover {
     color: var(--app-text);
+    background: var(--app-surface-soft);
 }
 
 .dashboard-record-detail:focus-visible {
@@ -161,12 +169,12 @@
     outline-offset: 4px;
 }
 
-.dashboard-record-card > .parent-record-graph {
-    margin-top: 18px;
+.dashboard-record-detail > .parent-record-graph {
+    margin: 0 0 18px;
 }
 
 .dashboard-record-empty {
-    margin: 18px 0 0;
+    margin: 0 0 18px;
     padding: 18px 16px;
     border: 1px dashed var(--app-border);
     border-radius: var(--radius-panel);
@@ -185,9 +193,47 @@
     font-weight: 700;
 }
 
+.dashboard-latest-notice {
+    margin-top: 20px;
+}
+
+.latest-notice-link {
+    min-height: var(--control-target-size);
+}
+
+.latest-notice-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin: 14px 0 8px;
+    color: var(--app-muted);
+    font-size: var(--font-size-caption);
+    font-variant-numeric: tabular-nums;
+}
+
+.latest-notice-title {
+    margin: 0;
+    color: var(--app-text-strong);
+    font-size: 1.1rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+/* 키보드로 카드에 진입할 때 고정 헤더·하단 메뉴가 내용을 가리지 않게 한다. */
+.dashboard-card :is(a, button, select) {
+    scroll-margin-top: calc(var(--site-header-height) + 16px);
+}
+
+@media (max-width: 767px) {
+    .dashboard-card :is(a, button, select) {
+        scroll-margin-bottom: calc(var(--mobile-navigation-height) + 24px + env(safe-area-inset-bottom));
+    }
+}
+
 @media (max-width: 390px) {
     .next-schedule-card,
-    .dashboard-record-card {
+    .dashboard-record-card,
+    .latest-notice-card {
         padding: 16px;
     }
 }
