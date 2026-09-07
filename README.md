@@ -1,5 +1,11 @@
 # SSAMS
 
+## Docker 배포
+
+Oracle Ubuntu 인스턴스에서 Java 앱과 MySQL을 Docker로 실행하는 방법은
+[배포 안내](deploy/README.md)를 참고합니다. 기존 `compose.yaml`은 로컬 개발용이며,
+배포에는 `compose.prod.yaml`을 단독으로 사용합니다.
+
 ## 대한민국 공휴일 동기화 설정
 
 공공데이터포털에서 발급받은 한국천문연구원 특일 정보 API의 디코딩 인증키를

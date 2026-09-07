@@ -1,0 +1,24 @@
+# 빌드에 필요한 파일만 허용한다. 운영 비밀번호, Git 기록, 업로드와 DB 파일은 보내지 않는다.
+**
+!Dockerfile
+!.dockerignore
+!gradlew
+!build.gradle
+!settings.gradle
+!gradle/
+!gradle/wrapper/
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
+!src/
+!src/main/
+!src/main/**
+
+# 허용된 소스 폴더 안에 실수로 저장한 비밀 파일도 제외한다.
+**/.env
+**/.env.*
+**/*.env
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks

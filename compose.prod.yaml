@@ -1,0 +1,85 @@
+name: ssams
+
+services:
+  mysql:
+    image: mysql:8.4.11
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ssams
+      MYSQL_USER: ssams
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in the deployment env file}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in the deployment env file}
+    command:
+      - --innodb-buffer-pool-size=268435456
+      - --max-connections=50
+    # 호스트에 DB 포트를 공개하지 않는다. 앱은 전용 Compose 네트워크로 접속한다.
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$${MYSQL_PASSWORD}" mysql --protocol=TCP
+          --host=127.0.0.1 --user="$${MYSQL_USER}" --database="$${MYSQL_DATABASE}"
+          --connect-timeout=3 --execute='SELECT 1' >/dev/null 2>&1
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    mem_limit: 1536m
+    stop_grace_period: 60s
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  app:
+    image: ssams:${SSAMS_IMAGE_TAG:?Set SSAMS_IMAGE_TAG to the deployment revision}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # 빌드는 명시적으로 수행한다. 업데이트/복구 때 의도하지 않은 이미지를 받지 않는다.
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      MYSQL_URL: jdbc:mysql://mysql:3306/ssams?useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=UTC
+      MYSQL_USER: ssams
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in the deployment env file}
+      SSAMS_NOTICE_IMAGE_DIRECTORY: /data/notice-images
+      SSAMS_OFFICIAL_HOLIDAY_SERVICE_KEY: ${SSAMS_OFFICIAL_HOLIDAY_SERVICE_KEY:-}
+      # 이 설정은 호스트의 신뢰할 수 있는 Nginx가 전달 헤더를 덮어쓰는 구성과 함께 사용한다.
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      JAVA_TOOL_OPTIONS: -Xms256m -Xmx768m -XX:+ExitOnOutOfMemoryError
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - notice_images:/data/notice-images
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--max-time", "3", "http://127.0.0.1:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 90s
+    mem_limit: 1536m
+    stop_grace_period: 45s
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  mysql_data:
+  notice_images:
