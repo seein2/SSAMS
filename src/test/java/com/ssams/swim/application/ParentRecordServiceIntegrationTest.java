@@ -4,6 +4,8 @@ import com.ssams.TestcontainersConfiguration;
 import com.ssams.account.domain.AppUser;
 import com.ssams.account.repository.AppUserRepository;
 import com.ssams.child.application.ChildDashboardNotFoundException;
+import com.ssams.child.application.ChildManagementService;
+import com.ssams.child.application.ChildUpdateCommand;
 import com.ssams.child.application.UnavailableParentAccountException;
 import com.ssams.child.domain.Child;
 import com.ssams.child.domain.ChildStatus;
@@ -40,8 +42,10 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 
+import static com.ssams.swim.application.SwimRecordValidationException.Reason.INACTIVE_CHILD;
 import static com.ssams.swim.application.SwimRecordValidationException.Reason.INVALID_INPUT;
 import static com.ssams.swim.domain.SwimStroke.FREESTYLE;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,6 +64,7 @@ class ParentRecordServiceIntegrationTest {
     @Autowired ParentRecordService service;
     @Autowired SwimRecordService mainManagement;
     @Autowired IntervalRecordService intervalManagement;
+    @Autowired ChildManagementService childManagement;
     @Autowired SwimRecordRepository mainRecords;
     @Autowired IntervalRecordRepository intervalRecords;
     @Autowired ChildRepository children;
@@ -365,6 +370,63 @@ class ParentRecordServiceIntegrationTest {
         assertThat(second.getTotalElements()).isEqualTo(27);
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void intervalSubmissionIdentityControlsEachParentsHistoryWithoutMixingChildren(boolean newSubmission) {
+        // given: 서로 다른 학부모의 두 자녀를 실제 인터벌 일괄 등록으로 저장한 완료 제출
+        var firstSubmission = intervalBatch(TODAY, child.getId(), otherChild.getId());
+        intervalManagement.saveBatch(admin.getId(), firstSubmission);
+        var original = new IntervalEntry(TODAY, IntervalStroke.FREESTYLE_KICK, 50, 80_000, 5);
+
+        // when: 동일한 훈련을 원래 제출로 재전송하거나 새 제출로 다시 등록
+        int added = intervalManagement.saveBatch(admin.getId(), newSubmission
+                ? intervalBatch(TODAY, child.getId(), otherChild.getId()) : firstSubmission);
+
+        // then: 각 학부모는 재전송이면 한 건, 새 제출이면 두 건만 보고 미참여 형제는 빈 이력
+        assertThat(added).isEqualTo(newSubmission ? 2 : 0);
+        List<IntervalEntry> expected = newSubmission ? List.of(original, original) : List.of(original);
+        assertThat(intervalHistory(parent, child)).containsExactlyElementsOf(expected);
+        assertThat(intervalHistory(otherParent, otherChild)).containsExactlyElementsOf(expected);
+        assertThat(intervalHistory(parent, sibling)).isEmpty();
+    }
+
+    @Test
+    void correctingOneChildsSharedBatchIntervalOnlyChangesThatParentsHistory() {
+        // given: 서로 다른 학부모의 두 자녀가 같은 실제 인터벌 제출에 참여한 상태
+        intervalManagement.saveBatch(admin.getId(), intervalBatch(TODAY, child.getId(), otherChild.getId()));
+        var corrected = intervalManagement.findHistory(0, TODAY, child.getName(), 50,
+                IntervalStroke.FREESTYLE_KICK).getContent().getFirst();
+        List<IntervalEntry> otherHistory = intervalHistory(otherParent, otherChild);
+
+        // when: 관리자가 첫 자녀의 기록만 다른 날짜·종목·거리·주기·횟수로 개별 정정
+        intervalManagement.update(admin.getId(), corrected.id(), new IntervalRecordService.UpdateCommand(
+                child.getId(), corrected.version(), TODAY.minusDays(1),
+                IntervalStroke.BUTTERFLY_KICK, 100, 120_000, 4));
+
+        // then: 첫 학부모 이력만 정정되고 같은 제출의 다른 자녀 이력과 미참여 형제는 불변
+        assertThat(intervalHistory(parent, child)).containsExactly(
+                new IntervalEntry(TODAY.minusDays(1), IntervalStroke.BUTTERFLY_KICK, 100, 120_000, 4));
+        assertThat(intervalHistory(otherParent, otherChild)).isEqualTo(otherHistory);
+        assertThat(intervalHistory(parent, sibling)).isEmpty();
+    }
+
+    @Test
+    void deletingOneChildsSharedBatchIntervalDoesNotRemoveTheOtherParentsHistory() {
+        // given: 서로 다른 학부모의 두 자녀가 실제 일괄 등록한 독립 인터벌 기록
+        intervalManagement.saveBatch(admin.getId(), intervalBatch(TODAY, child.getId(), otherChild.getId()));
+        var deleted = intervalManagement.findHistory(0, TODAY, child.getName(), 50,
+                IntervalStroke.FREESTYLE_KICK).getContent().getFirst();
+        List<IntervalEntry> otherHistory = intervalHistory(otherParent, otherChild);
+
+        // when: 관리자가 같은 제출 중 첫 자녀의 기록만 개별 삭제
+        intervalManagement.delete(admin.getId(), deleted.id(), child.getId(), deleted.version());
+
+        // then: 첫 학부모 이력만 비워지고 같은 제출의 다른 자녀 기록은 그대로 남음
+        assertThat(intervalHistory(parent, child)).isEmpty();
+        assertThat(intervalHistory(otherParent, otherChild)).isEqualTo(otherHistory);
+        assertThat(intervalHistory(parent, sibling)).isEmpty();
+    }
+
     @Test
     void intervalCorrectionIsReflectedWithoutAffectingMainRecords() {
         // given: 메인 기록과 수정할 인터벌 기록 각 한 건
@@ -420,19 +482,102 @@ class ParentRecordServiceIntegrationTest {
 
     @Test
     void inactiveOwnedChildRetainsMainAndIntervalReadAccess() {
-        // given: 두 종류의 과거 기록이 있는 자녀가 INACTIVE로 변경됨
-        saveMain(child, TODAY, FREESTYLE, 50, 40_000);
-        saveInterval(child, TODAY, IntervalStroke.FREESTYLE_KICK, 50, 80_000, 5);
-        child.changeBasicInformation(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED);
-        children.saveAndFlush(child);
+        // given: 실제 일괄 등록으로 두 종류의 과거 기록을 남기고 학생 관리에서 INACTIVE로 전환
+        registerChildRecords(TODAY.minusDays(2));
+        childManagement.update(child.getId(),
+                new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED));
 
         // when: 활성 학부모가 해당 자녀의 메인 및 인터벌을 조회
         MainRecords main = main(0);
         var intervals = service.findIntervals(parent.getId(), child.getId(), 0);
 
         // then: 비활성 자녀의 과거 기록과 자녀 선택 항목을 계속 제공
-        assertThat(main.history()).hasSize(1);
-        assertThat(intervals.history()).hasSize(1);
+        assertThat(childManagement.find(child.getId()).status()).isEqualTo(ChildStatus.INACTIVE);
+        assertThat(main.history().getContent()).containsExactly(new MainEntry(TODAY.minusDays(2), 40_000));
+        assertThat(intervals.history().getContent()).containsExactly(
+                new IntervalEntry(TODAY.minusDays(2), IntervalStroke.FREESTYLE_KICK, 50, 80_000, 5));
+        assertThat(main.dashboard().selectableChildren()).extracting(summary -> summary.childId())
+                .contains(child.getId());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1})
+    void managedInactiveChildCannotAddTodayOrMissingPastRecordsAndKeepsParentHistory(int daysAgo) {
+        // given: 실제 두 종류의 기록 등록 후 학생 관리에서 비활성화한 자녀와 기록이 없는 날짜
+        registerChildRecords(TODAY.minusDays(2));
+        childManagement.update(child.getId(),
+                new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED));
+        LocalDate missingDate = TODAY.minusDays(daysAgo);
+        MainRecords mainBefore = main(0);
+        List<IntervalEntry> intervalsBefore = intervalHistory(parent, child);
+
+        // when: 오늘 기록 또는 과거 누락 기록을 메인·인터벌 일괄 등록으로 추가 시도
+        assertThatThrownBy(() -> mainManagement.saveBatch(admin.getId(), new SwimRecordService.BatchCommand(
+                missingDate, FREESTYLE, 50,
+                List.of(new SwimRecordService.Entry(child.getId(), null, null, 30_000)))))
+                .isInstanceOfSatisfying(SwimRecordValidationException.class,
+                        exception -> assertThat(exception.getReason()).isEqualTo(INACTIVE_CHILD));
+        assertThatThrownBy(() -> intervalManagement.saveBatch(admin.getId(),
+                intervalBatch(missingDate, child.getId())))
+                .isInstanceOfSatisfying(SwimRecordValidationException.class,
+                        exception -> assertThat(exception.getReason()).isEqualTo(INACTIVE_CHILD));
+
+        // then: 두 추가 요청을 거부하며 학부모 PB·그래프·전체 이력과 자녀 선택은 유지
+        MainRecords mainAfter = main(0);
+        assertThat(mainAfter.personalBestMs()).isEqualTo(mainBefore.personalBestMs());
+        assertThat(mainAfter.graph()).isEqualTo(mainBefore.graph());
+        assertThat(mainAfter.history().getContent()).isEqualTo(mainBefore.history().getContent());
+        assertThat(intervalHistory(parent, child)).isEqualTo(intervalsBefore);
+        assertThat(mainAfter.dashboard().selectableChildren()).extracting(summary -> summary.childId())
+                .contains(child.getId());
+    }
+
+    @Test
+    void managedInactiveChildExistingCorrectionsAreStillVisibleToParent() {
+        // given: 실제 메인·인터벌 기록 등록 뒤 학생 관리에서 비활성화한 자녀
+        registerChildRecords(TODAY.minusDays(2));
+        childManagement.update(child.getId(),
+                new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED));
+        var mainRecord = mainManagement.findHistory(0).getContent().getFirst();
+        var intervalRecord = intervalManagement.findHistory(0, null, null, null, null).getContent().getFirst();
+
+        // when: 새 행을 만들지 않고 비활성 자녀의 기존 메인·인터벌 기록을 개별 정정
+        mainManagement.update(admin.getId(), mainRecord.id(), new SwimRecordService.UpdateCommand(
+                child.getId(), mainRecord.version(), TODAY.minusDays(1), FREESTYLE, 50, 39_000));
+        intervalManagement.update(admin.getId(), intervalRecord.id(), new IntervalRecordService.UpdateCommand(
+                child.getId(), intervalRecord.version(), TODAY.minusDays(1),
+                IntervalStroke.FREESTYLE_KICK, 50, 90_000, 6));
+
+        // then: 정정을 허용하고 학부모 PB·그래프·이력에 각 최신 값이 반영됨
+        MainRecords main = main(0);
+        assertThat(childManagement.find(child.getId()).status()).isEqualTo(ChildStatus.INACTIVE);
+        assertThat(main.personalBestMs()).isEqualTo(39_000);
+        assertThat(main.graph()).containsExactly(new MainEntry(TODAY.minusDays(1), 39_000));
+        assertThat(main.history().getContent()).containsExactly(new MainEntry(TODAY.minusDays(1), 39_000));
+        assertThat(intervalHistory(parent, child)).containsExactly(
+                new IntervalEntry(TODAY.minusDays(1), IntervalStroke.FREESTYLE_KICK, 50, 90_000, 6));
+    }
+
+    @Test
+    void managedInactiveChildExistingDeletionClearsRecordsWithoutRemovingParentAccess() {
+        // given: 실제 두 종류 기록 등록과 학생 관리의 비활성 전환을 마친 자녀
+        registerChildRecords(TODAY.minusDays(2));
+        childManagement.update(child.getId(),
+                new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED));
+        var mainRecord = mainManagement.findHistory(0).getContent().getFirst();
+        var intervalRecord = intervalManagement.findHistory(0, null, null, null, null).getContent().getFirst();
+
+        // when: 관리자가 비활성 자녀의 기존 메인·인터벌 기록을 각각 개별 삭제
+        mainManagement.delete(admin.getId(), mainRecord.id(), child.getId(), mainRecord.version());
+        intervalManagement.delete(admin.getId(), intervalRecord.id(), child.getId(), intervalRecord.version());
+
+        // then: 삭제된 기록의 PB·그래프·이력은 비워지되 학부모 자녀 선택과 조회 접근은 유지
+        MainRecords main = main(0);
+        assertThat(childManagement.find(child.getId()).status()).isEqualTo(ChildStatus.INACTIVE);
+        assertThat(main.personalBestMs()).isNull();
+        assertThat(main.graph()).isEmpty();
+        assertThat(main.history()).isEmpty();
+        assertThat(intervalHistory(parent, child)).isEmpty();
         assertThat(main.dashboard().selectableChildren()).extracting(summary -> summary.childId())
                 .contains(child.getId());
     }
@@ -573,6 +718,21 @@ class ParentRecordServiceIntegrationTest {
 
     private MainRecords main(int page) {
         return service.findMain(parent.getId(), child.getId(), FREESTYLE, 50, page);
+    }
+
+    private List<IntervalEntry> intervalHistory(AppUser owner, Child student) {
+        return service.findIntervals(owner.getId(), student.getId(), 0).history().getContent();
+    }
+
+    private IntervalRecordService.BatchCommand intervalBatch(LocalDate performedOn, Long... childIds) {
+        return new IntervalRecordService.BatchCommand(UUID.randomUUID().toString(), performedOn,
+                IntervalStroke.FREESTYLE_KICK, 50, 80_000, 5, List.of(childIds));
+    }
+
+    private void registerChildRecords(LocalDate measuredOn) {
+        mainManagement.saveBatch(admin.getId(), new SwimRecordService.BatchCommand(measuredOn, FREESTYLE, 50,
+                List.of(new SwimRecordService.Entry(child.getId(), null, null, 40_000))));
+        intervalManagement.saveBatch(admin.getId(), intervalBatch(measuredOn, child.getId()));
     }
 
     private void find(boolean interval, long parentId, long childId) {

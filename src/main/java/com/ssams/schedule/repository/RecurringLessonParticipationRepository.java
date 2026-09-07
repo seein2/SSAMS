@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -84,6 +85,19 @@ public interface RecurringLessonParticipationRepository
             """)
     List<RecurringLessonParticipation> findAllIncludedOnDate(
             @Param("lessonId") Long lessonId,
+            @Param("lessonDate") LocalDate lessonDate
+    );
+
+    @Query("""
+            SELECT participation
+            FROM RecurringLessonParticipation participation
+            WHERE participation.recurringLesson.id IN :lessonIds
+              AND participation.startDate <= :lessonDate
+              AND (participation.endDate IS NULL OR participation.endDate >= :lessonDate)
+            ORDER BY participation.recurringLesson.id, participation.childId, participation.id
+            """)
+    List<RecurringLessonParticipation> findAllForLessonsOnDate(
+            @Param("lessonIds") Collection<Long> lessonIds,
             @Param("lessonDate") LocalDate lessonDate
     );
 
