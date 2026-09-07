@@ -16,6 +16,8 @@ import com.ssams.swim.repository.SwimRecordRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -58,7 +60,9 @@ class ParentRecordHttpIntegrationTest {
     @Autowired JdbcTemplate jdbc;
 
     private HttpClient client;
+    private CookieManager cookies;
     private AppUser admin;
+    private AppUser coach;
     private AppUser parent;
     private AppUser otherParent;
     private Child activeChild;
@@ -73,6 +77,7 @@ class ParentRecordHttpIntegrationTest {
         children.deleteAllInBatch();
         users.deleteAllInBatch();
         admin = users.saveAndFlush(AppUser.createAdmin("parent-record-http-admin", "{noop}test-password", "숨길 입력자"));
+        coach = users.saveAndFlush(AppUser.createCoach("parent-record-http-coach", "{noop}test-password", "숨길 강사"));
         parent = saveParent("parent-record-http-parent", "본인 학부모");
         otherParent = saveParent("parent-record-http-other", "다른 학부모");
         activeChild = children.saveAndFlush(Child.create(parent, "김수영"));
@@ -85,8 +90,9 @@ class ParentRecordHttpIntegrationTest {
                 main(inactiveChild, TODAY, SwimStroke.BACKSTROKE, 25, 70_450),
                 main(foreignChild, TODAY, SwimStroke.FREESTYLE, 50, 20_560)));
         intervalRecords.saveAllAndFlush(List.of(interval(activeChild, TODAY), interval(activeChild, TODAY)));
+        cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
         client = HttpClient.newBuilder()
-                .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL))
+                .cookieHandler(cookies)
                 .connectTimeout(Duration.ofSeconds(10))
                 .followRedirects(HttpClient.Redirect.NEVER).build();
     }
@@ -227,6 +233,164 @@ class ParentRecordHttpIntegrationTest {
         assertThat(response.body()).doesNotContain("김수영", "1:19.12", "1:30.23");
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void eitherStaffRoleCorrectsTheOtherRolesBatchAndParentSeesCurrentMainRecords(boolean adminCreates)
+            throws Exception {
+        // given: 실제 ADMIN 또는 COACH 세션에서 두 학생의 배영 100m 기록을 일괄 저장한 상태
+        AppUser creator = adminCreates ? admin : coach;
+        AppUser editor = adminCreates ? coach : admin;
+        LocalDate measuredOn = TODAY.minusDays(1);
+        login(creator);
+        String form = mainRegister(measuredOn);
+        HttpResponse<String> created = post("/records/main", batchBody(form, measuredOn,
+                activeChild, "0:50.12", foreignChild, "1:00.23"));
+        assertThat(created.statusCode()).isEqualTo(302);
+        String storedForm = mainRegister(measuredOn);
+        String recordId = input(storedForm, rowPrefix(storedForm, activeChild) + "recordId");
+        login();
+        HttpResponse<String> before = get(mainPath(activeChild));
+        assertThat(mainSection(before, "parent-record-pb-heading")).contains("0:50.12");
+
+        // when: 반대 역할이 실제 수정 폼으로 날짜·시간을 정정한 뒤 기존 학부모가 다시 조회
+        login(editor);
+        String editPath = "/records/main/" + recordId + "/edit";
+        HttpResponse<String> editForm = get(editPath);
+        assertThat(editForm.statusCode()).isEqualTo(200);
+        HttpResponse<String> corrected = post(editPath, identityBody(editForm.body())
+                + "&measuredOn=" + TODAY + "&stroke=BACKSTROKE&distanceM=100&time=0%3A35.67");
+        login();
+        HttpResponse<String> after = get(mainPath(activeChild));
+
+        // then: 최초 입력자를 유지하며 학부모 PB·그래프·이력 모두 정정값만 표시하고 다른 학생 기록은 보존
+        assertThat(corrected.statusCode()).isEqualTo(302);
+        assertThat(mainSection(after, "parent-record-pb-heading"))
+                .contains("0:35.67").doesNotContain("0:50.12", "1:00.23");
+        assertThat(mainSection(after, "parent-record-graph-heading"))
+                .containsPattern("<time datetime=\"" + TODAY + "\">[^<]+</time>\\s*<span>0:35\\.67</span>")
+                .doesNotContain("0:50.12", "1:00.23");
+        assertThat(mainSection(after, "parent-record-main-history-heading"))
+                .contains(TODAY.toString(), "0:35.67").doesNotContain(measuredOn.toString(), "0:50.12", "1:00.23");
+        assertThat(mainRecords.findById(Long.parseLong(recordId)).orElseThrow().getCreatedBy())
+                .isEqualTo(creator.getId());
+        assertSensitiveHeaders(after);
+        login(otherParent);
+        HttpResponse<String> unaffected = get(mainPath(foreignChild));
+        assertThat(mainSection(unaffected, "parent-record-main-history-heading"))
+                .contains(measuredOn.toString(), "1:00.23").doesNotContain("0:35.67", "0:50.12");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void eitherStaffRoleDeletesTheOtherRolesBestAndParentSeesTheNextBest(boolean adminCreates)
+            throws Exception {
+        // given: 한 역할이 두 날짜에 두 학생을 일괄 등록하고 학부모가 빠른 기록을 PB로 확인
+        AppUser creator = adminCreates ? admin : coach;
+        AppUser deleter = adminCreates ? coach : admin;
+        LocalDate bestDate = TODAY.minusDays(1);
+        LocalDate remainingDate = TODAY.minusDays(2);
+        login(creator);
+        assertThat(post("/records/main", batchBody(mainRegister(bestDate), bestDate,
+                activeChild, "0:35.11", foreignChild, "0:41.22")).statusCode()).isEqualTo(302);
+        assertThat(post("/records/main", batchBody(mainRegister(remainingDate), remainingDate,
+                activeChild, "0:45.33", foreignChild, "0:51.44")).statusCode()).isEqualTo(302);
+        String storedForm = mainRegister(bestDate);
+        String recordId = input(storedForm, rowPrefix(storedForm, activeChild) + "recordId");
+        login();
+        assertThat(mainSection(get(mainPath(activeChild)), "parent-record-pb-heading")).contains("0:35.11");
+
+        // when: 다른 역할이 삭제 확인 화면을 열고 명시적으로 PB 기록을 삭제한 뒤 학부모가 재조회
+        login(deleter);
+        String deletePath = "/records/main/" + recordId + "/delete";
+        HttpResponse<String> confirmation = get(deletePath);
+        assertThat(confirmation.statusCode()).isEqualTo(200);
+        assertThat(mainRecords.existsById(Long.parseLong(recordId))).isTrue();
+        HttpResponse<String> deleted = post(deletePath, identityBody(confirmation.body()));
+        login();
+        HttpResponse<String> after = get(mainPath(activeChild));
+
+        // then: 확인 GET은 삭제하지 않고 POST만 해당 행을 제거하며 다음 PB·그래프·이력과 다른 학생은 정확히 유지
+        assertThat(deleted.statusCode()).isEqualTo(302);
+        assertThat(mainRecords.existsById(Long.parseLong(recordId))).isFalse();
+        assertThat(mainSection(after, "parent-record-pb-heading"))
+                .contains("0:45.33").doesNotContain("0:35.11");
+        assertThat(mainSection(after, "parent-record-graph-heading"))
+                .containsPattern("<time datetime=\"" + remainingDate + "\">[^<]+</time>\\s*<span>0:45\\.33</span>")
+                .doesNotContain("0:35.11");
+        assertThat(mainSection(after, "parent-record-main-history-heading"))
+                .contains(remainingDate.toString(), "0:45.33").doesNotContain(bestDate.toString(), "0:35.11");
+        assertSensitiveHeaders(after);
+        login(otherParent);
+        HttpResponse<String> unaffected = get(mainPath(foreignChild));
+        assertThat(mainSection(unaffected, "parent-record-main-history-heading"))
+                .contains("0:41.22", "0:51.44").doesNotContain("0:35.11", "0:45.33");
+    }
+
+    @Test
+    void replayedMainBatchDoesNotDuplicateRecordsOrChangeParentSummaries() throws Exception {
+        // given: ADMIN의 두 학생 일괄 입력이 저장되고 두 학부모가 각각 자기 자녀 결과를 조회
+        LocalDate measuredOn = TODAY.minusDays(1);
+        login(admin);
+        String body = batchBody(mainRegister(measuredOn), measuredOn,
+                activeChild, "0:40.12", foreignChild, "0:45.23");
+        assertThat(post("/records/main", body).statusCode()).isEqualTo(302);
+        login();
+        List<String> before = mainSections(get(mainPath(activeChild)));
+        login(otherParent);
+        List<String> otherBefore = mainSections(get(mainPath(foreignChild)));
+        long storedCount = mainRecords.count();
+
+        // when: ADMIN이 새 세션의 CSRF만 갱신하고 기존 신규 행 식별자를 가진 같은 배치를 재전송
+        login(admin);
+        String csrf = input(mainRegister(measuredOn), "_csrf");
+        HttpResponse<String> replay = post("/records/main", body.replaceFirst("_csrf=[^&]*", "_csrf=" + encode(csrf)));
+        login();
+        HttpResponse<String> after = get(mainPath(activeChild));
+        login(otherParent);
+        HttpResponse<String> otherAfter = get(mainPath(foreignChild));
+
+        // then: 업무 키 충돌을 409로 알리고 중복·부분 갱신 없이 두 학부모의 PB·그래프·이력이 그대로 유지
+        assertThat(replay.statusCode()).isEqualTo(409);
+        assertThat(mainRecords.count()).isEqualTo(storedCount);
+        assertThat(mainSections(after)).isEqualTo(before);
+        assertThat(mainSections(otherAfter)).isEqualTo(otherBefore);
+        assertSensitiveHeaders(replay);
+        assertSensitiveHeaders(after);
+    }
+
+    @Test
+    void invalidStudentInMainBatchLeavesEveryParentsSummaryUnchanged() throws Exception {
+        // given: 기존 메인 기록 한 건과 새 기록을 받을 활성 학생 및 신규 입력이 금지된 비활성 학생
+        LocalDate measuredOn = TODAY.minusDays(1);
+        mainRecords.saveAndFlush(main(activeChild, measuredOn, SwimStroke.BACKSTROKE, 100, 50_120));
+        login();
+        List<String> before = mainSections(get(mainPath(activeChild)));
+        login(otherParent);
+        List<String> otherBefore = mainSections(get(mainPath(foreignChild)));
+        long storedCount = mainRecords.count();
+        login(coach);
+        String body = batchBody(mainRegister(measuredOn), measuredOn,
+                activeChild, "0:30.12", foreignChild, "0:35.23")
+                + entryBody(2, inactiveChild.getId(), "", "", "0:40.34");
+
+        // when: COACH가 정상 수정·신규 행 뒤에 비활성 학생 신규 행을 섞어 실제 일괄 저장을 요청
+        HttpResponse<String> rejected = post("/records/main", body);
+        login();
+        HttpResponse<String> after = get(mainPath(activeChild));
+        login(otherParent);
+        HttpResponse<String> otherAfter = get(mainPath(foreignChild));
+
+        // then: 비활성 학생 오류로 전체를 거부하고 앞선 정상 행도 저장하지 않아 부모 조회값과 빈 상태가 유지
+        assertThat(rejected.statusCode()).isEqualTo(400);
+        assertThat(rejected.body()).contains("비활성 학생에게 새 기록을 추가할 수 없습니다.",
+                "0:30.12", "0:35.23", "0:40.34");
+        assertThat(mainRecords.count()).isEqualTo(storedCount);
+        assertThat(mainSections(after)).isEqualTo(before);
+        assertThat(mainSections(otherAfter)).isEqualTo(otherBefore);
+        assertSensitiveHeaders(rejected);
+        assertSensitiveHeaders(after);
+    }
+
     private AppUser saveParent(String loginId, String name) {
         AppUser account = AppUser.createInvitedParent(name, null, null);
         account.completeInvitation(loginId, "{noop}test-password");
@@ -242,10 +406,73 @@ class ParentRecordHttpIntegrationTest {
     }
 
     private void login() throws Exception {
+        login(parent);
+    }
+
+    private void login(AppUser account) throws Exception {
+        cookies.getCookieStore().removeAll();
         String token = input(get("/login").body(), "_csrf");
-        HttpResponse<String> response = post("/login", "loginId=" + parent.getLoginId()
+        HttpResponse<String> response = post("/login", "loginId=" + account.getLoginId()
                 + "&password=test-password&_csrf=" + encode(token));
         assertThat(response.statusCode()).isBetween(300, 399);
+        assertThat(response.headers().firstValue("Location").orElseThrow()).doesNotContain("/login?error");
+    }
+
+    private String mainRegister(LocalDate measuredOn) throws Exception {
+        HttpResponse<String> response = get("/records/main?measuredOn=" + measuredOn
+                + "&stroke=BACKSTROKE&distanceM=100");
+        assertThat(response.statusCode()).isEqualTo(200);
+        return response.body();
+    }
+
+    private static String batchBody(String form, LocalDate measuredOn,
+                                    Child first, String firstTime, Child second, String secondTime) {
+        String firstPrefix = rowPrefix(form, first);
+        String secondPrefix = rowPrefix(form, second);
+        return "_csrf=" + encode(input(form, "_csrf")) + "&measuredOn=" + measuredOn
+                + "&stroke=BACKSTROKE&distanceM=100"
+                + entryBody(0, first.getId(), input(form, firstPrefix + "recordId"),
+                        input(form, firstPrefix + "expectedVersion"), firstTime)
+                + entryBody(1, second.getId(), input(form, secondPrefix + "recordId"),
+                        input(form, secondPrefix + "expectedVersion"), secondTime);
+    }
+
+    private static String entryBody(int index, long childId, String recordId, String version, String time) {
+        String prefix = "entries[" + index + "].";
+        return "&" + encode(prefix + "childId") + "=" + childId
+                + "&" + encode(prefix + "recordId") + "=" + encode(recordId)
+                + "&" + encode(prefix + "expectedVersion") + "=" + encode(version)
+                + "&" + encode(prefix + "time") + "=" + encode(time);
+    }
+
+    private static String rowPrefix(String form, Child child) {
+        var matcher = Pattern.compile("<input[^>]*name=\"(entries\\[[0-9]+]\\.)childId\"[^>]*value=\""
+                + child.getId() + "\"").matcher(form);
+        if (!matcher.find()) throw new AssertionError("Expected student form row missing");
+        return matcher.group(1);
+    }
+
+    private static String identityBody(String form) {
+        return "_csrf=" + encode(input(form, "_csrf")) + "&childId=" + input(form, "childId")
+                + "&expectedVersion=" + input(form, "expectedVersion");
+    }
+
+    private String mainPath(Child child) {
+        return path(child) + "?tab=main&stroke=BACKSTROKE&distanceM=100&page=0";
+    }
+
+    private static List<String> mainSections(HttpResponse<String> response) {
+        return List.of(mainSection(response, "parent-record-pb-heading"),
+                mainSection(response, "parent-record-graph-heading"),
+                mainSection(response, "parent-record-main-history-heading"));
+    }
+
+    private static String mainSection(HttpResponse<String> response, String heading) {
+        assertThat(response.statusCode()).isEqualTo(200);
+        var matcher = Pattern.compile("<section[^>]*aria-labelledby=\"" + Pattern.quote(heading)
+                + "\"[^>]*>.*?</section>", Pattern.DOTALL).matcher(response.body());
+        if (!matcher.find()) throw new AssertionError("Expected parent record section missing: " + heading);
+        return matcher.group();
     }
 
     private HttpResponse<String> get(String path) throws Exception {
