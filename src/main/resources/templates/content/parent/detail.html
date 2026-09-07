@@ -20,9 +20,6 @@
             <span th:if="${notice.modified}" th:text="#{parentNotice.updated}">수정됨</span>
         </p>
 
-        <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
-                ${dashboard.selectableChildren}, ${selectedChildId}, ${parentNoticeSectionSuffix})}"></div>
-
         <section class="parent-notice-body" aria-labelledby="parent-notice-body-heading"
                  th:if="${notice.body != null and !#strings.isEmpty(notice.body)}">
             <h2 id="parent-notice-body-heading" class="visually-hidden" th:text="#{notice.detail.body}">본문</h2>

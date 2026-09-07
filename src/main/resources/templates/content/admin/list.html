@@ -31,8 +31,6 @@
                             <span class="status-pill" th:text="#{notice.audience.__${notice.audience}__}">전체 학생</span>
                             <span th:if="${notice.audience.name() == 'SELECTED_CHILDREN'}"
                                   th:text="#{notice.targetCount(${notice.targetCount})}">3명</span>
-                            <span th:if="${notice.updatedAt != notice.createdAt}"
-                                  th:text="#{notice.updatedAt(${#temporals.format(notice.updatedAt, #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')})}">수정됨</span>
                         </span>
                     </a>
                     <div class="notice-admin-actions">
