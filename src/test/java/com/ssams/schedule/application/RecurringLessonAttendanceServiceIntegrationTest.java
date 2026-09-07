@@ -16,6 +16,9 @@ import com.ssams.schedule.repository.RecurringLessonAttendanceRepository;
 import com.ssams.schedule.repository.RecurringLessonOccurrenceRepository;
 import com.ssams.schedule.repository.RecurringLessonParticipationRepository;
 import com.ssams.schedule.repository.RecurringLessonRepository;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,7 +59,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         TestcontainersConfiguration.class,
         RecurringLessonAttendanceServiceIntegrationTest.FixedClockConfiguration.class
 })
-@SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
+@SpringBootTest(properties = {
+        "spring.jpa.hibernate.ddl-auto=validate",
+        "spring.jpa.properties.hibernate.generate_statistics=true"
+})
 class RecurringLessonAttendanceServiceIntegrationTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 9, 10);
@@ -93,6 +99,9 @@ class RecurringLessonAttendanceServiceIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    EntityManagerFactory entityManagerFactory;
 
     @AfterEach
     void cleanDatabase() {
@@ -296,6 +305,156 @@ class RecurringLessonAttendanceServiceIntegrationTest {
                     assertThat(summary.unrecordedCount()).isEqualTo(1);
                 });
         assertThat(attendanceRepository.count()).isEqualTo(2);
+    }
+
+    @Test
+    void todaySummaryQueryCountStaysBoundedAsLessonsAndStudentsGrow() {
+        // given: 오늘 한 수업에 출석·결석·미입력 학생이 각각 한 명씩 등록된 상태
+        saveSummaryLesson(0);
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+
+        // when: 한 수업을 조회한 뒤 수업과 학생을 각각 10배 늘려 같은 출석 요약을 조회
+        RecurringLessonAttendanceService.AttendanceDay single = attendanceService.findToday();
+        long singleQueries = statistics.getPrepareStatementCount();
+        assertThat(statistics.getEntityInsertCount()).isZero();
+        assertThat(statistics.getEntityUpdateCount()).isZero();
+        assertThat(statistics.getEntityDeleteCount()).isZero();
+        for (int index = 1; index < 10; index++) {
+            saveSummaryLesson(index);
+        }
+        statistics.clear();
+        RecurringLessonAttendanceService.AttendanceDay expanded = attendanceService.findToday();
+        long expandedQueries = statistics.getPrepareStatementCount();
+
+        // then: 수업·명단·저장 출석이 늘어도 SQL은 같은 상한 안에 있고 집계 외 쓰기는 없음
+        assertThat(single.lessons()).hasSize(1);
+        assertThat(expanded.date()).isEqualTo(TODAY);
+        assertThat(expanded.lessons()).hasSize(10).allSatisfy(summary -> {
+            assertThat(summary.totalCount()).isEqualTo(3);
+            assertThat(summary.presentCount()).isEqualTo(1);
+            assertThat(summary.absentCount()).isEqualTo(1);
+            assertThat(summary.unrecordedCount()).isEqualTo(1);
+            assertThat(summary.attendanceRevision()).isEqualTo(1);
+        });
+        assertThat(singleQueries).isBetween(1L, 7L);
+        assertThat(expandedQueries).isEqualTo(singleQueries);
+        assertThat(statistics.getEntityInsertCount()).isZero();
+        assertThat(statistics.getEntityUpdateCount()).isZero();
+        assertThat(statistics.getEntityDeleteCount()).isZero();
+    }
+
+    @Test
+    void todaySummaryPreservesEffectiveTimePeriodsAndEmptyRostersAcrossLessons() {
+        // given: 빈 수업·계산 수업·시간 변경 후 출석을 비운 수업·휴강 수업과 참여 경계 학생
+        RecurringLesson empty = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(9, 0));
+        RecurringLesson calculated = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(10, 0));
+        RecurringLesson changed = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(8, 0));
+        RecurringLesson cancelled = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(12, 0));
+        saveLesson(DayOfWeek.FRIDAY, LocalTime.of(13, 0));
+        Child included = saveChild("오늘 종료 비활성 학생");
+        included.changeBasicInformation(included.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED);
+        childRepository.save(included);
+        Child ended = saveChild("어제 종료 학생");
+        Child planned = saveChild("내일 시작 학생");
+        enroll(calculated, included, TODAY, TODAY);
+        enroll(calculated, ended, TODAY.minusDays(7), TODAY.minusDays(1));
+        enroll(calculated, planned, TODAY.plusDays(1), null);
+        enroll(changed, included, TODAY.minusDays(7), null);
+        occurrenceService.changeTime(changed.getId(), TODAY, LocalTime.of(11, 0));
+        attendanceService.save(changed.getId(), TODAY, 0L, command(entry(included, PRESENT)));
+        attendanceService.save(changed.getId(), TODAY, 1L, command(entry(included, UNRECORDED)));
+        occurrenceService.cancel(cancelled.getId(), TODAY);
+
+        // when: 실제 회차 유무와 서로 다른 참여기간이 섞인 오늘 출석 요약을 일괄 조회
+        RecurringLessonAttendanceService.AttendanceDay result = attendanceService.findToday();
+
+        // then: 실제 시작 시각 순서·기간 양끝·미입력 revision을 유지하고 휴강·다른 요일은 제외
+        assertThat(result.lessons()).containsExactly(
+                new RecurringLessonAttendanceService.LessonSummary(
+                        empty.getId(), TODAY, LocalTime.of(9, 0), 0, 0, 0, 0, 0),
+                new RecurringLessonAttendanceService.LessonSummary(
+                        calculated.getId(), TODAY, LocalTime.of(10, 0), 0, 1, 0, 0, 1),
+                new RecurringLessonAttendanceService.LessonSummary(
+                        changed.getId(), TODAY, LocalTime.of(11, 0), 2, 1, 0, 0, 1)
+        );
+        assertThat(occurrenceRepository.count()).isEqualTo(2);
+        assertThat(attendanceRepository.count()).isZero();
+    }
+
+    @Test
+    void todaySummaryIsEmptyOnFacilityClosureWithoutCreatingAttendance() {
+        // given: 오늘 참여 학생이 있는 계산 수업과 오늘 시설 휴관
+        RecurringLesson lesson = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(17, 0));
+        enroll(lesson, saveChild("휴관 학생"), TODAY, null);
+        closureService.createCustom(TODAY, "시설 점검");
+
+        // when: 휴관일의 직원 홈 출석 요약을 조회
+        RecurringLessonAttendanceService.AttendanceDay result = attendanceService.findToday();
+
+        // then: 오늘 날짜와 빈 목록을 반환하고 회차·출석 행을 생성하지 않음
+        assertThat(result.date()).isEqualTo(TODAY);
+        assertThat(result.lessons()).isEmpty();
+        assertThat(occurrenceRepository.count()).isZero();
+        assertThat(attendanceRepository.count()).isZero();
+    }
+
+    @Test
+    void todaySummaryKeepsTheSameChildsDifferentLessonStatesAndRevisionsSeparate() {
+        // given: 한 학생이 오늘 두 수업에 참여하고 첫 수업은 출석, 두 번째는 정정 후 결석인 상태
+        Child child = saveChild("하루 두 수업 학생");
+        RecurringLesson first = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(16, 0));
+        RecurringLesson second = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(17, 0));
+        enroll(first, child, TODAY, null);
+        enroll(second, child, TODAY, null);
+        attendanceService.save(first.getId(), TODAY, 0L, command(entry(child, PRESENT)));
+        attendanceService.save(second.getId(), TODAY, 0L, command(entry(child, PRESENT)));
+        attendanceService.save(second.getId(), TODAY, 1L, command(entry(child, ABSENT)));
+
+        // when: 같은 학생의 서로 다른 회차 출석을 오늘 요약에서 일괄 조회
+        RecurringLessonAttendanceService.AttendanceDay result = attendanceService.findToday();
+
+        // then: 학생 ID가 같아도 수업별 상태와 revision을 섞지 않고 각각 유지
+        assertThat(result.lessons()).containsExactly(
+                new RecurringLessonAttendanceService.LessonSummary(
+                        first.getId(), TODAY, LocalTime.of(16, 0), 1, 1, 1, 0, 0),
+                new RecurringLessonAttendanceService.LessonSummary(
+                        second.getId(), TODAY, LocalTime.of(17, 0), 2, 1, 0, 1, 0)
+        );
+    }
+
+    @Test
+    void todaySummaryRejectsOverlappingParticipationInsteadOfDoubleCounting() {
+        // given: 같은 수업·학생의 오늘 참여기간이 잘못 중복 저장된 상태
+        RecurringLesson lesson = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(17, 0));
+        Child child = saveChild("중복 참여 학생");
+        enroll(lesson, child, TODAY.minusDays(7), null);
+        enroll(lesson, child, TODAY, null);
+
+        // when: 중복 명단이 있는 오늘 요약을 조회
+        // then: 명단을 중복 집계하거나 조용히 합치지 않고 기존 정합성 검증으로 거부
+        assertThatThrownBy(attendanceService::findToday)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("overlapping participation periods detected");
+    }
+
+    @Test
+    void todaySummaryRejectsStoredAttendanceOutsideTheLessonRoster() {
+        // given: 학생은 첫 수업에만 참여하지만 두 번째 수업에 출석이 잘못 저장된 상태
+        RecurringLesson first = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(16, 0));
+        RecurringLesson second = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(17, 0));
+        Child child = saveChild("다른 수업 학생");
+        enroll(first, child, TODAY, null);
+        RecurringLessonOccurrence occurrence = occurrenceRepository.save(
+                RecurringLessonOccurrence.create(second, TODAY));
+        attendanceRepository.save(RecurringLessonAttendance.create(
+                occurrence, child.getId(), RecurringLessonAttendance.Status.PRESENT));
+
+        // when: 다른 수업의 학생 출석이 섞인 오늘 요약을 조회
+        // then: 전체 학생 집합에 있어도 해당 수업 명단 밖의 출석은 기존 정합성 검증으로 거부
+        assertThatThrownBy(attendanceService::findToday)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("stored attendance does not match the roster");
     }
 
     @Test
@@ -604,6 +763,18 @@ class RecurringLessonAttendanceServiceIntegrationTest {
 
     private RecurringLesson saveLesson(DayOfWeek weekday, LocalTime startTime) {
         return saveLesson(Set.of(weekday), startTime);
+    }
+
+    private void saveSummaryLesson(int index) {
+        RecurringLesson lesson = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(8 + index, 0));
+        Child present = saveChild("출석 " + index);
+        Child absent = saveChild("결석 " + index);
+        Child unrecorded = saveChild("미입력 " + index);
+        enroll(lesson, present, TODAY, null);
+        enroll(lesson, absent, TODAY.minusDays(1), TODAY);
+        enroll(lesson, unrecorded, TODAY, null);
+        attendanceService.save(lesson.getId(), TODAY, 0L,
+                command(entry(present, PRESENT), entry(absent, ABSENT), entry(unrecorded, UNRECORDED)));
     }
 
     private RecurringLesson saveLesson(Set<DayOfWeek> weekdays, LocalTime startTime) {

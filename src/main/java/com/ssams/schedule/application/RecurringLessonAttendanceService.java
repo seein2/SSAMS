@@ -25,6 +25,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.ATTENDANCE_FUTURE_DATE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.ATTENDANCE_NOT_AVAILABLE;
@@ -69,12 +71,49 @@ public class RecurringLessonAttendanceService {
     @Transactional(readOnly = true)
     public AttendanceDay findToday() {
         LocalDate today = businessToday();
-        List<LessonSummary> lessons = occurrenceService.findAll(today, today).stream()
-                .map(occurrence -> toSummary(findRegister(
-                        occurrence.lessonId(),
-                        occurrence.lessonDate(),
-                        occurrence.startTime()
-                )))
+        List<RecurringLessonOccurrenceService.LessonOccurrence> effectiveOccurrences =
+                occurrenceService.findAll(today, today);
+        if (effectiveOccurrences.isEmpty()) {
+            return new AttendanceDay(today, List.of());
+        }
+        List<Long> lessonIds = effectiveOccurrences.stream()
+                .map(RecurringLessonOccurrenceService.LessonOccurrence::lessonId)
+                .toList();
+        List<RecurringLessonParticipation> participations = participationRepository
+                .findAllForLessonsOnDate(lessonIds, today);
+        Set<Long> childIds = participations.stream()
+                .map(RecurringLessonParticipation::getChildId)
+                .collect(Collectors.toSet());
+        if (!childSelectionService.findChildrenById(childIds).keySet().equals(childIds)) {
+            throw new IllegalStateException("attendance roster contains a missing child");
+        }
+        Map<Long, List<RecurringLessonParticipation>> participationsByLesson = participations
+                .stream().collect(Collectors.groupingBy(period -> period.getRecurringLesson().getId()));
+        Map<Long, RecurringLessonOccurrence> storedByLesson = occurrenceRepository
+                .findAllForLessonsInRange(lessonIds, today, today).stream()
+                .collect(Collectors.toMap(
+                        occurrence -> occurrence.getRecurringLesson().getId(),
+                        Function.identity()
+                ));
+        List<Long> occurrenceIds = storedByLesson.values().stream()
+                .map(RecurringLessonOccurrence::getId)
+                .toList();
+        Map<Long, List<RecurringLessonAttendance>> attendanceByOccurrence = occurrenceIds.isEmpty()
+                ? Map.of()
+                : attendanceRepository.findAllByOccurrence_IdInOrderByChildIdAscIdAsc(occurrenceIds)
+                        .stream().collect(Collectors.groupingBy(attendance -> attendance.getOccurrence().getId()));
+
+        List<LessonSummary> lessons = effectiveOccurrences.stream()
+                .map(effective -> {
+                    RecurringLessonOccurrence stored = storedByLesson.get(effective.lessonId());
+                    return toSummary(
+                            effective,
+                            participationsByLesson.getOrDefault(effective.lessonId(), List.of()),
+                            stored,
+                            stored == null ? List.of()
+                                    : attendanceByOccurrence.getOrDefault(stored.getId(), List.of())
+                    );
+                })
                 .toList();
         return new AttendanceDay(today, lessons);
     }
@@ -355,22 +394,29 @@ public class RecurringLessonAttendanceService {
         };
     }
 
-    private static LessonSummary toSummary(AttendanceRegister register) {
-        long present = register.students().stream()
-                .filter(student -> student.state() == AttendanceState.PRESENT)
+    private static LessonSummary toSummary(
+            RecurringLessonOccurrenceService.LessonOccurrence effective,
+            List<RecurringLessonParticipation> participations,
+            RecurringLessonOccurrence occurrence,
+            List<RecurringLessonAttendance> stored
+    ) {
+        Set<Long> rosterIds = requireUniqueRosterIds(participations);
+        Map<Long, RecurringLessonAttendance> storedByChild = requireStoredAttendance(stored, rosterIds);
+        long present = storedByChild.values().stream()
+                .filter(attendance -> attendance.getStatus() == RecurringLessonAttendance.Status.PRESENT)
                 .count();
-        long absent = register.students().stream()
-                .filter(student -> student.state() == AttendanceState.ABSENT)
+        long absent = storedByChild.values().stream()
+                .filter(attendance -> attendance.getStatus() == RecurringLessonAttendance.Status.ABSENT)
                 .count();
         return new LessonSummary(
-                register.lessonId(),
-                register.lessonDate(),
-                register.effectiveStartTime(),
-                register.attendanceRevision(),
-                register.students().size(),
+                effective.lessonId(),
+                effective.lessonDate(),
+                effective.startTime(),
+                occurrence == null ? 0 : occurrence.getAttendanceRevision(),
+                rosterIds.size(),
                 Math.toIntExact(present),
                 Math.toIntExact(absent),
-                register.students().size() - Math.toIntExact(present + absent)
+                rosterIds.size() - Math.toIntExact(present + absent)
         );
     }
 

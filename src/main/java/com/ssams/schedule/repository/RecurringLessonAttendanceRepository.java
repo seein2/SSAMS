@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 public interface RecurringLessonAttendanceRepository
@@ -26,6 +27,10 @@ public interface RecurringLessonAttendanceRepository
 
     List<RecurringLessonAttendance> findAllByOccurrence_IdOrderByChildIdAscIdAsc(
             Long occurrenceId
+    );
+
+    List<RecurringLessonAttendance> findAllByOccurrence_IdInOrderByChildIdAscIdAsc(
+            Collection<Long> occurrenceIds
     );
 
     boolean existsByOccurrence_Id(Long occurrenceId);
