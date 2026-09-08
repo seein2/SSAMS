@@ -64,6 +64,8 @@ public class SecurityConfig {
 			.authenticationManager(authenticationManager)
 			.csrf(csrf -> csrf.csrfTokenRequestHandler(new NoticeMultipartCsrfHandler()))
 			.authorizeHttpRequests(authorize -> authorize
+				.requestMatchers(HttpMethod.GET, "/manifest.webmanifest").permitAll()
+				.requestMatchers(HttpMethod.HEAD, "/manifest.webmanifest").permitAll()
 				.requestMatchers(HttpMethod.POST, "/language").permitAll()
 				.requestMatchers(HttpMethod.GET, "/not-found").permitAll()
 				.requestMatchers(HttpMethod.HEAD, "/not-found").permitAll()
