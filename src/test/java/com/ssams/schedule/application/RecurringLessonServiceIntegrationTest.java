@@ -19,10 +19,13 @@ import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.hibernate.SessionFactory;
+import org.hibernate.cfg.JdbcSettings;
+import org.hibernate.resource.jdbc.spi.StatementInspector;
 import org.hibernate.stat.Statistics;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
@@ -72,6 +75,12 @@ class RecurringLessonServiceIntegrationTest {
 
     @Autowired
     RecurringLessonOccurrenceService occurrenceService;
+
+    @Autowired
+    OfficialHolidaySyncService holidaySyncService;
+
+    @Autowired
+    StatementCounter statementCounter;
 
     @Autowired
     RecurringLessonRepository lessonRepository;
@@ -866,8 +875,8 @@ class RecurringLessonServiceIntegrationTest {
     }
 
     @Test
-    void lessonDetailUsesConstantQueriesAsParticipationCountGrows() {
-        // given: 같은 반복수업에 참여 중인 서로 다른 ACTIVE 학생 12명
+    void lessonDetailCountsOnlyItsFourQueriesWhenAnotherThreadReadsHolidaySyncStatus() throws Exception {
+        // given: 같은 반복수업에 참여 중인 ACTIVE 학생 12명과 별도 스레드에서 공휴일 상태를 조회할 실행기
         long lessonId = createLesson(
                 Set.of(DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
                 LocalTime.of(17, 0),
@@ -886,17 +895,30 @@ class RecurringLessonServiceIntegrationTest {
         participationRepository.flush();
         Statistics statistics = statistics();
         statistics.clear();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        RecurringLessonService.RecurringLessonDetail detail;
+        int queryCount;
+        long totalQueryCount;
 
-        // when: 수업 상세의 전체 참여 이력과 학생 정보를 조회
-        RecurringLessonService.RecurringLessonDetail detail = lessonService.findDetail(
-                lessonId
-        );
-        long queryCount = statistics.getPrepareStatementCount();
+        // when: 측정 구간 안에 다른 스레드의 실제 공휴일 조회를 완료한 뒤 현재 스레드에서 수업 상세를 조회
+        statementCounter.start();
+        try {
+            Future<?> holidayLookup = executor.submit(() -> holidaySyncService.findStatus(2026));
+            holidayLookup.get(10, TimeUnit.SECONDS);
+            detail = lessonService.findDetail(lessonId);
+            queryCount = statementCounter.count();
+            totalQueryCount = statistics.getPrepareStatementCount();
+        } finally {
+            statementCounter.stop();
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
 
-        // then: 학생 수와 관계없이 수업·참여·학생·후보를 고정 네 쿼리로 조회함
+        // then: 전체 통계에는 공휴일 조회가 추가되지만 수업·참여·학생·후보 조회는 현재 스레드의 네 쿼리로 유지
         assertThat(detail.participations()).hasSize(12);
         assertThat(detail.candidates()).isEmpty();
         assertThat(queryCount).isEqualTo(4);
+        assertThat(totalQueryCount).isGreaterThan(4);
     }
 
     @Test
@@ -1179,8 +1201,44 @@ class RecurringLessonServiceIntegrationTest {
         return entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
     }
 
+    private static final class StatementCounter implements StatementInspector {
+
+        private final ThreadLocal<Integer> statements = new ThreadLocal<>();
+
+        @Override
+        public String inspect(String sql) {
+            Integer count = statements.get();
+            if (count != null) {
+                statements.set(count + 1);
+            }
+            return sql;
+        }
+
+        void start() {
+            statements.set(0);
+        }
+
+        int count() {
+            return statements.get();
+        }
+
+        void stop() {
+            statements.remove();
+        }
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedClockConfiguration {
+
+        @Bean
+        StatementCounter statementCounter() {
+            return new StatementCounter();
+        }
+
+        @Bean
+        HibernatePropertiesCustomizer statementCounterCustomizer(StatementCounter counter) {
+            return properties -> properties.put(JdbcSettings.STATEMENT_INSPECTOR, counter);
+        }
 
         @Bean
         @Primary
