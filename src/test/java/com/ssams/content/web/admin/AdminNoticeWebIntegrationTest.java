@@ -248,8 +248,10 @@ class AdminNoticeWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        // then: 제목과 삭제 대상 확인은 남기고 비어 있는 본문·중복 경고 영역은 표시하지 않음
+        // then: 제목·수정·삭제와 삭제 대상 확인은 남기고 비어 있는 본문·중복 경고 영역은 표시하지 않음
         assertThat(html).contains("<h1>수업 휴강 안내</h1>",
+                        "href=\"" + LIST_PATH + "/" + notice.getId() + "/edit\"",
+                        "action=\"" + LIST_PATH + "/" + notice.getId() + "/delete\"",
                         "data-confirm-message=\"“수업 휴강 안내” 공지를 삭제할까요? 삭제 후 복구할 수 없습니다.\"")
                 .doesNotContain("notice-body-heading", "notice-body-empty", "notice-delete-help");
         assertThat(noticeRepository.existsById(notice.getId())).isTrue();
@@ -445,7 +447,7 @@ class AdminNoticeWebIntegrationTest {
         }
 
         // when: 첫 페이지·둘째 페이지·내용이 없는 셋째 페이지를 차례로 조회
-        // then: 10개와 1개로 나뉘고 양방향 링크가 있으며 초과 페이지는 no-store page 0으로 PRG
+        // then: 10개와 1개로 나뉘고 상세·페이지 링크만 제공하며 초과 페이지는 no-store page 0으로 PRG
         MvcResult firstPage = mockMvc.perform(
                         get(LIST_PATH).queryParam("page", "0").with(admin(admin)))
                 .andExpect(status().isOk())
@@ -460,6 +462,10 @@ class AdminNoticeWebIntegrationTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(LIST_PATH + "?page=0"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"));
+        assertThat(firstPage.getResponse().getContentAsString())
+                .containsPattern("href=\"/admin/notices/[0-9]+\"")
+                .doesNotContainPattern("href=\"/admin/notices/[0-9]+/edit\"")
+                .doesNotContainPattern("action=\"/admin/notices/[0-9]+/delete\"");
         assertThat(occurrences(
                 firstPage.getResponse().getContentAsString(),
                 "<article class=\"notice-admin-row\">"

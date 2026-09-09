@@ -41,7 +41,7 @@
 .admin-notice-page .notice-admin-row {
     min-width: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
 }
 
@@ -79,26 +79,6 @@
     align-items: center;
     gap: 7px;
     color: var(--admin-muted);
-    font-size: var(--font-size-caption);
-}
-
-.admin-notice-page .notice-admin-actions {
-    min-width: max-content;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 10px 12px;
-    border-left: 1px solid var(--admin-border);
-}
-
-.admin-notice-page .notice-admin-actions form {
-    display: flex;
-    margin: 0;
-}
-
-.admin-notice-page .notice-admin-actions .button {
-    min-height: var(--control-compact-size);
-    padding: 7px 12px;
     font-size: var(--font-size-caption);
 }
 
@@ -454,18 +434,6 @@
     margin-top: 18px;
 }
 
-@media (max-width: 900px) and (min-width: 768px) {
-    .admin-notice-page .notice-admin-row {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .admin-notice-page .notice-admin-actions {
-        justify-content: flex-end;
-        border-top: 1px solid var(--admin-border);
-        border-left: 0;
-    }
-}
-
 @media (max-width: 767px) {
     .admin-notice-page .notice-page-content {
         width: 100%;
@@ -482,19 +450,8 @@
         margin-top: 18px;
     }
 
-    .admin-notice-page .notice-admin-row {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
     .admin-notice-page .notice-admin-link {
         padding: 12px;
-    }
-
-    .admin-notice-page .notice-admin-actions {
-        justify-content: flex-end;
-        padding: 8px 10px;
-        border-top: 1px solid var(--admin-border);
-        border-left: 0;
     }
 
     .admin-notice-page .notice-form {

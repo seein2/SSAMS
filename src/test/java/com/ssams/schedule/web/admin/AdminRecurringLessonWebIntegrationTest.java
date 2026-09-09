@@ -222,17 +222,17 @@ class AdminRecurringLessonWebIntegrationTest {
                 .andExpect(view().name("schedule/admin/list"))
                 .andReturn();
 
-        // then: 두 수업을 시작일과 진행·종료 상태로 표시하고 진행 중 수업에만 종료 링크를 제공
+        // then: 두 수업의 시작일·진행 상태와 상세 링크를 표시하고 목록에는 관리 동작을 제공하지 않음
         assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .contains(
                         "href=\"" + LIST_PATH + "/" + active.getId() + "\"",
-                        "href=\"" + LIST_PATH + "/" + active.getId() + "/end\"",
                         "href=\"" + LIST_PATH + "/" + ended.getId() + "\"",
                         "수업 시작일",
                         ">진행 중</span>",
                         ">종료</span>"
                 )
                 .doesNotContain(
+                        "href=\"" + LIST_PATH + "/" + active.getId() + "/end\"",
                         "href=\"" + LIST_PATH + "/" + ended.getId() + "/end\"",
                         "/edit\""
                 );

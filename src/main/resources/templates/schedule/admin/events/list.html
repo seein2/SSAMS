@@ -4,7 +4,6 @@
     <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{scheduleEvent.list.title}">특별 일정 관리</title>
     <link rel="stylesheet" th:href="@{/css/admin-schedule.css}">
-    <script defer th:src="@{/js/form-submission.js}"></script>
 </head>
 <body class="app-layout admin-app-page admin-schedule-page">
 <div th:replace="~{fragments/app-header :: appHeader('/admin/schedule/events', false, 'lesson-management', null)}"></div>
@@ -36,20 +35,6 @@
                                   th:text="#{scheduleEvent.targetScope.__${event.targetScope}__}">전체 학생</span>
                         </span>
                     </a>
-                    <div class="schedule-list-actions">
-                        <a class="button secondary" th:if="${event.editable}"
-                           th:href="@{/admin/schedule/events/{id}/edit(id=${event.id})}"
-                           th:attr="aria-label=${#messages.msg('scheduleEvent.list.edit') + ' · ' + event.title}"
-                           th:text="#{scheduleEvent.list.edit}">수정</a>
-                        <form th:action="@{/admin/schedule/events/{id}/hide(id=${event.id})}"
-                              method="post" data-submit-once
-                              th:attr="data-confirm-message=#{scheduleEvent.detail.hideConfirm(${event.title})}">
-                            <input type="hidden" name="returnToList" value="true">
-                            <button class="button danger" type="submit"
-                                    th:attr="aria-label=${#messages.msg('scheduleEvent.list.delete') + ' · ' + event.title}"
-                                    th:text="#{scheduleEvent.list.delete}">삭제</button>
-                        </form>
-                    </div>
                 </article>
             </li>
         </ul>
