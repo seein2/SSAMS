@@ -147,6 +147,8 @@
                 },
                 onHide: () => eventDates.setAttribute('aria-expanded', 'false')
             });
+            // 달력 초기화에 성공한 경우에만 가상 키보드를 숨겨 수동 입력 대체 경로를 유지한다.
+            eventDates.inputMode = 'none';
             eventDates.setAttribute('aria-haspopup', 'dialog');
             eventDates.setAttribute('aria-expanded', 'false');
 
