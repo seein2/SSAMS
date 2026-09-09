@@ -10,6 +10,13 @@ build/
 !.env.example
 .DS_Store
 
+# 개인 백업 설정과 SSAMS DB 덤프는 암호화 여부와 관계없이 커밋하지 않는다.
+backup.conf
+backup-*.conf
+ssams-*.sql
+ssams-*.sql.gz*
+ssams-*.sql.gpg*
+
 ### STS ###
 .apt_generated
 .classpath

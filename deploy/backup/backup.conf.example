@@ -1,0 +1,14 @@
+# 단순 KEY=VALUE 형식입니다. 따옴표, ~, $HOME, 명령어 치환은 사용하지 않습니다.
+# 실제 설정 파일은 저장소 밖에 보관하세요. DB 암호와 백업 암호는 적지 않습니다.
+ENVIRONMENT=test
+SSH_HOST=ubuntu@your-server.example
+SSH_PORT=22
+# SSH 설정/에이전트로 접속할 수 있으면 비워 둡니다. 아니면 키 파일의 절대 경로입니다.
+SSH_IDENTITY_FILE=
+REMOTE_ENV_FILE=/home/ubuntu/.config/ssams/deploy.env
+REMOTE_COMPOSE_FILE=/home/ubuntu/SSAMS/compose.prod.yaml
+COMPOSE_PROJECT=ssams
+MYSQL_SERVICE=mysql
+EXPECTED_DATABASE=ssams
+# YOUR_MAC_USER를 실제 Mac 사용자 이름으로 바꾸거나 원하는 절대 경로를 적으세요.
+BACKUP_DIR=/Users/YOUR_MAC_USER/SSAMS-backups
