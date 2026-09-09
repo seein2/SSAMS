@@ -451,7 +451,7 @@ class RecurringLessonAttendanceServiceIntegrationTest {
         // given: 오늘 참여 학생이 있는 계산 수업과 오늘 시설 휴관
         RecurringLesson lesson = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(17, 0));
         enroll(lesson, saveChild("휴관 학생"), TODAY, null);
-        closureService.createCustom(TODAY, "시설 점검");
+        closureService.createCustom(List.of(TODAY), "시설 점검");
 
         // when: 휴관일의 직원 홈 출석 요약을 조회
         RecurringLessonAttendanceService.AttendanceDay result = attendanceService.findToday();
@@ -664,7 +664,7 @@ class RecurringLessonAttendanceServiceIntegrationTest {
         enroll(lesson, child, TODAY.minusWeeks(1), null);
         LocalDate cancelledDate = TODAY.minusWeeks(1);
         occurrenceService.cancel(lesson.getId(), cancelledDate);
-        closureService.createCustom(TODAY, "시설 점검");
+        closureService.createCustom(List.of(TODAY), "시설 점검");
 
         // when: 휴강 회차와 휴관일 회차에 각각 출석 저장을 요청
         // then: 두 요청 모두 출석 불가로 거부하고 출석 행을 만들지 않음

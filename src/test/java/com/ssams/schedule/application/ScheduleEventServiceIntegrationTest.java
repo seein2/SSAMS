@@ -13,6 +13,7 @@ import com.ssams.child.repository.ChildRepository;
 import com.ssams.schedule.application.ScheduleEventService.CreateCommand;
 import com.ssams.schedule.application.ScheduleEventService.EventDetail;
 import com.ssams.schedule.application.ScheduleEventService.EventSummary;
+import com.ssams.schedule.domain.FacilityClosure;
 import com.ssams.schedule.domain.ScheduleEvent;
 import com.ssams.schedule.domain.ScheduleEvent.TargetScope;
 import com.ssams.schedule.repository.ScheduleEventRepository;
@@ -149,8 +150,8 @@ class ScheduleEventServiceIntegrationTest {
         // given: 휴관일 두 개 중 첫 날짜만 확인한 일괄 등록
         LocalDate first = TODAY.plusDays(1);
         LocalDate second = TODAY.plusDays(3);
-        closureService.createCustom(first, "첫 시설 점검");
-        closureService.createCustom(second, "둘째 시설 점검");
+        closureService.createCustom(List.of(first), "첫 시설 점검");
+        closureService.createCustom(List.of(second), "둘째 시설 점검");
         List<LocalDate> dates = List.of(second, first);
 
         // when: 한 휴관일의 확인을 누락한 뒤 두 날짜를 모두 확인해 재시도
@@ -169,8 +170,8 @@ class ScheduleEventServiceIntegrationTest {
         // given: 이전에 확인한 휴관일 대신 다른 휴관일로 날짜 선택을 변경한 요청
         LocalDate oldDate = TODAY.plusDays(1);
         LocalDate newDate = TODAY.plusDays(3);
-        closureService.createCustom(oldDate, "이전 휴관");
-        closureService.createCustom(newDate, "변경 후 휴관");
+        closureService.createCustom(List.of(oldDate), "이전 휴관");
+        closureService.createCustom(List.of(newDate), "변경 후 휴관");
         CreateCommand command = createCommand(List.of(newDate), List.of(oldDate));
 
         // when: 변경 전 날짜의 휴관 확인으로 새 날짜를 등록
@@ -647,7 +648,7 @@ class ScheduleEventServiceIntegrationTest {
     void closureEventRequiresConfirmationForTheSameDateAndRemainsVisible() {
         // given: 미래 자체 휴관일과 해당 날짜에 등록하려는 전체 학생 일정
         LocalDate closureDate = TODAY.plusDays(1);
-        closureService.createCustom(closureDate, "시설 점검");
+        closureService.createCustom(List.of(closureDate), "시설 점검");
         CreateCommand unconfirmed = createCommand(
                 "외부 대회",
                 closureDate,
@@ -696,7 +697,7 @@ class ScheduleEventServiceIntegrationTest {
                 LocalTime.of(15, 0),
                 TargetScope.ALL
         ));
-        closureService.createCustom(closureDate, "긴급 보수");
+        closureService.createCustom(List.of(closureDate), "긴급 보수");
 
         // when: 휴관일 확인 없이 일정 날짜를 옮긴 뒤 같은 날짜를 명시적으로 확인해 재시도
         assertClosureConfirmationRequired(() -> eventService.update(eventId, command(
@@ -743,7 +744,12 @@ class ScheduleEventServiceIntegrationTest {
                 closureDate,
                 LocalTime.of(18, 0)
         );
-        long closureId = closureService.createCustom(closureDate, "시설 점검");
+        closureService.createCustom(List.of(closureDate), "시설 점검");
+        long closureId = closureService.findActiveOn(closureDate).stream()
+                .filter(closure -> closure.source() == FacilityClosure.Source.CUSTOM)
+                .findFirst()
+                .orElseThrow()
+                .id();
         long eventId = createEvent(new CreateCommand(
                 "외부 대회",
                 List.of(closureDate),

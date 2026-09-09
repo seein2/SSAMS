@@ -4,8 +4,11 @@
     <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{scheduleCalendar.closure.heading}">휴관일 관리</title>
     <link rel="stylesheet" th:href="@{/css/schedule-calendar.css}">
+    <link rel="stylesheet" th:href="@{/css/vendor/air-datepicker-3.5.3/air-datepicker.css}">
     <link rel="stylesheet" th:href="@{/css/admin-schedule.css}">
     <script defer th:src="@{/js/form-submission.js}"></script>
+    <script defer th:src="@{/js/vendor/air-datepicker-3.5.3/air-datepicker.js}"></script>
+    <script defer th:src="@{/js/schedule/event-form.js}"></script>
 </head>
 <body class="app-layout admin-app-page admin-schedule-page">
 <div th:replace="~{fragments/app-header :: appHeader(${scheduleClosureReturnTo}, false, 'lesson-management', null)}"></div>
@@ -37,13 +40,20 @@
               th:object="${customClosureForm}" data-submit-once>
             <input type="hidden" name="returnDate" th:value="${closureMonth.focusDate}">
             <div>
-                <label for="closureDate" th:text="#{scheduleCalendar.closure.date}">날짜</label>
-                <input id="closureDate" type="date" th:field="*{closureDate}"
-                       min="1000-01-01" max="9999-12-31" required
-                       th:attr="aria-invalid=${#fields.hasErrors('closureDate')} ? 'true' : null,
-                                aria-describedby=${#fields.hasErrors('closureDate')} ? 'closureDate-error' : null">
-                <p id="closureDate-error" class="field-error" th:if="${#fields.hasErrors('closureDate')}"
-                   th:errors="*{closureDate}"></p>
+                <label for="closureDates" th:text="#{scheduleEvent.dates.label}">날짜 (여러 날짜 선택 가능)</label>
+                <input id="closureDates" type="text" th:field="*{closureDates}" required maxlength="1200"
+                       data-closure-dates autocomplete="off" spellcheck="false"
+                       th:attr="aria-invalid=${#fields.hasErrors('closureDates')} ? 'true' : null,
+                                aria-describedby=${#fields.hasErrors('closureDates')} ? 'closureDates-error' : null,
+                                data-done-label=#{scheduleEvent.dates.done},
+                                data-clear-label=#{scheduleEvent.dates.clear},
+                                data-limit-message=#{validation.customClosure.dates.size},
+                                data-invalid-message=#{validation.customClosure.dates.invalid},
+                                data-calendar-label=#{scheduleCalendar.closure.datesCalendar},
+                                data-prev-label=#{scheduleEvent.dates.previous},
+                                data-next-label=#{scheduleEvent.dates.next}">
+                <p id="closureDates-error" class="field-error" th:if="${#fields.hasErrors('closureDates')}"
+                   th:errors="*{closureDates}"></p>
             </div>
             <div>
                 <label for="closureName" th:text="#{scheduleCalendar.closure.name}">휴관 사유</label>
@@ -55,6 +65,17 @@
             </div>
             <button class="button primary" type="submit"
                     th:text="#{scheduleCalendar.closure.add}">휴관일 등록</button>
+            <div class="event-dates-summary">
+                <p class="event-selected-count" aria-live="polite" aria-atomic="true">
+                    <strong data-selected-date-count th:text="${#lists.size(selectedClosureDates)}">0</strong>
+                    <span th:text="#{scheduleEvent.dates.countSuffix}">일 선택</span>
+                </p>
+                <ul class="event-selected-dates" data-selected-date-list>
+                    <li th:each="selectedDate : ${selectedClosureDates}" th:text="${selectedDate}">2026-10-01</li>
+                </ul>
+                <p class="field-error" data-date-selection-status role="status"></p>
+                <p class="visually-hidden" data-date-focus-status role="status"></p>
+            </div>
         </form>
 
         <p class="field-help" th:text="#{scheduleCalendar.closure.officialReadOnly}">대한민국 공휴일은 자동으로 반영되며 이 화면에서 수정할 수 없습니다.</p>

@@ -739,7 +739,7 @@
 
 .admin-schedule-page .calendar-closure-create-form {
     display: grid;
-    grid-template-columns: minmax(160px, 0.75fr) minmax(220px, 1.5fr) auto;
+    grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) auto;
     gap: 12px;
     align-items: end;
     margin-top: 18px;
@@ -751,7 +751,12 @@
 
 .admin-schedule-page .calendar-closure-create-form > div {
     display: grid;
+    min-width: 0;
     gap: 7px;
+}
+
+.admin-schedule-page .calendar-closure-create-form > .event-dates-summary {
+    grid-column: 1 / -1;
 }
 
 .admin-schedule-page .calendar-closure-list {

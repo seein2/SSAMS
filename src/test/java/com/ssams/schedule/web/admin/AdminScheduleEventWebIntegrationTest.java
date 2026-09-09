@@ -261,7 +261,7 @@ class AdminScheduleEventWebIntegrationTest {
                 .andExpect(content().string(not(containsString(
                         "data-closure-confirmation-panel"
                 ))));
-        closureService.createCustom(FUTURE_DATE, "구청 시설 점검");
+        closureService.createCustom(List.of(FUTURE_DATE), "구청 시설 점검");
 
         // when: 열린 화면에서 확인 없이 저장한 뒤 서버가 보여 준 같은 날짜를 확인해 재요청
         mockMvc.perform(validCreateRequest().with(admin()).with(csrf()))
@@ -596,8 +596,8 @@ class AdminScheduleEventWebIntegrationTest {
     @Test
     void everySelectedClosureRequiresItsOwnConfirmationBeforeBatchSave() throws Exception {
         // given: 서로 다른 사유의 휴관일 두 날짜
-        closureService.createCustom(FUTURE_DATE, "시설 점검");
-        closureService.createCustom(FUTURE_DATE.plusDays(1), "임시 휴관");
+        closureService.createCustom(List.of(FUTURE_DATE), "시설 점검");
+        closureService.createCustom(List.of(FUTURE_DATE.plusDays(1)), "임시 휴관");
 
         // when: 첫 날짜만 확인하면 두 휴관일을 다시 보여 주고 두 날짜를 모두 확인해 재제출
         mockMvc.perform(batchClosureRequest().with(admin()).with(csrf())

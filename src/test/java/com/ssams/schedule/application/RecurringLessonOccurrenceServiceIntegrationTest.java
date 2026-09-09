@@ -7,6 +7,7 @@ import com.ssams.child.domain.Child;
 import com.ssams.child.repository.ChildRepository;
 import com.ssams.schedule.application.RecurringLessonOccurrenceService.AdminLessonOccurrence;
 import com.ssams.schedule.application.RecurringLessonOccurrenceService.LessonOccurrence;
+import com.ssams.schedule.domain.FacilityClosure;
 import com.ssams.schedule.domain.RecurringLesson;
 import com.ssams.schedule.domain.RecurringLessonAttendance;
 import com.ssams.schedule.domain.RecurringLessonOccurrence;
@@ -483,11 +484,11 @@ class RecurringLessonOccurrenceServiceIntegrationTest {
         LocalDate normalClosureDate = LocalDate.of(2026, 9, 10);
         LocalDate changedClosureDate = LocalDate.of(2026, 9, 17);
         LocalDate cancelledDate = LocalDate.of(2026, 9, 24);
-        long normalClosureId = closureService.createCustom(
+        long normalClosureId = createCustomClosure(
                 normalClosureDate,
                 "정기 점검"
         );
-        long changedClosureId = closureService.createCustom(
+        long changedClosureId = createCustomClosure(
                 changedClosureDate,
                 "수질 점검"
         );
@@ -581,6 +582,15 @@ class RecurringLessonOccurrenceServiceIntegrationTest {
                     assertThat(occurrence.lessonDate()).isEqualTo(sunday);
                     assertThat(occurrence.startTime()).isEqualTo(LocalTime.of(10, 0));
                 });
+    }
+
+    private long createCustomClosure(LocalDate date, String name) {
+        closureService.createCustom(List.of(date), name);
+        return closureService.findActiveOn(date).stream()
+                .filter(closure -> closure.source() == FacilityClosure.Source.CUSTOM)
+                .findFirst()
+                .orElseThrow()
+                .id();
     }
 
     private long createLesson(

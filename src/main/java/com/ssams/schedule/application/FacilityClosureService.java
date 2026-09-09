@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.DUPLICATE_CUSTOM_DATE;
@@ -16,6 +17,8 @@ import static com.ssams.schedule.application.ScheduleValidationException.Reason.
 @Service
 public class FacilityClosureService {
 
+    public static final int MAX_CLOSURE_DATES = 100;
+
     private final FacilityClosureRepository closureRepository;
 
     public FacilityClosureService(FacilityClosureRepository closureRepository) {
@@ -23,23 +26,37 @@ public class FacilityClosureService {
     }
 
     @Transactional
-    public long createCustom(LocalDate closureDate, String name) {
-        LocalDate requiredDate = requireDate(closureDate);
-        String normalizedName = normalizeName(name);
-        FacilityClosure existing = closureRepository.findBySourceAndDateForUpdate(
-                FacilityClosure.Source.CUSTOM,
-                requiredDate
-        ).orElse(null);
-        if (existing != null) {
-            if (existing.isActive()) {
-                throw new ScheduleValidationException(DUPLICATE_CUSTOM_DATE);
-            }
-            existing.changeCustom(requiredDate, normalizedName);
-            return existing.getId();
+    public int createCustom(List<LocalDate> closureDates, String name) {
+        if (closureDates == null || closureDates.isEmpty()) {
+            throw new ScheduleValidationException(INVALID_DATE);
         }
-        return closureRepository.save(
-                FacilityClosure.createCustom(requiredDate, normalizedName)
-        ).getId();
+        List<LocalDate> requiredDates = closureDates.stream()
+                .map(FacilityClosureService::requireDate)
+                .distinct()
+                .sorted()
+                .toList();
+        if (requiredDates.size() > MAX_CLOSURE_DATES) {
+            throw new ScheduleValidationException(INVALID_DATE);
+        }
+        String normalizedName = normalizeName(name);
+        List<FacilityClosure> closures = new ArrayList<>();
+        for (LocalDate requiredDate : requiredDates) {
+            FacilityClosure existing = closureRepository.findBySourceAndDateForUpdate(
+                    FacilityClosure.Source.CUSTOM,
+                    requiredDate
+            ).orElse(null);
+            if (existing == null) {
+                closures.add(FacilityClosure.createCustom(requiredDate, normalizedName));
+            } else {
+                if (existing.isActive()) {
+                    throw new ScheduleValidationException(DUPLICATE_CUSTOM_DATE, requiredDate);
+                }
+                existing.changeCustom(requiredDate, normalizedName);
+                closures.add(existing);
+            }
+        }
+        closureRepository.saveAll(closures);
+        return closures.size();
     }
 
     @Transactional
