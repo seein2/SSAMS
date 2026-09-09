@@ -11,8 +11,8 @@ import com.ssams.content.domain.Notice;
 import com.ssams.schedule.application.AttendanceState;
 import com.ssams.schedule.application.RecurringLessonCommand;
 import com.ssams.schedule.application.RecurringLessonService;
-import com.ssams.schedule.application.ScheduleEventCommand;
 import com.ssams.schedule.application.ScheduleEventService;
+import com.ssams.schedule.application.ScheduleEventService.CreateCommand;
 import com.ssams.schedule.domain.RecurringLessonAttendance;
 import com.ssams.schedule.domain.ScheduleEvent;
 import com.ssams.schedule.repository.RecurringLessonAttendanceRepository;
@@ -132,12 +132,10 @@ class ParentScheduleHttpIntegrationTest {
         HttpClient adminClient = login(admin);
         HttpClient parentClient = login(parent);
         long lessonId = createThursdayFridayLesson(adminClient);
-        long allEventId = events.create(new ScheduleEventCommand(
-                "신규 학생도 참여하는 기존 전체 일정", TODAY, LocalTime.of(16, 0),
-                ScheduleEvent.TargetScope.ALL, List.of()));
-        events.create(new ScheduleEventCommand(
-                "기존 학생에게만 보이는 선택 일정", TODAY, LocalTime.of(15, 0),
-                ScheduleEvent.TargetScope.SELECTED, List.of(selected.getId())));
+        long allEventId = createEvent("신규 학생도 참여하는 기존 전체 일정", LocalTime.of(16, 0),
+                ScheduleEvent.TargetScope.ALL);
+        createEvent("기존 학생에게만 보이는 선택 일정", LocalTime.of(15, 0),
+                ScheduleEvent.TargetScope.SELECTED, selected.getId());
         long allNoticeId = notices.create(admin.getId(), new NoticeCommand(
                 "등록 전 게시한 전체 공지", "신규 학생에게도 공개할 본문", Notice.Audience.ALL,
                 List.of(), false));
@@ -211,8 +209,8 @@ class ParentScheduleHttpIntegrationTest {
                 Set.of(DayOfWeek.THURSDAY), LocalTime.of(17, 0), TODAY.minusWeeks(1)));
         lessons.enroll(lessonId, selected.getId(), TODAY);
         lessons.enroll(lessonId, foreignChild.getId(), TODAY);
-        events.create(new ScheduleEventCommand("출석을 입력하지 않는 개별 일정", TODAY,
-                LocalTime.of(19, 0), ScheduleEvent.TargetScope.SELECTED, List.of(selected.getId())));
+        createEvent("출석을 입력하지 않는 개별 일정", LocalTime.of(19, 0),
+                ScheduleEvent.TargetScope.SELECTED, selected.getId());
 
         // when: 첫 역할이 출석, 다른 역할이 결석, 첫 역할이 미입력으로 실제 POST하고 매번 학부모가 재조회
         saveAttendance(firstWriter, lessonId, AttendanceState.PRESENT);
@@ -280,6 +278,13 @@ class ParentScheduleHttpIntegrationTest {
         assertThat(response.statusCode()).isEqualTo(200);
         assertSensitiveHeaders(response);
         return response;
+    }
+
+    private long createEvent(String title, LocalTime startTime,
+                             ScheduleEvent.TargetScope targetScope, Long... childIds) {
+        events.create(new CreateCommand(title,
+                List.of(TODAY), startTime, targetScope, List.of(childIds), List.of()));
+        return jdbc.queryForObject("SELECT MAX(id) FROM schedule_event", Long.class);
     }
 
     private HttpClient login(AppUser account) throws Exception {

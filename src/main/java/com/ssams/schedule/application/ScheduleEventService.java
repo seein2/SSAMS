@@ -18,7 +18,9 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -37,6 +39,8 @@ import static com.ssams.schedule.application.ScheduleValidationException.Reason.
 
 @Service
 public class ScheduleEventService {
+
+    public static final int MAX_EVENT_DATES = 100;
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Seoul");
     private static final long MAX_QUERY_DAYS = 366;
@@ -59,13 +63,40 @@ public class ScheduleEventService {
     }
 
     @Transactional
-    public long create(ScheduleEventCommand command) {
+    public int create(CreateCommand command) {
         Instant now = clock.instant();
-        ValidatedInput input = validateInput(command, now);
-        requireClosureConfirmation(command);
-        Set<Long> selectedChildIds = targetsForCreate(input);
-        ScheduleEvent event = createEvent(input, selectedChildIds);
-        return eventRepository.save(event).getId();
+        List<ScheduleEventCommand> commands = commandsForDates(command);
+        List<ValidatedInput> inputs = commands.stream()
+                .map(input -> validateInput(input, now))
+                .toList();
+        ValidatedInput sharedInput = inputs.getFirst();
+        if ((sharedInput.targetScope() == TargetScope.ALL && !sharedInput.requestedChildIds().isEmpty())
+                || (sharedInput.targetScope() == TargetScope.SELECTED && sharedInput.requestedChildIds().isEmpty())) {
+            throw new ScheduleValidationException(INVALID_EVENT_TARGETS);
+        }
+        // 서로 다른 요청도 날짜와 학생을 같은 순서로 잠근다.
+        commands.forEach(this::requireClosureConfirmation);
+        lockAndRequireActive(sharedInput.requestedChildIds());
+        List<ScheduleEvent> events = inputs.stream()
+                .map(ScheduleEventService::createEvent)
+                .toList();
+        eventRepository.saveAll(events);
+        return events.size();
+    }
+
+    private static List<ScheduleEventCommand> commandsForDates(CreateCommand command) {
+        if (command == null
+                || command.eventDates() == null || command.eventDates().isEmpty()
+                || command.eventDates().size() > MAX_EVENT_DATES
+                || command.eventDates().contains(null)) {
+            throw new ScheduleValidationException(INVALID_EVENT);
+        }
+        return command.eventDates().stream().distinct().sorted()
+                .map(date -> new ScheduleEventCommand(
+                        command.title(), date, command.startTime(), command.targetScope(),
+                        command.selectedChildIds(), command.closureConfirmedDates().contains(date), date
+                ))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -215,20 +246,6 @@ public class ScheduleEventService {
         }
     }
 
-    private Set<Long> targetsForCreate(ValidatedInput input) {
-        if (input.targetScope() == TargetScope.ALL) {
-            if (!input.requestedChildIds().isEmpty()) {
-                throw new ScheduleValidationException(INVALID_EVENT_TARGETS);
-            }
-            return Set.of();
-        }
-        if (input.requestedChildIds().isEmpty()) {
-            throw new ScheduleValidationException(INVALID_EVENT_TARGETS);
-        }
-        lockAndRequireActive(input.requestedChildIds());
-        return new LinkedHashSet<>(input.requestedChildIds());
-    }
-
     private Set<Long> targetsForUpdate(ScheduleEvent event, ValidatedInput input) {
         if (input.targetScope() == TargetScope.ALL) {
             if (!input.requestedChildIds().isEmpty()) {
@@ -364,16 +381,13 @@ public class ScheduleEventService {
         return List.copyOf(distinct);
     }
 
-    private static ScheduleEvent createEvent(
-            ValidatedInput input,
-            Collection<Long> selectedChildIds
-    ) {
+    private static ScheduleEvent createEvent(ValidatedInput input) {
         try {
             return ScheduleEvent.create(
                     input.title(),
                     input.targetScope(),
                     input.startAt(),
-                    selectedChildIds
+                    input.requestedChildIds()
             );
         } catch (IllegalArgumentException | NullPointerException exception) {
             throw new ScheduleValidationException(INVALID_EVENT);
@@ -441,6 +455,29 @@ public class ScheduleEventService {
     }
 
     private record BusinessRange(Instant fromInclusive, Instant toExclusive) {
+    }
+
+    public record CreateCommand(
+            String title,
+            List<LocalDate> eventDates,
+            LocalTime startTime,
+            TargetScope targetScope,
+            List<Long> selectedChildIds,
+            List<LocalDate> closureConfirmedDates
+    ) {
+        public CreateCommand {
+            eventDates = eventDates == null ? null
+                    : Collections.unmodifiableList(new ArrayList<>(eventDates));
+            selectedChildIds = selectedChildIds == null ? List.of()
+                    : Collections.unmodifiableList(new ArrayList<>(selectedChildIds));
+            closureConfirmedDates = closureConfirmedDates == null ? List.of()
+                    : Collections.unmodifiableList(new ArrayList<>(closureConfirmedDates));
+        }
+
+        @Override
+        public String toString() {
+            return "ScheduleEventCreateCommand{request=[REDACTED]}";
+        }
     }
 
     public record EventSummary(

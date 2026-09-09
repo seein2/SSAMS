@@ -9,8 +9,8 @@ import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.repository.ChildRepository;
 import com.ssams.schedule.application.FacilityClosureService;
-import com.ssams.schedule.application.ScheduleEventCommand;
 import com.ssams.schedule.application.ScheduleEventService;
+import com.ssams.schedule.application.ScheduleEventService.CreateCommand;
 import com.ssams.schedule.domain.ScheduleEvent;
 import com.ssams.schedule.repository.ScheduleEventRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,7 +48,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -185,13 +184,11 @@ class AdminScheduleEventWebIntegrationTest {
                 )))
                 .andExpect(content().string(not(containsString("name=\"type\""))))
                 .andExpect(content().string(containsString(
-                        "id=\"eventDate\" type=\"date\" min=\"1000-01-01\" "
-                                + "max=\"9999-12-31\" required "
-                                + "name=\"eventDate\" value=\"2026-09-15\""
+                        "name=\"eventDates\" value=\"2026-09-15\""
                 )))
                 .andExpect(content().string(containsString(
                         "name=\"returnTo\" "
-                                + "value=\"/admin/schedule/events/new?date=2026-09-15\""
+                                + "value=\"/admin/schedule/events/new\""
                 )))
                 .andExpect(content().string(containsString("data-event-target-list")))
                 .andExpect(content().string(containsString("data-select-all-targets")))
@@ -221,11 +218,11 @@ class AdminScheduleEventWebIntegrationTest {
                         .with(admin())
                         .with(csrf())
                         .param("title", "  구청장배 수영 대회  ")
-                        .param("eventDate", "2026-09-11")
+                        .param("eventDates", "2026-09-11")
                         .param("startTime", "18:30")
                         .param("targetScope", "ALL"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern(LIST_PATH + "/*"));
+                .andExpect(redirectedUrl(LIST_PATH));
         ScheduleEvent stored = eventRepository.findAll().getFirst();
 
         // then: UTC start_at과 정리된 제목으로 저장하고 목록·상세에는 같은 KST 값을 노출
@@ -278,17 +275,16 @@ class AdminScheduleEventWebIntegrationTest {
                         "data-closure-confirmation-panel"
                 )))
                 .andExpect(content().string(containsString(
-                        "name=\"closureConfirmedDate\" value=\"2026-09-11\""
+                        "data-closure-date=\"2026-09-11\""
                 )));
         assertThat(eventRepository.count()).isZero();
 
         mockMvc.perform(validCreateRequest()
                         .with(admin())
                         .with(csrf())
-                        .param("closureConfirmed", "true")
-                        .param("closureConfirmedDate", FUTURE_DATE.toString()))
+                        .param("closureConfirmedDates", FUTURE_DATE.toString()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern(LIST_PATH + "/*"));
+                .andExpect(redirectedUrl(LIST_PATH));
 
         // then: 최초 요청은 저장하지 않고 정확한 휴관일 확인이 포함된 일정 한 건만 등록
         assertThat(eventRepository.count()).isEqualTo(1);
@@ -306,18 +302,18 @@ class AdminScheduleEventWebIntegrationTest {
                         .with(admin())
                         .with(csrf())
                         .param("title", "유효한 일정")
-                        .param("eventDate", "not-a-date")
+                        .param("eventDates", "not-a-date")
                         .param("startTime", "17:00")
                         .param("targetScope", "ALL"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("schedule/admin/events/new"))
-                .andExpect(content().string(containsString("특별 일정 날짜를 다시 입력")))
+                .andExpect(content().string(containsString("날짜를 YYYY-MM-DD 형식으로 쉼표로 구분해 입력")))
                 .andExpect(content().string(not(containsString("Failed to convert"))));
         mockMvc.perform(post(LIST_PATH)
                         .with(admin())
                         .with(csrf())
                         .param("title", "   ")
-                        .param("eventDate", "2026-09-11")
+                        .param("eventDates", "2026-09-11")
                         .param("startTime", "17:00")
                         .param("targetScope", "ALL"))
                 .andExpect(status().isOk())
@@ -327,7 +323,7 @@ class AdminScheduleEventWebIntegrationTest {
                         .with(admin())
                         .with(csrf())
                         .param("title", "대상 없는 일정")
-                        .param("eventDate", "2026-09-11")
+                        .param("eventDates", "2026-09-11")
                         .param("startTime", "17:00")
                         .param("targetScope", "SELECTED"))
                 .andExpect(status().isOk())
@@ -337,7 +333,7 @@ class AdminScheduleEventWebIntegrationTest {
                         .with(admin())
                         .with(csrf())
                         .param("title", "중복 대상 일정")
-                        .param("eventDate", "2026-09-11")
+                        .param("eventDates", "2026-09-11")
                         .param("startTime", "17:00")
                         .param("targetScope", "SELECTED")
                         .param(
@@ -497,13 +493,13 @@ class AdminScheduleEventWebIntegrationTest {
         // given: 같은 선택 대상이 있는 미래 기타 일정과 이미 시작된 기타 일정
         Child child = saveChild("숨김 이력 대상", ChildStatus.ACTIVE);
         long futureEventId = createSelectedEvent("미래 숨김 일정", child.getId());
-        long startedEventId = eventService.create(command(
+        long startedEventId = createEvent(
                 "시작 후 숨김 일정",
                 LocalDate.of(2026, 9, 12),
                 LocalTime.of(17, 0),
                 ScheduleEvent.TargetScope.SELECTED,
                 child.getId()
-        ));
+        );
         setEventStartAt(startedEventId, "2026-09-10 00:00:00.000000");
 
         // when: ADMIN이 시작 전·후 두 일정을 모두 삭제 동작으로 숨김
@@ -544,10 +540,92 @@ class AdminScheduleEventWebIntegrationTest {
                 .andExpect(view().name("error/404"));
     }
 
+    @Test
+    void multipleDatesShareTargetsAndDuplicateDatesAreSavedOnce() throws Exception {
+        // given: 두 달에 걸친 날짜와 중복 날짜, 공통 대상 학생을 담은 등록 요청
+        Child child = saveChild("다중 일정 대상", ChildStatus.ACTIVE);
+
+        // when: 같은 날짜가 중복 포함된 다중 날짜 요청을 제출
+        mockMvc.perform(post(LIST_PATH).with(admin()).with(csrf())
+                        .param("title", "공통 보충 수업")
+                        .param("eventDates", "2026-10-04, 2026-09-11, 2026-09-11")
+                        .param("startTime", "18:30")
+                        .param("targetScope", "SELECTED")
+                        .param("selectedChildIds", child.getId().toString()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(LIST_PATH))
+                .andExpect(flash().attribute("scheduleEventSuccess", "특별 일정 2개를 등록했습니다."));
+
+        // then: 중복 날짜를 합친 일정 두 건에 같은 제목·시각·대상을 저장
+        assertThat(eventRepository.findAll()).hasSize(2).allSatisfy(event -> {
+            assertThat(event.getTitle()).isEqualTo("공통 보충 수업");
+            assertThat(targetIds(event.getId())).containsExactly(child.getId());
+        });
+        assertThat(eventRepository.findAll()).extracting(ScheduleEvent::getStartAt)
+                .containsExactlyInAnyOrder(Instant.parse("2026-09-11T09:30:00Z"),
+                        Instant.parse("2026-10-04T09:30:00Z"));
+    }
+
+    @Test
+    void malformedDateRetainsAllInputsAndDoesNotPartiallySave() throws Exception {
+        // given: 유효한 날짜와 존재하지 않는 날짜, 선택 학생이 함께 입력된 폼
+        Child child = saveChild("입력 보존 대상", ChildStatus.ACTIVE);
+
+        // when: 잘못된 날짜가 포함된 다중 등록 요청을 제출
+        var result = mockMvc.perform(post(LIST_PATH).with(admin()).with(csrf())
+                        .param("title", "보존할 제목")
+                        .param("eventDates", "2026-09-11, 2026-02-30")
+                        .param("startTime", "18:30")
+                        .param("targetScope", "SELECTED")
+                        .param("selectedChildIds", child.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("schedule/admin/events/new"))
+                .andExpect(content().string(containsString("2026-09-11, 2026-02-30")))
+                .andExpect(content().string(containsString("날짜를 YYYY-MM-DD 형식으로 쉼표로 구분해 입력")))
+                .andReturn();
+
+        // then: 일부 일정도 저장하지 않고 날짜 원문·제목·시각·학생을 유지
+        ScheduleEventForm.Create form = (ScheduleEventForm.Create) result.getModelAndView()
+                .getModel().get("scheduleEventForm");
+        assertThat(eventRepository.count()).isZero();
+        assertThat(form.getTitle()).isEqualTo("보존할 제목");
+        assertThat(form.getStartTime()).isEqualTo(LocalTime.of(18, 30));
+        assertThat(form.getSelectedChildIds()).containsExactly(child.getId());
+    }
+
+    @Test
+    void everySelectedClosureRequiresItsOwnConfirmationBeforeBatchSave() throws Exception {
+        // given: 서로 다른 사유의 휴관일 두 날짜
+        closureService.createCustom(FUTURE_DATE, "시설 점검");
+        closureService.createCustom(FUTURE_DATE.plusDays(1), "임시 휴관");
+
+        // when: 첫 날짜만 확인하면 두 휴관일을 다시 보여 주고 두 날짜를 모두 확인해 재제출
+        mockMvc.perform(batchClosureRequest().with(admin()).with(csrf())
+                        .param("closureConfirmedDates", FUTURE_DATE.toString()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("시설 점검")))
+                .andExpect(content().string(containsString("임시 휴관")));
+        assertThat(eventRepository.count()).isZero();
+        mockMvc.perform(batchClosureRequest().with(admin()).with(csrf())
+                        .param("closureConfirmedDates", FUTURE_DATE.toString(), FUTURE_DATE.plusDays(1).toString()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(LIST_PATH));
+
+        // then: 미확인 날짜가 있을 때는 저장하지 않고 모든 확인 후에만 두 건 저장
+        assertThat(eventRepository.count()).isEqualTo(2);
+    }
+
+    private MockHttpServletRequestBuilder batchClosureRequest() {
+        return post(LIST_PATH)
+                .param("title", "휴관일 보충")
+                .param("eventDates", FUTURE_DATE + ", " + FUTURE_DATE.plusDays(1))
+                .param("startTime", "18:30").param("targetScope", "ALL");
+    }
+
     private MockHttpServletRequestBuilder validCreateRequest() {
         return post(LIST_PATH)
                 .param("title", "등록할 일정")
-                .param("eventDate", "2026-09-11")
+                .param("eventDates", "2026-09-11")
                 .param("startTime", "18:30")
                 .param("targetScope", "ALL");
     }
@@ -561,38 +639,35 @@ class AdminScheduleEventWebIntegrationTest {
     }
 
     private long createAllEvent(String title) {
-        return eventService.create(command(
+        return createEvent(
                 title,
                 FUTURE_DATE,
                 LocalTime.of(17, 0),
                 ScheduleEvent.TargetScope.ALL
-        ));
+        );
     }
 
     private long createSelectedEvent(String title, long childId) {
-        return eventService.create(command(
+        return createEvent(
                 title,
                 FUTURE_DATE,
                 LocalTime.of(17, 0),
                 ScheduleEvent.TargetScope.SELECTED,
                 childId
-        ));
+        );
     }
 
-    private static ScheduleEventCommand command(
+    private long createEvent(
             String title,
             LocalDate eventDate,
             LocalTime startTime,
             ScheduleEvent.TargetScope targetScope,
             Long... selectedChildIds
     ) {
-        return new ScheduleEventCommand(
-                title,
-                eventDate,
-                startTime,
-                targetScope,
-                List.of(selectedChildIds)
-        );
+        eventService.create(new CreateCommand(
+                title, List.of(eventDate), startTime,
+                targetScope, List.of(selectedChildIds), List.of()));
+        return jdbcTemplate.queryForObject("SELECT MAX(id) FROM schedule_event", Long.class);
     }
 
     private Child saveChild(String name, ChildStatus status) {
@@ -648,7 +723,7 @@ class AdminScheduleEventWebIntegrationTest {
         );
     }
 
-    private static RequestPostProcessor admin() {
+    private RequestPostProcessor admin() {
         return user("admin").roles("ADMIN");
     }
 

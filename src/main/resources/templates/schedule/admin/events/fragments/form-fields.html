@@ -6,6 +6,9 @@
          th:if="${#fields.hasAnyErrors()}">
         <p th:text="#{scheduleEvent.validation.summary}">입력 내용을 확인해 주세요.</p>
         <p th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
+        <th:block th:if="${multipleEventDates}">
+            <p th:if="${#fields.hasErrors('closureConfirmedDates')}" th:errors="*{closureConfirmedDates}"></p>
+        </th:block>
     </div>
 
     <fieldset class="form-section">
@@ -21,13 +24,42 @@
 
     <fieldset class="form-section">
         <legend th:text="#{scheduleEvent.field.dateTime}">날짜·시간</legend>
-        <label for="eventDate" th:text="#{scheduleEvent.field.eventDate}">날짜</label>
-        <input id="eventDate" type="date" th:field="*{eventDate}"
-               min="1000-01-01" max="9999-12-31" required
-               th:attr="aria-invalid=${#fields.hasErrors('eventDate')} ? 'true' : null,
-                        aria-describedby=${#fields.hasErrors('eventDate')} ? 'eventDate-error' : null">
-        <p id="eventDate-error" class="field-error" th:if="${#fields.hasErrors('eventDate')}"
-           th:errors="*{eventDate}"></p>
+        <th:block th:if="${multipleEventDates}">
+            <label for="eventDates" th:text="#{scheduleEvent.dates.label}">날짜 (여러 날짜 선택 가능)</label>
+            <input id="eventDates" type="text" th:field="*{eventDates}" required maxlength="1200"
+                   data-event-dates autocomplete="off" spellcheck="false"
+                   th:attr="aria-invalid=${#fields.hasErrors('eventDates')} ? 'true' : null,
+                            aria-describedby=${#fields.hasErrors('eventDates')} ? 'eventDates-error' : null,
+                            data-done-label=#{scheduleEvent.dates.done},
+                            data-clear-label=#{scheduleEvent.dates.clear},
+                            data-limit-message=#{validation.scheduleEvent.eventDates.size},
+                            data-invalid-message=#{validation.scheduleEvent.eventDates.invalid},
+                            data-calendar-label=#{scheduleEvent.dates.calendar},
+                            data-prev-label=#{scheduleEvent.dates.previous},
+                            data-next-label=#{scheduleEvent.dates.next}">
+            <p id="eventDates-error" class="field-error" th:if="${#fields.hasErrors('eventDates')}"
+               th:errors="*{eventDates}"></p>
+            <div class="event-dates-summary">
+                <p class="event-selected-count" aria-live="polite" aria-atomic="true">
+                    <strong data-selected-date-count th:text="${#lists.size(selectedEventDates)}">0</strong>
+                    <span th:text="#{scheduleEvent.dates.countSuffix}">일 선택</span>
+                </p>
+                <ul class="event-selected-dates" data-selected-date-list>
+                    <li th:each="selectedDate : ${selectedEventDates}" th:text="${selectedDate}">2026-10-01</li>
+                </ul>
+                <p class="field-error" data-date-selection-status role="status"></p>
+                <p class="visually-hidden" data-date-focus-status role="status"></p>
+            </div>
+        </th:block>
+        <th:block th:unless="${multipleEventDates}">
+            <label for="eventDate" th:text="#{scheduleEvent.field.eventDate}">날짜</label>
+            <input id="eventDate" type="date" th:field="*{eventDate}"
+                   min="1000-01-01" max="9999-12-31" required
+                   th:attr="aria-invalid=${#fields.hasErrors('eventDate')} ? 'true' : null,
+                            aria-describedby=${#fields.hasErrors('eventDate')} ? 'eventDate-error' : null">
+            <p id="eventDate-error" class="field-error" th:if="${#fields.hasErrors('eventDate')}"
+               th:errors="*{eventDate}"></p>
+        </th:block>
 
         <label for="startTime" th:text="#{scheduleEvent.field.startTime}">시간</label>
         <input id="startTime" type="time" step="60" th:field="*{startTime}" required
@@ -37,6 +69,7 @@
            th:errors="*{startTime}"></p>
     </fieldset>
 
+    <th:block th:unless="${multipleEventDates}">
     <fieldset class="form-section" th:unless="${#lists.isEmpty(activeClosures)}"
               data-closure-confirmation-panel
               th:attr="data-closure-date=${scheduleEventForm.eventDate}">
@@ -58,6 +91,29 @@
             <span th:text="#{scheduleEvent.closure.confirm}">휴관일에도 이 특별 일정을 등록합니다.</span>
         </label>
     </fieldset>
+    </th:block>
+
+    <th:block th:if="${multipleEventDates}">
+        <fieldset class="form-section" th:each="entry : ${activeClosuresByDate}"
+                  data-closure-confirmation-panel th:attr="data-closure-date=${entry.key}">
+            <legend th:text="${entry.key}">2026-10-01</legend>
+            <div class="alert warning" role="status">
+                <p th:text="#{scheduleEvent.closure.warning}">선택한 날짜는 휴관일입니다.</p>
+                <ul>
+                    <li th:each="closure : ${entry.value}">
+                        <span th:text="#{scheduleCalendar.entry.source.__${closure.source}__}">자체 휴관</span>
+                        <span aria-hidden="true"> · </span>
+                        <strong th:text="${closure.name}">시설 점검</strong>
+                    </li>
+                </ul>
+            </div>
+            <label th:for="${'closureConfirmed-' + entry.key.toString()}" class="choice-card">
+                <input type="checkbox" th:field="*{closureConfirmedDates}" th:value="${entry.key}"
+                       th:id="${'closureConfirmed-' + entry.key.toString()}" data-closure-confirmed>
+                <span th:text="#{scheduleEvent.closure.confirm}">휴관일에도 이 특별 일정을 등록합니다.</span>
+            </label>
+        </fieldset>
+    </th:block>
 
     <fieldset class="form-section"
               th:with="targetInvalid=${#fields.hasErrors('targetScope') or #fields.hasErrors('selectedChildIds')}"

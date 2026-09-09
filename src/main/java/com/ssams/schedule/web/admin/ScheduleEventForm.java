@@ -1,6 +1,7 @@
 package com.ssams.schedule.web.admin;
 
 import com.ssams.schedule.application.ScheduleEventCommand;
+import com.ssams.schedule.application.ScheduleEventService;
 import com.ssams.schedule.domain.ScheduleEvent;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -12,16 +13,13 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeSet;
 
-public final class ScheduleEventForm {
+public class ScheduleEventForm {
 
     @NotBlank(message = "{validation.scheduleEvent.title.required}")
     @Size(max = 100, message = "{validation.scheduleEvent.title.size}")
     private String title;
-
-    @NotNull(message = "{validation.scheduleEvent.eventDate.required}")
-    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-    private LocalDate eventDate;
 
     @NotNull(message = "{validation.scheduleEvent.startTime.required}")
     @DateTimeFormat(iso = DateTimeFormat.ISO.TIME)
@@ -34,25 +32,12 @@ public final class ScheduleEventForm {
             @Positive(message = "{validation.scheduleEvent.target.invalid}") Long>
             selectedChildIds = new ArrayList<>();
 
-    private boolean closureConfirmed;
-
-    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-    private LocalDate closureConfirmedDate;
-
     public String getTitle() {
         return title;
     }
 
     public void setTitle(String title) {
         this.title = title == null ? null : title.strip();
-    }
-
-    public LocalDate getEventDate() {
-        return eventDate;
-    }
-
-    public void setEventDate(LocalDate eventDate) {
-        this.eventDate = eventDate;
     }
 
     public LocalTime getStartTime() {
@@ -81,34 +66,6 @@ public final class ScheduleEventForm {
                 : new ArrayList<>(selectedChildIds);
     }
 
-    public boolean isClosureConfirmed() {
-        return closureConfirmed;
-    }
-
-    public void setClosureConfirmed(boolean closureConfirmed) {
-        this.closureConfirmed = closureConfirmed;
-    }
-
-    public LocalDate getClosureConfirmedDate() {
-        return closureConfirmedDate;
-    }
-
-    public void setClosureConfirmedDate(LocalDate closureConfirmedDate) {
-        this.closureConfirmedDate = closureConfirmedDate;
-    }
-
-    public ScheduleEventCommand toCommand() {
-        return new ScheduleEventCommand(
-                normalizedTitle(),
-                eventDate,
-                startTime,
-                targetScope,
-                selectedChildIds == null ? List.of() : List.copyOf(selectedChildIds),
-                closureConfirmed,
-                closureConfirmedDate
-        );
-    }
-
     @Override
     public String toString() {
         return "ScheduleEventForm{title=[REDACTED], dateTime=[REDACTED], targetScope="
@@ -116,10 +73,115 @@ public final class ScheduleEventForm {
                 + ", selectedChildren=[REDACTED]}";
     }
 
-    private String normalizedTitle() {
-        if (title == null || title.isBlank()) {
-            return null;
+    public static class Create extends ScheduleEventForm {
+
+        @NotBlank(message = "{validation.scheduleEvent.eventDates.required}")
+        @Size(max = 1200, message = "{validation.scheduleEvent.eventDates.size}")
+        private String eventDates;
+
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        private List<LocalDate> closureConfirmedDates = new ArrayList<>();
+
+        public static Create create(LocalDate date) {
+            Create form = new Create();
+            form.eventDates = date == null ? "" : date.toString();
+            form.setTargetScope(ScheduleEvent.TargetScope.ALL);
+            return form;
         }
-        return title.strip();
+
+        List<LocalDate> parseEventDates() {
+            if (eventDates == null || eventDates.isBlank()) {
+                return List.of();
+            }
+            if (eventDates.length() > 1200) {
+                throw new IllegalArgumentException("Too many event dates");
+            }
+            TreeSet<LocalDate> dates = new TreeSet<>();
+            for (String value : eventDates.split(",", -1)) {
+                String dateValue = value.strip();
+                if (!dateValue.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+                    throw new IllegalArgumentException("Invalid event date");
+                }
+                LocalDate date = LocalDate.parse(dateValue);
+                if (date.getYear() < 1000) {
+                    throw new IllegalArgumentException("Invalid event date");
+                }
+                dates.add(date);
+            }
+            return List.copyOf(dates);
+        }
+
+        public ScheduleEventService.CreateCommand toCommand() {
+            return new ScheduleEventService.CreateCommand(
+                    getTitle(), parseEventDates(), getStartTime(),
+                    getTargetScope(), getSelectedChildIds(), closureConfirmedDates
+            );
+        }
+
+        public String getEventDates() {
+            return eventDates;
+        }
+
+        public void setEventDates(String eventDates) {
+            this.eventDates = eventDates;
+        }
+
+        public List<LocalDate> getClosureConfirmedDates() {
+            return closureConfirmedDates;
+        }
+
+        public void setClosureConfirmedDates(List<LocalDate> closureConfirmedDates) {
+            this.closureConfirmedDates = closureConfirmedDates == null
+                    ? new ArrayList<>() : new ArrayList<>(closureConfirmedDates);
+        }
+    }
+
+    public static class Edit extends ScheduleEventForm {
+
+        @NotNull(message = "{validation.scheduleEvent.eventDate.required}")
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        private LocalDate eventDate;
+
+        private boolean closureConfirmed;
+
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        private LocalDate closureConfirmedDate;
+
+        public LocalDate getEventDate() {
+            return eventDate;
+        }
+
+        public void setEventDate(LocalDate eventDate) {
+            this.eventDate = eventDate;
+        }
+
+        public boolean isClosureConfirmed() {
+            return closureConfirmed;
+        }
+
+        public void setClosureConfirmed(boolean closureConfirmed) {
+            this.closureConfirmed = closureConfirmed;
+        }
+
+        public LocalDate getClosureConfirmedDate() {
+            return closureConfirmedDate;
+        }
+
+        public void setClosureConfirmedDate(LocalDate closureConfirmedDate) {
+            this.closureConfirmedDate = closureConfirmedDate;
+        }
+
+        public ScheduleEventCommand toCommand() {
+            return new ScheduleEventCommand(
+                    getTitle(),
+                    getEventDate(),
+                    getStartTime(),
+                    getTargetScope(),
+                    getSelectedChildIds(),
+                    closureConfirmed,
+                    closureConfirmedDate
+            );
+        }
+
     }
 }

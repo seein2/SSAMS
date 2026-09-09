@@ -3,12 +3,14 @@
 <head>
     <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{scheduleEvent.create.title}">특별 일정 추가</title>
+    <link rel="stylesheet" th:href="@{/css/vendor/air-datepicker-3.5.3/air-datepicker.css}">
     <link rel="stylesheet" th:href="@{/css/admin-schedule.css}">
     <script defer th:src="@{/js/form-submission.js}"></script>
+    <script defer th:src="@{/js/vendor/air-datepicker-3.5.3/air-datepicker.js}"></script>
     <script defer th:src="@{/js/schedule/event-form.js}"></script>
 </head>
 <body class="app-layout admin-app-page admin-schedule-page">
-<div th:replace="~{fragments/app-header :: appHeader(${scheduleEventLanguageReturnTo}, false, 'lesson-management', null)}"></div>
+<div th:replace="~{fragments/app-header :: appHeader('/admin/schedule/events/new', false, 'lesson-management', null)}"></div>
 <main class="page-shell">
     <section class="card form-card schedule-form-card schedule-page-content">
         <div class="admin-page-heading schedule-page-heading">
@@ -28,7 +30,7 @@
                 <button class="button primary" type="submit"
                         th:text="#{scheduleEvent.create.submit}">특별 일정 저장</button>
                 <a class="button secondary"
-                   th:href="@{/admin/schedule(date=${scheduleEventForm.eventDate})}"
+                   th:href="${scheduleEventCancelTo}"
                    th:text="#{common.cancel}">취소</a>
             </div>
         </form>
