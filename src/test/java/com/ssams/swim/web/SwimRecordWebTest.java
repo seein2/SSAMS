@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -102,6 +103,8 @@ class SwimRecordWebTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andExpect(content().string(containsString("<title>기록 관리</title>")))
                 .andExpect(content().string(containsString("<h1>기록 관리</h1>")))
+                .andExpect(content().string(containsString("value=\"IM\">IM(개인혼영)</option>")))
+                .andExpect(model().attribute("recordDistances", List.of(25, 50, 100, 200)))
                 .andExpect(content().string(not(containsString("메인 기록"))))
                 .andExpect(content().string(containsString(">기록 입력</h2>")))
                 .andExpect(content().string(containsString(">저장</button>")))
@@ -138,6 +141,7 @@ class SwimRecordWebTest {
                 .andExpect(content().string(not(containsString("Record time"))))
                 .andExpect(content().string(not(containsString("Save results"))))
                 .andExpect(content().string(containsString("Freestyle")))
+                .andExpect(content().string(containsString("IM (Individual medley)")))
                 .andExpect(content().string(containsString("PB: 1:19.00")))
                 .andExpect(content().string(not(containsString("Existing record"))))
                 .andExpect(content().string(not(containsString("exactly two decimal places"))));
@@ -243,10 +247,14 @@ class SwimRecordWebTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"ADMIN", "COACH"})
-    void batchUsesSessionActorAndPreservesBlankNewRows(String role) throws Exception {
+    @CsvSource({"ADMIN, FREESTYLE", "COACH, FREESTYLE", "ADMIN, IM", "COACH, IM"})
+    void batchUsesSessionActorAndPreservesBlankNewRows(String role, SwimStroke stroke) throws Exception {
         // given: 기존 기록 수정과 빈 신규 행을 포함하며 작성자 ID를 위조한 요청
-        var request = batch(role, "1:21.23").param("actorId", "999")
+        var request = post(PATH).with(user(principal(role))).with(csrf()).locale(Locale.KOREAN)
+                .param("measuredOn", DATE.toString()).param("stroke", stroke.name()).param("distanceM", "50")
+                .param("entries[0].childId", "11").param("entries[0].recordId", "91")
+                .param("entries[0].expectedVersion", "3").param("entries[0].time", "1:21.23")
+                .param("actorId", "999")
                 .param("entries[1].childId", "12").param("entries[1].time", "");
 
         // when: 유효한 CSRF와 함께 일괄 저장
@@ -254,8 +262,8 @@ class SwimRecordWebTest {
                 // then: 같은 측정 조건으로 이동하며 작성자는 세션에서만, 시간은 정수 ms로 전달
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attribute("recordSuccess", "기록을 저장했습니다."))
-                .andExpect(redirectedUrl(PATH + "?measuredOn=2026-09-03&stroke=FREESTYLE&distanceM=50"));
-        verify(records).saveBatch(42L, new SwimRecordService.BatchCommand(DATE, SwimStroke.FREESTYLE, 50,
+                .andExpect(redirectedUrl(PATH + "?measuredOn=2026-09-03&stroke=" + stroke + "&distanceM=50"));
+        verify(records).saveBatch(42L, new SwimRecordService.BatchCommand(DATE, stroke, 50,
                 List.of(new SwimRecordService.Entry(11, 91L, 3L, 81230),
                         new SwimRecordService.Entry(12, null, null, null))));
     }
@@ -455,28 +463,31 @@ class SwimRecordWebTest {
         verify(records).findHistory(1, null, "", null, null);
     }
 
-    @Test
-    void historySearchPreservesAllFiltersInPaginationAndLanguageReturnPath() throws Exception {
+    @ParameterizedTest
+    @EnumSource(value = SwimStroke.class, names = {"FREESTYLE", "IM"})
+    void historySearchPreservesAllFiltersInPaginationAndLanguageReturnPath(SwimStroke stroke) throws Exception {
         // given: 날짜·이름·거리·영법으로 검색한 결과의 두 번째 페이지
-        when(records.findHistory(1, DATE, "김", 50, SwimStroke.FREESTYLE))
-                .thenReturn(new PageImpl<>(List.of(detail(3)), PageRequest.of(1, 20), 41));
-        String query = "&measuredOn=2026-09-03&childName=%EA%B9%80&distanceM=50&stroke=FREESTYLE";
+        var record = new SwimRecordService.RecordDetail(91, 11, "김활성", ChildStatus.ACTIVE,
+                DATE, stroke, 50, 80120, 3);
+        when(records.findHistory(1, DATE, "김", 50, stroke))
+                .thenReturn(new PageImpl<>(List.of(record), PageRequest.of(1, 20), 41));
+        String query = "&measuredOn=2026-09-03&childName=%EA%B9%80&distanceM=50&stroke=" + stroke;
 
         // when: 이름 앞뒤 공백을 포함한 네 가지 검색 조건을 제출
         String html = mvc.perform(get(PATH + "/history").with(user(principal("COACH"))).locale(Locale.KOREAN)
                         .param("page", "1").param("measuredOn", DATE.toString())
-                        .param("childName", "  김  ").param("distanceM", "50").param("stroke", "FREESTYLE"))
+                        .param("childName", "  김  ").param("distanceM", "50").param("stroke", stroke.name()))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("historyMeasuredOn", DATE))
                 .andExpect(model().attribute("historyChildName", "김"))
                 .andExpect(model().attribute("historyDistanceM", 50))
-                .andExpect(model().attribute("historyStroke", SwimStroke.FREESTYLE))
+                .andExpect(model().attribute("historyStroke", stroke))
                 .andExpect(model().attribute("recordReturnTo", PATH + "/history?page=1" + query))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andReturn().getResponse().getContentAsString();
 
         // then: 검색값을 서비스·입력칸에 유지하고 페이지 이동·언어 전환도 같은 조건을 사용
-        verify(records).findHistory(1, DATE, "김", 50, SwimStroke.FREESTYLE);
+        verify(records).findHistory(1, DATE, "김", 50, stroke);
         assertThat(html).contains("name=\"measuredOn\"", "name=\"childName\"", "value=\"김\"",
                         "name=\"distanceM\"", "name=\"stroke\"")
                 .contains("href=\"" + PATH + "/history?page=0" + query.replace("&", "&amp;") + "\"",
@@ -668,20 +679,20 @@ class SwimRecordWebTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"ADMIN", "COACH"})
-    void eitherRoleCanCorrectDateStrokeDistanceAndTime(String role) throws Exception {
+    @CsvSource({"ADMIN, BACKSTROKE", "COACH, BACKSTROKE", "ADMIN, IM", "COACH, IM"})
+    void eitherRoleCanCorrectDateStrokeDistanceAndTime(String role, SwimStroke stroke) throws Exception {
         // given: 기존 학생 ID와 버전, 정정할 측정 조건과 시간
 
         // when: 다른 작성자의 기록을 포함해 운영자가 개별 수정
         mvc.perform(post(PATH + "/91/edit").with(user(principal(role))).with(csrf()).locale(Locale.KOREAN)
                         .param("childId", "11").param("expectedVersion", "3")
-                        .param("measuredOn", "2026-08-01").param("stroke", "BACKSTROKE")
+                        .param("measuredOn", "2026-08-01").param("stroke", stroke.name())
                         .param("distanceM", "100").param("time", "2:20.99"))
                 // then: 시간과 측정 조건 정정 명령을 전달하고 전체 이력으로 복귀
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl(PATH + "/history"))
                 .andExpect(flash().attribute("recordSuccess", "기록을 수정했습니다."));
         verify(records).update(42L, 91L, new SwimRecordService.UpdateCommand(11, 3L,
-                LocalDate.of(2026, 8, 1), SwimStroke.BACKSTROKE, 100, 140990));
+                LocalDate.of(2026, 8, 1), stroke, 100, 140990));
     }
 
     @ParameterizedTest

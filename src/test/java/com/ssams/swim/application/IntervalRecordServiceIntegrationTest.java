@@ -125,7 +125,7 @@ class IntervalRecordServiceIntegrationTest {
     }
 
     @Test
-    void everySupportedStrokeAndDistanceStoresWithoutExpandingMainStroke() {
+    void everySupportedStrokeAndDistanceStoresWithoutCreatingMainRecords() {
         // given: 여덟 인터벌 종목과 네 거리를 수행한 ACTIVE 학생
         Child student = child("모든 훈련", ChildStatus.ACTIVE);
 
@@ -137,10 +137,9 @@ class IntervalRecordServiceIntegrationTest {
             }
         }
 
-        // then: 모든 인터벌 조합은 저장되고 메인 영법 네 개와 메인 테이블은 그대로
+        // then: 여덟 인터벌 종목의 모든 조합은 저장되고 메인 기록은 생성되지 않음
         assertThat(IntervalStroke.values()).hasSize(8);
         assertThat(records.count()).isEqualTo(32);
-        assertThat(SwimStroke.values()).hasSize(4);
         assertThat(mainRecords.count()).isZero();
     }
 

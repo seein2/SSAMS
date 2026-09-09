@@ -114,6 +114,28 @@ class ParentRecordServiceIntegrationTest {
         assertThat(result.dashboard().selectableChildren()).hasSize(2);
     }
 
+    @ParameterizedTest(name = "개인혼영 {0}m 기록은 다른 영법·거리와 구분된다")
+    @ValueSource(ints = {25, 50, 100, 200})
+    void individualMedleyRecordsKeepEachSupportedDistanceSeparate(int distanceM) {
+        // given: 선택 거리의 개인혼영 두 기록과 더 빠른 자유형·다른 거리 개인혼영 기록
+        saveMain(child, TODAY.minusDays(1), SwimStroke.IM, distanceM, 40_120);
+        saveMain(child, TODAY, SwimStroke.IM, distanceM, 42_120);
+        saveMain(child, TODAY, FREESTYLE, distanceM, 20_000);
+        saveMain(child, TODAY, SwimStroke.IM, distanceM == 25 ? 50 : 25, 10_000);
+
+        // when: 학부모가 지원 거리의 개인혼영 기록을 조회
+        MainRecords result = service.findMain(parent.getId(), child.getId(), SwimStroke.IM, distanceM, 0);
+
+        // then: PB·그래프·전체 이력은 개인혼영의 선택 거리만 반환하고 각 정렬 순서를 유지함
+        assertThat(result.stroke()).isEqualTo(SwimStroke.IM);
+        assertThat(result.distanceM()).isEqualTo(distanceM);
+        assertThat(result.personalBestMs()).isEqualTo(40_120);
+        assertThat(result.graph()).containsExactly(
+                new MainEntry(TODAY.minusDays(1), 40_120), new MainEntry(TODAY, 42_120));
+        assertThat(result.history().getContent()).containsExactly(
+                new MainEntry(TODAY, 42_120), new MainEntry(TODAY.minusDays(1), 40_120));
+    }
+
     @Test
     void graphUsesKoreanTodayAndClampsThreeCalendarMonthsAtMonthEnd() {
         // given: UTC 5월 30일 15시 30분으로 한국은 5월 31일인 시계

@@ -4,5 +4,6 @@ public enum SwimStroke {
     FREESTYLE,
     BACKSTROKE,
     BREASTSTROKE,
-    BUTTERFLY
+    BUTTERFLY,
+    IM
 }
