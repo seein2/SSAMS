@@ -2,6 +2,9 @@ package com.ssams.content.application;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import javax.imageio.ImageIO;
 import java.awt.Color;
@@ -9,6 +12,8 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -17,12 +22,16 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.CRC32;
 
 import static com.ssams.content.application.NoticeValidationException.Reason.IMAGE_STORAGE_FAILED;
 import static com.ssams.content.application.NoticeValidationException.Reason.INVALID_IMAGES;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class NoticeImageStorageTest {
 
@@ -33,7 +42,7 @@ class NoticeImageStorageTest {
     void emptyUploadListDoesNotCreateAStorageDirectory() {
         // given: 아직 존재하지 않는 외부 이미지 디렉터리와 첨부 없는 공지
         Path images = temporaryDirectory.resolve("images");
-        NoticeImageStorage storage = new NoticeImageStorage(images.toString());
+        NoticeImageStorage storage = new NoticeImageStorage(new LocalNoticeImageFiles(images.toString()));
 
         // when: 첨부 파일이 없는 요청을 준비
         List<NoticeImageStorage.PreparedImage> prepared = storage.prepare(List.of());
@@ -181,7 +190,7 @@ class NoticeImageStorageTest {
     void emptyOversizedAndTooManyUploadsAreRejectedWithoutWritingFiles() throws Exception {
         // given: 0바이트 파일과 5MiB 초과 파일 및 6개 이미지 목록
         Path images = temporaryDirectory.resolve("images");
-        NoticeImageStorage storage = new NoticeImageStorage(images.toString());
+        NoticeImageStorage storage = new NoticeImageStorage(new LocalNoticeImageFiles(images.toString()));
         byte[] png = image("png", 1, 1, Color.BLACK);
 
         // when: 요청 파일 크기·개수 제한을 각각 위반
@@ -212,7 +221,7 @@ class NoticeImageStorageTest {
     void invalidLastUploadDoesNotPersistEarlierValidImages() throws Exception {
         // given: 정상 PNG 다음에 잘못된 바이트를 넣은 한 번의 첨부 요청
         Path images = temporaryDirectory.resolve("images");
-        NoticeImageStorage storage = new NoticeImageStorage(images.toString());
+        NoticeImageStorage storage = new NoticeImageStorage(new LocalNoticeImageFiles(images.toString()));
         byte[] png = image("png", 5, 5, Color.RED);
 
         // when: 전체 첨부 이미지를 저장 전에 준비
@@ -269,7 +278,7 @@ class NoticeImageStorageTest {
         Files.writeString(outside, "private bytes");
         String key = "11111111-1111-1111-1111-111111111111.png";
         Files.createSymbolicLink(images.resolve(key), outside);
-        NoticeImageStorage storage = new NoticeImageStorage(images.toString());
+        NoticeImageStorage storage = new NoticeImageStorage(new LocalNoticeImageFiles(images.toString()));
 
         // when: 상위 경로와 심볼릭 링크로 읽기·삭제를 시도
         // then: 저장소 외부 접근은 모두 거부하며 원본 외부 파일은 그대로 유지
@@ -292,11 +301,11 @@ class NoticeImageStorageTest {
 
         // when: 공개될 수 있는 저장소 경로와 심볼릭 링크를 저장루트로 설정
         // then: 두 설정 모두 실제 경로를 포함하지 않는 설정 오류로 거부
-        assertThatThrownBy(() -> new NoticeImageStorage(repository.resolve("images").toString()))
+        assertThatThrownBy(() -> new LocalNoticeImageFiles(repository.resolve("images").toString()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("notice image directory is invalid")
                 .hasNoCause();
-        assertThatThrownBy(() -> new NoticeImageStorage(link.toString()))
+        assertThatThrownBy(() -> new LocalNoticeImageFiles(link.toString()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("notice image directory is invalid")
                 .hasNoCause();
@@ -306,7 +315,7 @@ class NoticeImageStorageTest {
     void directoryReplacementWithSymlinkPreventsWrites() throws Exception {
         // given: 정상 경로로 설정한 뒤 외부 디렉터리를 가리키는 링크로 바뀐 저장루트
         Path images = temporaryDirectory.resolve("images");
-        NoticeImageStorage storage = new NoticeImageStorage(images.toString());
+        NoticeImageStorage storage = new NoticeImageStorage(new LocalNoticeImageFiles(images.toString()));
         Path outside = Files.createDirectory(temporaryDirectory.resolve("outside"));
         Files.createSymbolicLink(images, outside);
         NoticeImageStorage.PreparedImage prepared = storage.prepare(List.of(
@@ -323,8 +332,77 @@ class NoticeImageStorageTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 16_842_752, 16_842_754})
+    void readsOnlyNonemptyBoundedObjectsAndAlwaysClosesTheStream(int byteCount) throws Exception {
+        // given: 저장소가 빈 객체·정상 객체·허용 한도 초과 객체 중 하나의 스트림을 반환
+        int maximumBytes = 2048 * 2048 * 4 + 65536;
+        AtomicBoolean closed = new AtomicBoolean();
+        ByteArrayInputStream stream = new ByteArrayInputStream(new byte[byteCount]) {
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        };
+        NoticeImageFiles files = mock(NoticeImageFiles.class);
+        String key = "11111111-1111-1111-1111-111111111111.png";
+        when(files.open(key)).thenReturn(stream);
+        NoticeImageStorage storage = new NoticeImageStorage(files);
+
+        // when: 서버 저장소에서 객체 내용을 읽음
+        // then: 정상 크기만 반환하고 최대 한도+1 바이트까지만 소비한 뒤 스트림을 닫음
+        if (byteCount == 0 || byteCount > maximumBytes) {
+            assertThatThrownBy(() -> storage.read(key)).isInstanceOf(NoticeNotFoundException.class).hasNoCause();
+        } else {
+            assertThat(storage.read(key)).hasSize(byteCount);
+        }
+        assertThat(stream.available()).isEqualTo(Math.max(0, byteCount - maximumBytes - 1));
+        assertThat(closed).isTrue();
+    }
+
+    @Test
+    void interruptedReadClosesTheRemoteStreamAndHidesInternalDetails() throws Exception {
+        // given: 읽는 도중 내부 주소를 포함한 네트워크 오류가 발생하는 스트림
+        AtomicBoolean closed = new AtomicBoolean();
+        InputStream stream = new InputStream() {
+            @Override
+            public int read() throws IOException {
+                throw new IOException("private remote diagnostics");
+            }
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        };
+        NoticeImageFiles files = mock(NoticeImageFiles.class);
+        String key = "11111111-1111-1111-1111-111111111111.png";
+        when(files.open(key)).thenReturn(stream);
+        NoticeImageStorage storage = new NoticeImageStorage(files);
+
+        // when: 원격 스트림을 읽다가 통신이 끊김
+        // then: 내부 예외 원문을 노출하지 않고 스트림도 닫음
+        assertThatThrownBy(() -> storage.read(key)).isInstanceOf(NoticeNotFoundException.class).hasNoCause();
+        assertThat(closed).isTrue();
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"../secret", "https://example.com/image.png", "_connection-test/file.txt"})
+    void invalidKeysAreRejectedBeforeAnyStorageAccess(String key) {
+        // given: 서버가 생성한 이미지 키가 아닌 경로·URL·누락 값
+        NoticeImageFiles files = mock(NoticeImageFiles.class);
+        NoticeImageStorage storage = new NoticeImageStorage(files);
+
+        // when: 잘못된 키로 사진 조회 또는 삭제를 요청
+        // then: 저장소에 전달하지 않고 안전한 실패만 반환
+        assertThatThrownBy(() -> storage.read(key)).isInstanceOf(NoticeNotFoundException.class);
+        assertThatThrownBy(() -> storage.delete(key)).isInstanceOf(IllegalStateException.class).hasNoCause();
+        verifyNoInteractions(files);
+    }
+
     private NoticeImageStorage storage() {
-        return new NoticeImageStorage(temporaryDirectory.resolve("images").toString());
+        return new NoticeImageStorage(new LocalNoticeImageFiles(temporaryDirectory.resolve("images").toString()));
     }
 
     private static void assertInvalid(org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {

@@ -59,6 +59,7 @@ management:
 ssams:
   notice:
     images:
+      storage: local
       directory: ${SSAMS_NOTICE_IMAGE_DIRECTORY:${user.home}/.ssams/notice-images}
   invitation:
     ttl: PT72H

@@ -7,6 +7,11 @@ plugins {
 group = 'com.ssams'
 version = '0.0.1-SNAPSHOT'
 
+// OCI의 Jersey 3 전송 구현과 Spring Boot 4의 Jersey 4 기본값을 혼합하지 않는다.
+// SSAMS 웹 계층은 Spring MVC이며 Jersey는 OCI 클라이언트에서만 사용한다.
+ext['jersey.version'] = '3.1.12'
+ext['jakarta-ws-rs.version'] = '3.1.0'
+
 java {
 	toolchain {
 		languageVersion = JavaLanguageVersion.of(21)
@@ -27,6 +32,9 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.flywaydb:flyway-mysql'
 	implementation 'org.thymeleaf.extras:thymeleaf-extras-springsecurity6'
+	implementation platform('com.oracle.oci.sdk:oci-java-sdk-bom:3.95.1')
+	implementation 'com.oracle.oci.sdk:oci-java-sdk-objectstorage'
+	implementation 'com.oracle.oci.sdk:oci-java-sdk-common-httpclient-jersey3'
 	developmentOnly 'org.springframework.boot:spring-boot-docker-compose'
 	runtimeOnly 'com.mysql:mysql-connector-j'
 	testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'

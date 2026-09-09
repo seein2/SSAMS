@@ -1,6 +1,5 @@
 package com.ssams.content.application;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.imageio.ImageIO;
@@ -14,21 +13,12 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.channels.FileChannel;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Enumeration;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -50,22 +40,10 @@ public class NoticeImageStorage {
             "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png)"
     );
 
-    private final Path directory;
+    private final NoticeImageFiles files;
 
-    public NoticeImageStorage(
-            @Value("${ssams.notice.images.directory:${user.home}/.ssams/notice-images}")
-            String directory
-    ) {
-        try {
-            Path configured = Path.of(directory).toAbsolutePath().normalize();
-            if (Files.isSymbolicLink(configured)) {
-                throw new IllegalArgumentException("notice image directory is invalid");
-            }
-            this.directory = resolveExistingParents(configured);
-            requirePrivateDirectory(this.directory);
-        } catch (IOException | RuntimeException exception) {
-            throw new IllegalArgumentException("notice image directory is invalid");
-        }
+    public NoticeImageStorage(NoticeImageFiles files) {
+        this.files = files;
     }
 
     public List<PreparedImage> prepare(List<byte[]> uploads) {
@@ -100,45 +78,19 @@ public class NoticeImageStorage {
             case "image/png" -> ".png";
             default -> throw new NoticeValidationException(INVALID_IMAGES);
         };
-        Path file = directory.resolve(UUID.randomUUID() + suffix);
-        boolean created = false;
+        String key = UUID.randomUUID() + suffix;
         try {
-            ensureDirectory();
-            try (FileChannel channel = FileChannel.open(
-                    file,
-                    Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE,
-                            LinkOption.NOFOLLOW_LINKS),
-                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
-            )) {
-                created = true;
-                onCreated.accept(file.getFileName().toString());
-                ByteBuffer bytes = ByteBuffer.wrap(image.bytes);
-                while (bytes.hasRemaining()) {
-                    channel.write(bytes);
-                }
-                channel.force(true);
-            }
-            return file.getFileName().toString();
+            files.write(key, image.bytes, image.format(), onCreated);
+            return key;
         } catch (IOException | RuntimeException exception) {
-            if (created) {
-                try {
-                    Files.deleteIfExists(file);
-                } catch (IOException | RuntimeException ignored) {
-                    // 저장 키가 공개되기 전에 가능한 부분 파일을 보상 제거한다.
-                }
-            }
             throw new NoticeValidationException(IMAGE_STORAGE_FAILED);
         }
     }
 
     public byte[] read(String key) {
         try {
-            Path file = filePath(key);
-            requireUnchangedDirectory();
-            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-                throw new NoticeNotFoundException();
-            }
-            try (InputStream stream = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+            requireValidKey(key);
+            try (InputStream stream = files.open(key)) {
                 byte[] bytes = stream.readNBytes(MAX_STORED_BYTES + 1);
                 if (bytes.length == 0 || bytes.length > MAX_STORED_BYTES) {
                     throw new NoticeNotFoundException();
@@ -152,16 +104,8 @@ public class NoticeImageStorage {
 
     public void delete(String key) {
         try {
-            Path file = filePath(key);
-            if (!Files.exists(directory, LinkOption.NOFOLLOW_LINKS)) {
-                return;
-            }
-            requireUnchangedDirectory();
-            if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)
-                    && !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-                throw new IllegalStateException("notice image deletion failed");
-            }
-            Files.deleteIfExists(file);
+            requireValidKey(key);
+            files.delete(key);
         } catch (IOException | RuntimeException exception) {
             throw new IllegalStateException("notice image deletion failed");
         }
@@ -349,69 +293,9 @@ public class NoticeImageStorage {
         return Byte.toUnsignedInt(value);
     }
 
-    private void ensureDirectory() throws IOException {
-        if (Files.isSymbolicLink(directory)) {
-            throw new IOException("notice image directory is invalid");
-        }
-        Files.createDirectories(
-                directory,
-                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))
-        );
-        requireUnchangedDirectory();
-    }
-
-    private void requireUnchangedDirectory() throws IOException {
-        if (Files.isSymbolicLink(directory)
-                || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)
-                || !directory.toRealPath().equals(directory)) {
-            throw new IOException("notice image directory is invalid");
-        }
-    }
-
-    private Path filePath(String key) {
+    private static void requireValidKey(String key) {
         if (key == null || !STORAGE_KEY.matcher(key).matches()) {
             throw new IllegalArgumentException("notice image key is invalid");
-        }
-        return directory.resolve(key);
-    }
-
-    private static Path resolveExistingParents(Path path) throws IOException {
-        if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
-            return path.toRealPath();
-        }
-        Path parent = path.getParent();
-        if (parent == null) {
-            throw new IOException("notice image directory is invalid");
-        }
-        return resolveExistingParents(parent).resolve(path.getFileName());
-    }
-
-    private static void requirePrivateDirectory(Path directory) throws IOException {
-        Path workingDirectory = Path.of(System.getProperty("user.dir")).toRealPath();
-        if (directory.startsWith(workingDirectory) || workingDirectory.startsWith(directory)) {
-            throw new IOException("notice image directory must be external");
-        }
-        for (Path ancestor = directory; ancestor != null; ancestor = ancestor.getParent()) {
-            if (Files.exists(ancestor.resolve(".git"), LinkOption.NOFOLLOW_LINKS)) {
-                throw new IOException("notice image directory must be outside a repository");
-            }
-        }
-        ClassLoader loader = NoticeImageStorage.class.getClassLoader();
-        for (String publicRoot : List.of("static", "public", "META-INF/resources")) {
-            Enumeration<URL> resources = loader.getResources(publicRoot);
-            while (resources.hasMoreElements()) {
-                URL resource = resources.nextElement();
-                if ("file".equals(resource.getProtocol())) {
-                    try {
-                        Path publicDirectory = Path.of(resource.toURI()).toRealPath();
-                        if (directory.startsWith(publicDirectory) || publicDirectory.startsWith(directory)) {
-                            throw new IOException("notice image directory must be private");
-                        }
-                    } catch (java.net.URISyntaxException exception) {
-                        throw new IOException("notice image directory is invalid");
-                    }
-                }
-            }
         }
     }
 

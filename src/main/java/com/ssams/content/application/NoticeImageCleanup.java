@@ -3,6 +3,7 @@ package com.ssams.content.application;
 import com.ssams.content.repository.NoticeImageDeletionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -53,8 +54,17 @@ public class NoticeImageCleanup {
         }
     }
 
+    @Scheduled(
+            initialDelayString = "${ssams.notice.images.cleanup-delay:PT5M}",
+            fixedDelayString = "${ssams.notice.images.cleanup-delay:PT5M}"
+    )
     public void retryPendingDeletions() {
-        List<String> keys = retryTransaction.execute(status -> deletionRepository.findPending());
-        if (keys != null) deleteCommittedFiles(keys);
+        try {
+            List<String> keys = retryTransaction.execute(status -> deletionRepository.findPending());
+            if (keys != null) deleteCommittedFiles(keys);
+        } catch (RuntimeException exception) {
+            // DB 조회 실패도 예약 작업의 기본 예외 로그에 원문이나 스택을 남기지 않는다.
+            log.warn("Notice image deletion retry could not load pending records");
+        }
     }
 }
