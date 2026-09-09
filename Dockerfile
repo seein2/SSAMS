@@ -20,10 +20,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 ssams \
     && useradd --uid 10001 --gid ssams --no-create-home \
-        --home-dir /app --shell /usr/sbin/nologin ssams \
-    && mkdir -p /data/notice-images \
-    && chown ssams:ssams /data/notice-images \
-    && chmod 700 /data/notice-images
+        --home-dir /app --shell /usr/sbin/nologin ssams
 
 WORKDIR /app
 
@@ -31,7 +28,6 @@ COPY --from=build /workspace/app.jar ./app.jar
 
 # Compose 환경변수로 조정할 수 있다. 힙 외 메모리도 필요하므로 컨테이너 한도는 더 크게 둔다.
 ENV JAVA_TOOL_OPTIONS="-Xms256m -Xmx768m -XX:+ExitOnOutOfMemoryError"
-ENV SSAMS_NOTICE_IMAGE_DIRECTORY=/data/notice-images
 
 USER 10001:10001
 

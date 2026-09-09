@@ -9,3 +9,12 @@ server:
     session:
       cookie:
         secure: true
+
+ssams:
+  notice:
+    images:
+      storage: oci
+      oci:
+        namespace: ${SSAMS_OCI_NAMESPACE:}
+        bucket: ${SSAMS_OCI_BUCKET:}
+        region: ${SSAMS_OCI_REGION:}
