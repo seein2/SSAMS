@@ -381,7 +381,7 @@ class DatabaseSchemaMigrationTest {
             schedule_event|chk_schedule_event_title|((`title` = trim(`title`)) and (char_length(trim(`title`)) between 1 and 100))
             swim_record|chk_swim_record_distance|(`distance_m` in (25,50,100,200))
             swim_record|chk_swim_record_elapsed|((`elapsed_ms` > 0) and ((`elapsed_ms` % 10) = 0))
-            swim_record|chk_swim_record_stroke|(`stroke` in (_utf8mb4'FREESTYLE',_utf8mb4'BACKSTROKE',_utf8mb4'BREASTSTROKE',_utf8mb4'BUTTERFLY'))
+            swim_record|chk_swim_record_stroke|(`stroke` in (_utf8mb4'FREESTYLE',_utf8mb4'BACKSTROKE',_utf8mb4'BREASTSTROKE',_utf8mb4'BUTTERFLY',_utf8mb4'IM'))
             swim_record|chk_swim_record_version|(`version` >= 0)
             """.lines().toList();
 
@@ -406,16 +406,16 @@ class DatabaseSchemaMigrationTest {
     }
 
     @Test
-    void emptyDatabaseCreatesExactCurrentTablesAndColumnsThroughV10() {
+    void emptyDatabaseCreatesExactCurrentTablesAndColumnsThroughV11() {
         // given: 애플리케이션 테이블이 하나도 없는 빈 MySQL 스키마
         Flyway flyway = latestFlyway();
 
-        // when: 최종 마이그레이션 V1부터 V10까지 실행
+        // when: 최종 마이그레이션 V1부터 V11까지 실행
         flyway.migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
-        // then: 열 버전과 20개 테이블·131개 컬럼이 최종 계약과 정확히 일치
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("10");
+        // then: 열한 버전과 20개 테이블·131개 컬럼이 최종 계약과 정확히 일치
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("11");
         assertThat(jdbcTemplate.queryForList("""
                 SELECT version
                 FROM flyway_schema_history
@@ -423,7 +423,7 @@ class DatabaseSchemaMigrationTest {
                   AND version IS NOT NULL
                 ORDER BY installed_rank
                 """, String.class)).containsExactly(
-                "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"
+                "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"
         );
         assertThat(readApplicationTables(jdbcTemplate))
                 .containsExactlyElementsOf(EXPECTED_TABLES);
@@ -434,7 +434,7 @@ class DatabaseSchemaMigrationTest {
 
     @Test
     void everyApplicationTableAndColumnHasNonBlankComment() {
-        // given: 빈 MySQL 스키마에 최종 V1부터 V10까지 적용한 데이터베이스
+        // given: 빈 MySQL 스키마에 최종 V1부터 V11까지 적용한 데이터베이스
         latestFlyway().migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
@@ -465,7 +465,7 @@ class DatabaseSchemaMigrationTest {
 
     @Test
     void currentSchemaKeepsExactMetadataAndGuardSeed() {
-        // given: 빈 MySQL 스키마에 최종 V1부터 V10까지 적용한 데이터베이스
+        // given: 빈 MySQL 스키마에 최종 V1부터 V11까지 적용한 데이터베이스
         latestFlyway().migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
@@ -574,7 +574,7 @@ class DatabaseSchemaMigrationTest {
                         '2026-09-01 00:00:00', '2026-09-02 00:00:00')
                 """);
 
-        // when: 사진 기능 V10 마이그레이션을 기존 데이터베이스에 적용
+        // when: 사진 기능 V10을 포함한 최신 마이그레이션을 기존 데이터베이스에 적용
         latestFlyway().migrate();
 
         // then: 기존 본문과 버전을 보존하고 사진 수를 0으로 초기화하며 사진·삭제 대기는 비어 있음

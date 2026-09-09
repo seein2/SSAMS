@@ -262,28 +262,31 @@ class ParentRecordWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("메인 기록 페이지 이동은 필터를 보존하고 탭·자녀·필터 전환은 첫 페이지부터 시작한다")
+    @DisplayName("개인혼영 기록 페이지 이동은 필터를 보존하고 탭·자녀·필터 전환은 첫 페이지부터 시작한다")
     void navigationPreservesFiltersAndResetsChangedContext() throws Exception {
-        // given: 배영 100m 전체 이력의 두 번째 페이지
+        // given: 개인혼영 100m 전체 이력의 두 번째 페이지
         List<MainEntry> content = Collections.nCopies(25, new MainEntry(TODAY, 91_020));
-        when(records.findMain(PARENT_ID, CHILD_ID, SwimStroke.BACKSTROKE, 100, 1)).thenReturn(
-                new MainRecords(dashboard("가은"), TODAY, TODAY.minusMonths(3), SwimStroke.BACKSTROKE, 100,
+        when(records.findMain(PARENT_ID, CHILD_ID, SwimStroke.IM, 100, 1)).thenReturn(
+                new MainRecords(dashboard("가은"), TODAY, TODAY.minusMonths(3), SwimStroke.IM, 100,
                         91_020, List.of(new MainEntry(TODAY, 91_020)),
                         new PageImpl<>(content, PageRequest.of(1, 25), 60)));
 
-        // when: 두 번째 이력 페이지를 조회
-        String html = mvc.perform(get(PATH).queryParam("stroke", "BACKSTROKE").queryParam("distanceM", "100")
-                        .queryParam("page", "1").with(user(parent))).andExpect(status().isOk())
+        // when: 개인혼영의 두 번째 이력 페이지를 조회
+        String html = mvc.perform(get(PATH).queryParam("stroke", "IM").queryParam("distanceM", "100")
+                        .queryParam("page", "1").locale(Locale.KOREAN).with(user(parent))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        // then: 이력 이동만 페이지를 증가시키고 탭·자녀 전환은 필터 유지 및 페이지 0을 사용함
+        // then: 개인혼영 표시와 필터를 유지하고 이력 이동만 페이지를 증가시키며 탭·자녀 전환은 페이지 0을 사용함
         assertThat(html).contains(
-                "href=\"/parent/children/42/records?tab=main&amp;stroke=BACKSTROKE&amp;distanceM=100&amp;page=2\"",
-                "href=\"/parent/children/42/records?tab=interval&amp;stroke=BACKSTROKE&amp;distanceM=100&amp;page=0\"",
-                "href=\"/parent/children/43/records?tab=main&amp;stroke=BACKSTROKE&amp;distanceM=100&amp;page=0\"",
-                "name=\"returnTo\" value=\"/parent/children/42/records?tab=main&amp;stroke=BACKSTROKE&amp;distanceM=100&amp;page=1\"");
+                "IM(개인혼영) 100m 최고 기록 (PB)",
+                "href=\"/parent/children/42/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=2\"",
+                "href=\"/parent/children/42/records?tab=interval&amp;stroke=IM&amp;distanceM=100&amp;page=0\"",
+                "href=\"/parent/children/43/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=0\"",
+                "name=\"returnTo\" value=\"/parent/children/42/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=1\"");
+        assertThat(html).containsPattern("value=\"IM\"\\s+selected=\"selected\"\\s*>IM\\(개인혼영\\)</option>");
         String filter = html.substring(html.indexOf("class=\"parent-record-filters\""), html.indexOf("</form>", html.indexOf("class=\"parent-record-filters\"")));
         assertThat(filter).doesNotContain("name=\"page\"").contains("name=\"tab\" value=\"main\"");
+        verify(records).findMain(PARENT_ID, CHILD_ID, SwimStroke.IM, 100, 1);
     }
 
     @ParameterizedTest(name = "[{index}] 범위 밖 {0} 이력")
@@ -314,14 +317,14 @@ class ParentRecordWebIntegrationTest {
         when(records.findIntervals(PARENT_ID, CHILD_ID, 0)).thenReturn(
                 new IntervalRecords(dashboard("가은"), new PageImpl<>(List.of(entry, entry))));
 
-        // when: 배영 100m 메인 선택 상태에서 인터벌 탭을 조회
-        String html = mvc.perform(get(PATH).queryParam("tab", "interval").queryParam("stroke", "BACKSTROKE")
+        // when: 개인혼영 100m 메인 선택 상태에서 인터벌 탭을 조회
+        String html = mvc.perform(get(PATH).queryParam("tab", "interval").queryParam("stroke", "IM")
                         .queryParam("distanceM", "100").locale(Locale.KOREAN).with(user(parent)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         // then: 선택 조건으로 인터벌을 거르지 않고 페이스·횟수 두 행을 표시하며 읽기 전용을 유지함
         assertThat(html).contains("접영 발차기", "25 m", "페이스", "횟수", "1:20", "10회")
-                .contains("href=\"/parent/children/42/records?tab=main&amp;stroke=BACKSTROKE&amp;distanceM=100&amp;page=0\"")
+                .contains("href=\"/parent/children/42/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=0\"")
                 .doesNotContain("1:20.00", "parent-record-filters", "parent-record-graph", "/edit", "/delete", "기록 #");
         assertThat(html.split("class=\"parent-record-interval-entry\"", -1)).hasSize(3);
         verify(records).findIntervals(PARENT_ID, CHILD_ID, 0);
@@ -476,6 +479,7 @@ class ParentRecordWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("lang=\"en\"")))
                 .andExpect(content().string(containsString("Freestyle 50m Personal Best (PB)")))
+                .andExpect(content().string(containsString("IM (Individual medley)")))
                 .andExpect(content().string(containsString(
                         "Exact values are available in the full record history below.")))
                 .andExpect(content().string(containsString("Full record history")))

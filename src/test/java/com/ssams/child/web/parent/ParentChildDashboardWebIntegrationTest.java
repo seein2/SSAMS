@@ -366,23 +366,23 @@ class ParentChildDashboardWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("홈 기록 필터는 선택 자녀 그래프와 홈 메뉴·자녀·상세 이동 조건에 유지된다")
+    @DisplayName("홈 개인혼영 필터는 선택 자녀 그래프와 홈 메뉴·자녀·상세 이동 조건에 유지된다")
     void recordFiltersRenderOnlySelectedChildRecentGraphAndPersistAcrossLinks() throws Exception {
-        // given: 선택 자녀와 형제 자녀에 기간 안팎·여러 영법의 메인 기록
+        // given: 선택 자녀와 형제 자녀의 기간 안팎 개인혼영 기록 및 자유형 기록
         AppUser parent = saveActiveParent("filtered.record.parent", "기록 조회 학부모");
         Child selected = childRepository.saveAndFlush(Child.create(parent, "선택 학생"));
         Child sibling = childRepository.saveAndFlush(Child.create(parent, "형제 학생"));
-        saveMain(parent, selected, TODAY.minusDays(2), SwimStroke.BACKSTROKE, 100, 64_250);
-        saveMain(parent, selected, TODAY, SwimStroke.BACKSTROKE, 100, 63_120);
+        saveMain(parent, selected, TODAY.minusDays(2), SwimStroke.IM, 100, 64_250);
+        saveMain(parent, selected, TODAY, SwimStroke.IM, 100, 63_120);
         saveMain(parent, selected, TODAY.minusMonths(3).minusDays(1),
-                SwimStroke.BACKSTROKE, 100, 80_000);
-        saveMain(parent, selected, TODAY.plusDays(1), SwimStroke.BACKSTROKE, 100, 81_000);
+                SwimStroke.IM, 100, 80_000);
+        saveMain(parent, selected, TODAY.plusDays(1), SwimStroke.IM, 100, 81_000);
         saveMain(parent, selected, TODAY, SwimStroke.FREESTYLE, 100, 11_110);
-        saveMain(parent, sibling, TODAY, SwimStroke.BACKSTROKE, 100, 22_220);
+        saveMain(parent, sibling, TODAY, SwimStroke.IM, 100, 22_220);
 
-        // when: 배영 100m 조건으로 선택 자녀의 홈을 조회
+        // when: 개인혼영 100m 조건으로 선택 자녀의 홈을 조회
         MvcResult result = mockMvc.perform(get(CHILDREN_PATH + "/{childId}", selected.getId())
-                        .queryParam("stroke", "BACKSTROKE")
+                        .queryParam("stroke", "IM")
                         .queryParam("distanceM", "100")
                         .with(user(SsamsPrincipal.from(parent))))
                 .andExpect(status().isOk())
@@ -391,7 +391,7 @@ class ParentChildDashboardWebIntegrationTest {
         // then: 본인 자녀·조건의 그래프와 링크 밖 대체 설명을 제공하고 모든 이동 링크도 조건을 보존함
         String body = result.getResponse().getContentAsString();
         String recordCard = extractRecordCard(body);
-        assertSelectedOption(recordCard, "BACKSTROKE", "배영");
+        assertSelectedOption(recordCard, "IM", "IM(개인혼영)");
         assertSelectedOption(recordCard, "100", "100 m");
         assertThat(recordCard).contains(
                         "role=\"img\" aria-labelledby=\"dashboard-record-graph-title dashboard-record-graph-description\"",
@@ -399,7 +399,7 @@ class ParentChildDashboardWebIntegrationTest {
                         "left:0.0000%;", "left:100.0000%;", "<polyline",
                         "그래프 날짜별 기록",
                         "href=\"/parent/children/" + selected.getId()
-                                + "/records?tab=main&amp;stroke=BACKSTROKE&amp;distanceM=100&amp;page=0\""
+                                + "/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=0\""
                 )
                 .doesNotContain("2026-06-02", "2026-09-04", "0:11.11", "0:22.22",
                         "parent-record-pb", "parent-record-table", "parent-record-interval");
@@ -416,13 +416,13 @@ class ParentChildDashboardWebIntegrationTest {
                         "<time datetime=\"2026-09-03\">2026-09-03</time>", "<span>1:03.12</span>");
         assertThat(body).contains(
                 "href=\"/parent/children/" + sibling.getId()
-                        + "?stroke=BACKSTROKE&amp;distanceM=100\"",
+                        + "?stroke=IM&amp;distanceM=100\"",
                 "name=\"returnTo\" value=\"/parent/children/" + selected.getId()
-                        + "?stroke=BACKSTROKE&amp;distanceM=100\""
+                        + "?stroke=IM&amp;distanceM=100\""
         );
         assertThat(extractAppNavigation(body))
                 .contains("href=\"/parent/children/" + selected.getId()
-                        + "?stroke=BACKSTROKE&amp;distanceM=100\"")
+                        + "?stroke=IM&amp;distanceM=100\"")
                 .doesNotContain("href=\"/parent/children/" + selected.getId() + "\"");
     }
 

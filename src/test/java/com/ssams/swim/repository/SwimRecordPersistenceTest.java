@@ -7,9 +7,12 @@ import com.ssams.child.domain.Child;
 import com.ssams.child.repository.ChildRepository;
 import com.ssams.global.config.JpaAuditingConfig;
 import com.ssams.swim.domain.SwimRecord;
+import com.ssams.swim.domain.SwimStroke;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -20,7 +23,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.LocalDate;
 
-import static com.ssams.swim.domain.SwimStroke.FREESTYLE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -46,12 +48,13 @@ class SwimRecordPersistenceTest {
     @Autowired
     JdbcTemplate jdbcTemplate;
 
-    @Test
-    void dateHundredthPrecisionCreatorAndAuditFieldsSurvivePersistence() {
+    @ParameterizedTest
+    @EnumSource(value = SwimStroke.class, names = {"FREESTYLE", "IM"})
+    void dateHundredthPrecisionCreatorAndAuditFieldsSurvivePersistence(SwimStroke stroke) {
         // given: 1분 20.12초를 의미하는 정수 80120ms 메인 기록
         Fixture fixture = fixture();
         SwimRecord stored = recordRepository.saveAndFlush(SwimRecord.create(
-                fixture.childId(), DATE, FREESTYLE, 50, 80_120, fixture.creatorId()));
+                fixture.childId(), DATE, stroke, 50, 80_120, fixture.creatorId()));
 
         // when: 영속성 컨텍스트를 비우고 실제 MySQL 저장값을 재조회
         entityManager.clear();
@@ -59,7 +62,7 @@ class SwimRecordPersistenceTest {
 
         // then: 날짜 이동·시간 반올림 없이 DATE·정수 시간·입력자·감사시각 보존
         assertThat(reloaded.getMeasuredOn()).isEqualTo(DATE);
-        assertThat(reloaded.getStroke()).isEqualTo(FREESTYLE);
+        assertThat(reloaded.getStroke()).isEqualTo(stroke);
         assertThat(reloaded.getElapsedMs()).isEqualTo(80_120);
         assertThat(reloaded.getCreatedBy()).isEqualTo(fixture.creatorId());
         assertThat(reloaded.getVersion()).isZero();
@@ -67,30 +70,32 @@ class SwimRecordPersistenceTest {
         assertThat(reloaded.getUpdatedAt()).isNotNull();
     }
 
-    @Test
-    void uniqueConstraintRejectsSecondRecordForSameStudentDateStrokeAndDistance() {
-        // given: 학생·측정일·자유형·50m 조합에 이미 저장된 한 기록
+    @ParameterizedTest
+    @EnumSource(value = SwimStroke.class, names = {"FREESTYLE", "IM"})
+    void uniqueConstraintRejectsSecondRecordForSameStudentDateStrokeAndDistance(SwimStroke stroke) {
+        // given: 학생·측정일·영법·50m 조합에 이미 저장된 한 기록
         Fixture fixture = fixture();
         recordRepository.saveAndFlush(SwimRecord.create(
-                fixture.childId(), DATE, FREESTYLE, 50, 80_120, fixture.creatorId()));
+                fixture.childId(), DATE, stroke, 50, 80_120, fixture.creatorId()));
 
         // when: 같은 복합 키에 다른 측정 시간을 추가
         // then: 서비스 검증을 우회해도 DB UNIQUE가 중복을 거부
         assertThatThrownBy(() -> recordRepository.saveAndFlush(SwimRecord.create(
-                fixture.childId(), DATE, FREESTYLE, 50, 79_000, fixture.creatorId())))
+                fixture.childId(), DATE, stroke, 50, 79_000, fixture.creatorId())))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {0, -10, 1, 80_123})
-    void checkConstraintRejectsNonPositiveOrSubHundredthMilliseconds(int elapsedMs) {
+    @CsvSource({"FREESTYLE, 0", "FREESTYLE, -10", "FREESTYLE, 1", "FREESTYLE, 80123",
+            "IM, 0", "IM, -10", "IM, 1", "IM, 80123"})
+    void checkConstraintRejectsNonPositiveOrSubHundredthMilliseconds(String stroke, int elapsedMs) {
         // given: 유효한 학생·작성자 FK와 10ms 단위 양수 계약을 위반하는 시간
         Fixture fixture = fixture();
 
         // when: 도메인 검증을 우회해 잘못된 시간을 직접 INSERT
         // then: DB CHECK가 0·음수·허용 정밀도 미만 입력을 거부
         assertThatThrownBy(() -> insert(fixture.childId(), fixture.creatorId(),
-                "FREESTYLE", 50, elapsedMs, 0))
+                stroke, 50, elapsedMs, 0))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("chk_swim_record_elapsed");
     }
@@ -100,23 +105,24 @@ class SwimRecordPersistenceTest {
         // given: 유효한 FK와 지원하지 않는 영법 문자열
         Fixture fixture = fixture();
 
-        // when: 개인혼영을 직접 SQL로 저장
-        // then: DB CHECK가 네 영법 외 값을 거부
+        // when: 알 수 없는 영법을 직접 SQL로 저장
+        // then: DB CHECK가 지원하는 다섯 영법 외 값을 거부
         assertThatThrownBy(() -> insert(fixture.childId(), fixture.creatorId(),
-                "MEDLEY", 50, 80_000, 0))
+                "UNKNOWN", 50, 80_000, 0))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("chk_swim_record_stroke");
     }
 
-    @Test
-    void checkConstraintRejectsUnsupportedDistance() {
+    @ParameterizedTest
+    @ValueSource(strings = {"FREESTYLE", "IM"})
+    void checkConstraintRejectsUnsupportedDistance(String stroke) {
         // given: 유효한 FK와 지원하지 않는 400m 거리
         Fixture fixture = fixture();
 
         // when: 400m 기록을 직접 SQL로 저장
         // then: DB CHECK가 25·50·100·200m 외 거리를 거부
         assertThatThrownBy(() -> insert(fixture.childId(), fixture.creatorId(),
-                "FREESTYLE", 400, 80_000, 0))
+                stroke, 400, 80_000, 0))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("chk_swim_record_distance");
     }

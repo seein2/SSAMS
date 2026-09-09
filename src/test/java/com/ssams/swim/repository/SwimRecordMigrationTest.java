@@ -11,6 +11,8 @@ import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 import javax.sql.DataSource;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -47,6 +49,43 @@ class SwimRecordMigrationTest {
                 "SELECT status FROM recurring_lesson_attendance WHERE id = 1", String.class))
                 .isEqualTo("PRESENT");
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM swim_record", Long.class)).isZero();
+    }
+
+    @Test
+    void v11UpgradePreservesExistingRecordsAndAllowsIndividualMedleyAtAllFourDistances() {
+        // given: V10 스키마에서 운영 중인 학생과 기존 네 영법의 메인 기록
+        flyway("10").migrate();
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        insertExistingFixture(jdbcTemplate);
+        for (String stroke : List.of("FREESTYLE", "BACKSTROKE", "BREASTSTROKE", "BUTTERFLY")) {
+            jdbcTemplate.update("""
+                    INSERT INTO swim_record (
+                        child_id, measured_on, stroke, distance_m, elapsed_ms, created_by,
+                        version, created_at, updated_at
+                    ) VALUES (1, '2026-09-03', ?, 50, 80120, 1, 2,
+                              '2026-09-03 01:00:00', '2026-09-03 02:00:00')
+                    """, stroke);
+        }
+        List<Map<String, Object>> existingRecords = jdbcTemplate.queryForList(
+                "SELECT * FROM swim_record ORDER BY id");
+
+        // when: V11을 적용하고 개인혼영 25·50·100·200m 기록을 저장
+        flyway("11").migrate();
+        for (int distance : List.of(25, 50, 100, 200)) {
+            jdbcTemplate.update("""
+                    INSERT INTO swim_record (
+                        child_id, measured_on, stroke, distance_m, elapsed_ms, created_by,
+                        created_at, updated_at
+                    ) VALUES (1, '2026-09-03', 'IM', ?, 80120, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+                    """, distance);
+        }
+
+        // then: 기존 기록의 모든 값을 보존하고 개인혼영의 네 거리를 허용
+        assertThat(jdbcTemplate.queryForList("SELECT * FROM swim_record WHERE stroke <> 'IM' ORDER BY id"))
+                .containsExactlyElementsOf(existingRecords);
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT distance_m FROM swim_record WHERE stroke = 'IM' ORDER BY distance_m", Integer.class))
+                .containsExactly(25, 50, 100, 200);
     }
 
     private Flyway flyway(String version) {

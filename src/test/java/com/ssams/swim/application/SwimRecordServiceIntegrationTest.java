@@ -17,6 +17,8 @@ import com.ssams.swim.repository.SwimRecordRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -127,7 +129,7 @@ class SwimRecordServiceIntegrationTest {
 
     @Test
     void allSupportedStrokeAndDistanceCombinationsCanBeStoredOnSameDate() {
-        // given: 네 영법·네 거리를 각각 측정한 한 ACTIVE 학생
+        // given: IM을 포함한 다섯 영법·네 거리를 각각 측정한 한 ACTIVE 학생
         Child child = child("모든 종목 학생", ChildStatus.ACTIVE);
 
         // when: 각 영법·거리 조합의 메인 기록을 같은 날에 등록
@@ -138,8 +140,8 @@ class SwimRecordServiceIntegrationTest {
             }
         }
 
-        // then: 같은 학생·날짜라도 서로 다른 16개 종목 조합은 별개의 기록
-        assertThat(recordRepository.count()).isEqualTo(16);
+        // then: 같은 학생·날짜라도 서로 다른 20개 종목 조합은 별개의 기록
+        assertThat(recordRepository.count()).isEqualTo(20);
     }
 
     @Test
@@ -246,22 +248,23 @@ class SwimRecordServiceIntegrationTest {
         assertThat(recordRepository.count()).isZero();
     }
 
-    @Test
-    void inactiveExistingRecordCanBeEditedByCoach() {
+    @ParameterizedTest
+    @CsvSource({"BACKSTROKE, 100", "IM, 25", "IM, 50", "IM, 100", "IM, 200"})
+    void inactiveExistingRecordCanBeEditedByCoach(SwimStroke stroke, int distance) {
         // given: ACTIVE 때 등록한 기록을 가진 현재 INACTIVE 학생
         Child child = child("비활성 기존 수정", ChildStatus.ACTIVE);
         SwimRecord stored = stored(child, TODAY, FREESTYLE, 50, 80_120);
         setStatus(child, ChildStatus.INACTIVE);
 
-        // when: 강사가 기존 기록의 날짜·영법·거리·시간을 정정
+        // when: 강사가 기존 기록의 날짜·영법·거리·시간을 배영 또는 IM 측정값으로 정정
         long returnedVersion = recordService.update(coach.getId(), stored.getId(), new UpdateCommand(
-                child.getId(), stored.getVersion(), TODAY.minusDays(1), BACKSTROKE, 100, 79_990));
+                child.getId(), stored.getVersion(), TODAY.minusDays(1), stroke, distance, 79_990));
 
         // then: 학생 상태와 작성자에 관계없이 기존 기록은 같은 ID로 정정하고 저장된 새 버전을 반환
         RecordDetail detail = recordService.find(stored.getId());
         assertThat(detail.measuredOn()).isEqualTo(TODAY.minusDays(1));
-        assertThat(detail.stroke()).isEqualTo(BACKSTROKE);
-        assertThat(detail.distanceM()).isEqualTo(100);
+        assertThat(detail.stroke()).isEqualTo(stroke);
+        assertThat(detail.distanceM()).isEqualTo(distance);
         assertThat(detail.elapsedMs()).isEqualTo(79_990);
         assertThat(returnedVersion).isEqualTo(detail.version()).isGreaterThan(stored.getVersion());
     }
@@ -499,19 +502,20 @@ class SwimRecordServiceIntegrationTest {
         assertThat(recordRepository.count()).isZero();
     }
 
-    @Test
-    void personalBestIncludesOldRecordsAndIgnoresOtherStudentsOrDisciplines() {
+    @ParameterizedTest
+    @EnumSource(value = SwimStroke.class, names = {"FREESTYLE", "IM"})
+    void personalBestIncludesOldRecordsAndIgnoresOtherStudentsOrDisciplines(SwimStroke stroke) {
         // given: 6개월 전 PB와 최근 기록 및 다른 학생·영법·거리의 더 빠른 기록
         Child child = child("전체 PB", ChildStatus.ACTIVE);
         Child other = child("다른 학생", ChildStatus.ACTIVE);
-        stored(child, TODAY.minusMonths(6), FREESTYLE, 50, 70_120);
-        stored(child, TODAY, FREESTYLE, 50, 80_000);
+        stored(child, TODAY.minusMonths(6), stroke, 50, 70_120);
+        stored(child, TODAY, stroke, 50, 80_000);
         stored(child, TODAY, BACKSTROKE, 50, 60_000);
-        stored(child, TODAY, FREESTYLE, 25, 30_000);
-        stored(other, TODAY, FREESTYLE, 50, 50_000);
+        stored(child, TODAY, stroke, 25, 30_000);
+        stored(other, TODAY, stroke, 50, 50_000);
 
-        // when: 대상 학생의 자유형 50m PB를 조회
-        Integer personalBest = recordService.findPersonalBest(child.getId(), FREESTYLE, 50);
+        // when: 대상 학생의 선택 영법 50m PB를 조회
+        Integer personalBest = recordService.findPersonalBest(child.getId(), stroke, 50);
 
         // then: 최근 3개월 제한 없이 정확한 학생·영법·거리의 전체 최솟값
         assertThat(personalBest).isEqualTo(70_120);
