@@ -10,6 +10,7 @@ import com.ssams.child.domain.Child;
 import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.repository.ChildRepository;
+import com.ssams.schedule.application.ScheduleEventService.CreateCommand;
 import com.ssams.schedule.application.ScheduleEventService.EventDetail;
 import com.ssams.schedule.application.ScheduleEventService.EventSummary;
 import com.ssams.schedule.domain.ScheduleEvent;
@@ -24,6 +25,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -42,6 +44,9 @@ import static com.ssams.schedule.application.ScheduleValidationException.Reason.
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_EVENT_TARGETS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mockingDetails;
 
 @Import({
         TestcontainersConfiguration.class,
@@ -56,7 +61,7 @@ class ScheduleEventServiceIntegrationTest {
     @Autowired
     ScheduleEventService eventService;
 
-    @Autowired
+    @MockitoSpyBean
     ScheduleEventRepository eventRepository;
 
     @Autowired
@@ -101,9 +106,107 @@ class ScheduleEventServiceIntegrationTest {
     }
 
     @Test
+    void createsIndependentEventsForDistinctScatteredDatesWithSharedTargets() {
+        // given: 달이 다른 세 날짜 중 하나가 중복되고 공통 대상 학생이 두 명인 요청
+        Child first = saveChild("첫 일괄 대상", ChildStatus.ACTIVE);
+        Child second = saveChild("둘째 일괄 대상", ChildStatus.ACTIVE);
+        List<LocalDate> dates = List.of(TODAY.plusDays(30), TODAY.plusDays(1),
+                TODAY.plusDays(3), TODAY.plusDays(1));
+        CreateCommand command = new CreateCommand("  외부 대회  ",
+                dates, LocalTime.of(18, 30), TargetScope.SELECTED,
+                List.of(second.getId(), first.getId()), List.of());
+
+        // when: 한 번의 제출로 여러 날짜의 특별 일정을 등록
+        int created = eventService.create(command);
+
+        // then: 중복 날짜를 제외한 세 독립 일정이 같은 제목·시각·대상으로 저장
+        assertThat(created).isEqualTo(3);
+        assertThat(eventService.findAll()).extracting(EventSummary::eventDate)
+                .containsExactly(TODAY.plusDays(30), TODAY.plusDays(3), TODAY.plusDays(1));
+        assertThat(eventRepository.findAll()).hasSize(3).allSatisfy(event -> {
+            assertThat(event.getTitle()).isEqualTo("외부 대회");
+            assertThat(event.getStartAt().atZone(ZoneId.of("Asia/Seoul")).toLocalTime())
+                    .isEqualTo(LocalTime.of(18, 30));
+            assertThat(targetIds(event.getId())).containsExactly(first.getId(), second.getId());
+        });
+    }
+
+    @Test
+    void onePastDateLeavesNoEvents() {
+        // given: 미래 날짜와 이미 지난 날짜를 함께 선택한 일괄 등록 요청
+        CreateCommand command = createCommand(List.of(TODAY.plusDays(1), TODAY.minusDays(1)), List.of());
+
+        // when: 일부 날짜만 유효한 일괄 등록을 실행
+        // then: 전체 요청을 거부하고 미래 일정도 저장하지 않음
+        assertThatThrownBy(() -> eventService.create(command))
+                .isInstanceOfSatisfying(ScheduleValidationException.class,
+                        error -> assertThat(error.getReason()).isEqualTo(EVENT_NOT_IN_FUTURE));
+        assertThat(eventRepository.count()).isZero();
+    }
+
+    @Test
+    void everyClosureDateRequiresConfirmationBeforeCreatingEvents() {
+        // given: 휴관일 두 개 중 첫 날짜만 확인한 일괄 등록
+        LocalDate first = TODAY.plusDays(1);
+        LocalDate second = TODAY.plusDays(3);
+        closureService.createCustom(first, "첫 시설 점검");
+        closureService.createCustom(second, "둘째 시설 점검");
+        List<LocalDate> dates = List.of(second, first);
+
+        // when: 한 휴관일의 확인을 누락한 뒤 두 날짜를 모두 확인해 재시도
+        assertClosureConfirmationRequired(() -> eventService.create(
+                createCommand(dates, List.of(first))), second);
+        assertThat(eventRepository.count()).isZero();
+        int created = eventService.create(createCommand(dates, dates));
+
+        // then: 실패 요청은 부분 저장하지 않고 확인을 마친 재시도만 두 일정을 저장
+        assertThat(created).isEqualTo(2);
+        assertThat(eventRepository.count()).isEqualTo(2);
+    }
+
+    @Test
+    void changedSelectedDateCannotReuseClosureConfirmation() {
+        // given: 이전에 확인한 휴관일 대신 다른 휴관일로 날짜 선택을 변경한 요청
+        LocalDate oldDate = TODAY.plusDays(1);
+        LocalDate newDate = TODAY.plusDays(3);
+        closureService.createCustom(oldDate, "이전 휴관");
+        closureService.createCustom(newDate, "변경 후 휴관");
+        CreateCommand command = createCommand(List.of(newDate), List.of(oldDate));
+
+        // when: 변경 전 날짜의 휴관 확인으로 새 날짜를 등록
+        // then: 새 날짜의 확인을 요구하고 일정을 저장하지 않음
+        assertClosureConfirmationRequired(
+                () -> eventService.create(command), newDate);
+        assertThat(eventRepository.count()).isZero();
+    }
+
+    @Test
+    void persistenceFailureRollsBackAllEventsAndTargets() {
+        // given: 두 일정을 INSERT한 뒤 최종 저장 확정 과정에서 발생하는 오류
+        Child child = saveChild("롤백 대상", ChildStatus.ACTIVE);
+        CreateCommand command = new CreateCommand("외부 대회",
+                List.of(TODAY.plusDays(1), TODAY.plusDays(3)), LocalTime.of(18, 30),
+                TargetScope.SELECTED, List.of(child.getId()), List.of());
+        var originalAnswer = mockingDetails(eventRepository).getMockCreationSettings().getDefaultAnswer();
+        doAnswer(invocation -> {
+            originalAnswer.answer(invocation);
+            eventRepository.flush();
+            throw new IllegalStateException("simulated persistence failure");
+        }).when(eventRepository).saveAll(any());
+
+        // when: 저장 중 오류가 발생하는 일괄 등록을 실행
+        // then: 이미 INSERT한 일정과 대상 연결을 모두 롤백
+        assertThatThrownBy(() -> eventService.create(command))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("simulated persistence failure");
+        assertThat(eventRepository.count()).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM schedule_event_target", Long.class)).isZero();
+    }
+
+    @Test
     void allEventStoresKoreanLocalInputAsUtcWithoutTargetRows() {
         // given: KST 2026년 9월 11일 18시 30분에 모든 학생을 대상으로 하는 대회
-        ScheduleEventCommand command = command(
+        CreateCommand command = createCommand(
                 "대회",
                 LocalDate.of(2026, 9, 11),
                 LocalTime.of(18, 30),
@@ -111,7 +214,7 @@ class ScheduleEventServiceIntegrationTest {
         );
 
         // when: 관리자가 일정을 등록하고 상세를 다시 조회
-        long eventId = eventService.create(command);
+        long eventId = createEvent(command);
         EventDetail detail = eventService.findDetail(eventId);
 
         // then: start_at은 UTC로 저장되고 화면 경계는 같은 KST 값이며 학생별 행은 없음
@@ -126,7 +229,7 @@ class ScheduleEventServiceIntegrationTest {
     @Test
     void eventTitleIsRequiredNormalizedAndLimitedToOneHundredCharacters() {
         // given: 앞뒤 공백이 있는 유효한 제목과 누락·공백·101자 제목 입력
-        long eventId = eventService.create(command(
+        long eventId = createEvent(createCommand(
                 "  단체 사진 촬영  ",
                 LocalDate.of(2026, 9, 11),
                 LocalTime.of(10, 0),
@@ -137,19 +240,19 @@ class ScheduleEventServiceIntegrationTest {
         // then: 유효한 제목은 정규화하고 세 잘못된 제목은 모두 거부
         assertThat(eventRepository.findById(eventId).orElseThrow().getTitle())
                 .isEqualTo("단체 사진 촬영");
-        assertInvalidEvent(command(
+        assertInvalidEvent(createCommand(
                 null,
                 LocalDate.of(2026, 9, 12),
                 LocalTime.of(10, 0),
                 TargetScope.ALL
         ));
-        assertInvalidEvent(command(
+        assertInvalidEvent(createCommand(
                 "   ",
                 LocalDate.of(2026, 9, 12),
                 LocalTime.of(10, 30),
                 TargetScope.ALL
         ));
-        assertInvalidEvent(command(
+        assertInvalidEvent(createCommand(
                 "가".repeat(101),
                 LocalDate.of(2026, 9, 12),
                 LocalTime.of(11, 0),
@@ -166,7 +269,7 @@ class ScheduleEventServiceIntegrationTest {
         Child inactive = saveChild("비활성 대상", ChildStatus.INACTIVE);
 
         // when: 두 ACTIVE 학생은 정상 등록하고 빈·중복·비활성·미존재 대상도 각각 시도
-        long eventId = eventService.create(command(
+        long eventId = createEvent(createCommand(
                 "보충수업",
                 LocalDate.of(2026, 9, 11),
                 LocalTime.of(17, 0),
@@ -174,13 +277,13 @@ class ScheduleEventServiceIntegrationTest {
                 first.getId(),
                 second.getId()
         ));
-        assertInvalidTargets(command(
+        assertInvalidTargets(createCommand(
                 "보충수업",
                 LocalDate.of(2026, 9, 12),
                 LocalTime.of(17, 0),
                 TargetScope.SELECTED
         ));
-        assertInvalidTargets(command(
+        assertInvalidTargets(createCommand(
                 "보충수업",
                 LocalDate.of(2026, 9, 12),
                 LocalTime.of(18, 0),
@@ -188,21 +291,21 @@ class ScheduleEventServiceIntegrationTest {
                 first.getId(),
                 first.getId()
         ));
-        assertInvalidTargets(command(
+        assertInvalidTargets(createCommand(
                 "보충수업",
                 LocalDate.of(2026, 9, 12),
                 LocalTime.of(19, 0),
                 TargetScope.SELECTED,
                 inactive.getId()
         ));
-        assertInvalidTargets(command(
+        assertInvalidTargets(createCommand(
                 "보충수업",
                 LocalDate.of(2026, 9, 12),
                 LocalTime.of(20, 0),
                 TargetScope.SELECTED,
                 999_999L
         ));
-        assertInvalidTargets(command(
+        assertInvalidTargets(createCommand(
                 "보충수업",
                 LocalDate.of(2026, 9, 12),
                 LocalTime.of(21, 0),
@@ -225,7 +328,7 @@ class ScheduleEventServiceIntegrationTest {
         Child removedActive = saveChild("제외할 활성 대상", ChildStatus.ACTIVE);
         Child retainedInactive = saveChild("보존할 비활성 대상", ChildStatus.ACTIVE);
         Child addedActive = saveChild("새 활성 대상", ChildStatus.ACTIVE);
-        long eventId = eventService.create(command(
+        long eventId = createEvent(createCommand(
                 "보충수업",
                 LocalDate.of(2026, 9, 11),
                 LocalTime.of(17, 0),
@@ -259,7 +362,7 @@ class ScheduleEventServiceIntegrationTest {
     void selectedToAllTransitionRemovesTargetRowsAtomically() {
         // given: ACTIVE 학생 한 명을 명시적으로 선택한 미래 보충수업
         Child child = saveChild("범위 전환 대상", ChildStatus.ACTIVE);
-        long eventId = eventService.create(command(
+        long eventId = createEvent(createCommand(
                 "보충수업",
                 LocalDate.of(2026, 9, 11),
                 LocalTime.of(17, 0),
@@ -286,7 +389,7 @@ class ScheduleEventServiceIntegrationTest {
     void allToSelectedTransitionStoresTargetsAtomically() {
         // given: 대상 관계가 없는 미래 ALL 대회와 새로 선택할 ACTIVE 학생
         Child child = saveChild("범위 전환 학생", ChildStatus.ACTIVE);
-        long eventId = eventService.create(command(
+        long eventId = createEvent(createCommand(
                 "대회",
                 LocalDate.of(2026, 9, 11),
                 LocalTime.of(17, 0),
@@ -314,7 +417,7 @@ class ScheduleEventServiceIntegrationTest {
     @Test
     void futureEventCannotMoveToCurrentOrPastStartTime() {
         // given: 현재보다 하루 뒤에 시작하는 수정 가능한 ALL 대회
-        long eventId = eventService.create(command(
+        long eventId = createEvent(createCommand(
                 "대회",
                 LocalDate.of(2026, 9, 11),
                 LocalTime.of(17, 0),
@@ -355,7 +458,7 @@ class ScheduleEventServiceIntegrationTest {
         Child existing = saveChild("기존 수정 대상", ChildStatus.ACTIVE);
         Child newActive = saveChild("신규 활성 대상", ChildStatus.ACTIVE);
         Child inactive = saveChild("신규 비활성 대상", ChildStatus.INACTIVE);
-        long eventId = eventService.create(command(
+        long eventId = createEvent(createCommand(
                 "보충수업",
                 LocalDate.of(2026, 9, 11),
                 LocalTime.of(17, 0),
@@ -411,7 +514,7 @@ class ScheduleEventServiceIntegrationTest {
         Child replacement = saveChild("교체 단독 대상", ChildStatus.ACTIVE);
         LocalDate eventDate = LocalDate.of(2026, 9, 11);
         LocalTime startTime = LocalTime.of(17, 0);
-        long eventId = eventService.create(command(
+        long eventId = createEvent(createCommand(
                 "보충수업",
                 eventDate,
                 startTime,
@@ -442,7 +545,7 @@ class ScheduleEventServiceIntegrationTest {
     @Test
     void currentTimeBoundaryRejectsCreateAndStartedEventUpdate() {
         // given: 현재가 KST 9시이고 10시에 등록했지만 DB상 시작 시각이 현재와 같아진 일정
-        long eventId = eventService.create(command(
+        long eventId = createEvent(createCommand(
                 "대회",
                 TODAY,
                 LocalTime.of(10, 0),
@@ -452,7 +555,7 @@ class ScheduleEventServiceIntegrationTest {
 
         // when: 현재 시각과 같은 새 일정을 등록하고 시작된 기존 일정을 미래 시각으로 변경
         // then: now < start_at 계약의 두 경계를 모두 거부하고 기존 일정은 바꾸지 않음
-        assertThatThrownBy(() -> eventService.create(command(
+        assertThatThrownBy(() -> eventService.create(createCommand(
                 "보충수업",
                 TODAY,
                 LocalTime.of(9, 0),
@@ -478,7 +581,7 @@ class ScheduleEventServiceIntegrationTest {
     void hideAfterStartKeepsEventAndSelectedTargetsButExcludesNormalQueries() {
         // given: 선택 대상 한 명이 있는 일정의 UTC 시작 시각이 현재와 정확히 같은 상태
         Child child = saveChild("숨김 대상", ChildStatus.ACTIVE);
-        long eventId = eventService.create(command(
+        long eventId = createEvent(createCommand(
                 "보충수업",
                 TODAY,
                 LocalTime.of(10, 0),
@@ -506,25 +609,25 @@ class ScheduleEventServiceIntegrationTest {
     @Test
     void adminRangeQueryUsesKoreanDateBoundariesAndExcludesHiddenEvents() {
         // given: KST 조회일의 시작·마지막 분 일정과 다음 날 일정 및 숨긴 일정
-        long firstId = eventService.create(command(
+        long firstId = createEvent(createCommand(
                 "조회일 첫 일정",
                 TODAY,
                 LocalTime.of(9, 1),
                 TargetScope.ALL
         ));
-        long lastId = eventService.create(command(
+        long lastId = createEvent(createCommand(
                 "조회일 마지막 일정",
                 TODAY,
                 LocalTime.of(23, 59),
                 TargetScope.ALL
         ));
-        eventService.create(command(
+        createEvent(createCommand(
                 "다음 날 일정",
                 TODAY.plusDays(1),
                 LocalTime.of(9, 0),
                 TargetScope.ALL
         ));
-        long hiddenId = eventService.create(command(
+        long hiddenId = createEvent(createCommand(
                 "숨긴 일정",
                 TODAY,
                 LocalTime.of(12, 0),
@@ -545,20 +648,19 @@ class ScheduleEventServiceIntegrationTest {
         // given: 미래 자체 휴관일과 해당 날짜에 등록하려는 전체 학생 일정
         LocalDate closureDate = TODAY.plusDays(1);
         closureService.createCustom(closureDate, "시설 점검");
-        ScheduleEventCommand unconfirmed = command(
+        CreateCommand unconfirmed = createCommand(
                 "외부 대회",
                 closureDate,
                 LocalTime.of(14, 0),
                 TargetScope.ALL
         );
-        ScheduleEventCommand staleConfirmation = new ScheduleEventCommand(
+        CreateCommand staleConfirmation = new CreateCommand(
                 "외부 대회",
-                closureDate,
+                List.of(closureDate),
                 LocalTime.of(14, 0),
                 TargetScope.ALL,
                 List.of(),
-                true,
-                closureDate.minusDays(1)
+                List.of(closureDate.minusDays(1))
         );
 
         // when: 확인 없이 등록하고 다른 날짜의 확인을 재사용한 뒤 정확한 날짜로 확인
@@ -567,14 +669,13 @@ class ScheduleEventServiceIntegrationTest {
                 () -> eventService.create(staleConfirmation),
                 closureDate
         );
-        long eventId = eventService.create(new ScheduleEventCommand(
+        long eventId = createEvent(new CreateCommand(
                 "외부 대회",
-                closureDate,
+                List.of(closureDate),
                 LocalTime.of(14, 0),
                 TargetScope.ALL,
                 List.of(),
-                true,
-                closureDate
+                List.of(closureDate)
         ));
 
         // then: 미확인 요청은 저장되지 않고 명시적으로 확인한 일정만 휴관일에도 조회됨
@@ -589,7 +690,7 @@ class ScheduleEventServiceIntegrationTest {
         // given: 일반 날짜의 미래 일정과 수정 대상으로 새로 등록된 자체 휴관일
         LocalDate originalDate = TODAY.plusDays(2);
         LocalDate closureDate = TODAY.plusDays(3);
-        long eventId = eventService.create(command(
+        long eventId = createEvent(createCommand(
                 "기존 일정",
                 originalDate,
                 LocalTime.of(15, 0),
@@ -643,14 +744,13 @@ class ScheduleEventServiceIntegrationTest {
                 LocalTime.of(18, 0)
         );
         long closureId = closureService.createCustom(closureDate, "시설 점검");
-        long eventId = eventService.create(new ScheduleEventCommand(
+        long eventId = createEvent(new CreateCommand(
                 "외부 대회",
-                closureDate,
+                List.of(closureDate),
                 LocalTime.of(14, 0),
                 TargetScope.ALL,
                 List.of(),
-                true,
-                closureDate
+                List.of(closureDate)
         ));
 
         // when: 통합 달력의 해당 월을 조회한 뒤 자체 휴관만 비활성화해 다시 조회
@@ -707,13 +807,13 @@ class ScheduleEventServiceIntegrationTest {
         Child exact = saveChild("시작 정각 학생", ChildStatus.ACTIVE);
         Child selectedAfter = saveChild("시작 후 선택 학생", ChildStatus.ACTIVE);
         Child unselectedAfter = saveChild("시작 후 미선택 학생", ChildStatus.ACTIVE);
-        long allEventId = eventService.create(command(
+        long allEventId = createEvent(createCommand(
                 "대회",
                 TODAY,
                 LocalTime.of(10, 0),
                 TargetScope.ALL
         ));
-        long selectedEventId = eventService.create(command(
+        long selectedEventId = createEvent(createCommand(
                 "선택 행사",
                 TODAY,
                 LocalTime.of(10, 30),
@@ -759,7 +859,7 @@ class ScheduleEventServiceIntegrationTest {
     void allEventExcludesInactiveChildWhileFutureButKeepsPastHistory() {
         // given: 일정 시작 전에 등록했지만 현재 INACTIVE인 학생과 미래 ALL 일정
         Child child = saveChild("미래 제외 후 이력 보존 학생", ChildStatus.ACTIVE);
-        long eventId = eventService.create(command(
+        long eventId = createEvent(createCommand(
                 "전체 공지",
                 TODAY,
                 LocalTime.of(10, 0),
@@ -782,7 +882,7 @@ class ScheduleEventServiceIntegrationTest {
     void selectedEventKeepsExplicitTargetRegardlessOfCurrentChildStatus() {
         // given: 선택 일정의 대상으로 저장된 뒤 INACTIVE가 된 학생과 미래 일정
         Child child = saveChild("선택 이력 보존 학생", ChildStatus.ACTIVE);
-        long eventId = eventService.create(command(
+        long eventId = createEvent(createCommand(
                 "선택 공지",
                 TODAY,
                 LocalTime.of(10, 0),
@@ -801,7 +901,7 @@ class ScheduleEventServiceIntegrationTest {
         assertThat(pastIds).containsExactly(eventId);
     }
 
-    private void assertInvalidEvent(ScheduleEventCommand command) {
+    private void assertInvalidEvent(CreateCommand command) {
         assertThatThrownBy(() -> eventService.create(command))
                 .isInstanceOfSatisfying(
                         ScheduleValidationException.class,
@@ -809,7 +909,7 @@ class ScheduleEventServiceIntegrationTest {
                 );
     }
 
-    private void assertInvalidTargets(ScheduleEventCommand command) {
+    private void assertInvalidTargets(CreateCommand command) {
         assertThatThrownBy(() -> eventService.create(command))
                 .isInstanceOfSatisfying(
                         ScheduleValidationException.class,
@@ -853,6 +953,28 @@ class ScheduleEventServiceIntegrationTest {
                 .toList();
     }
 
+    private long createEvent(CreateCommand command) {
+        assertThat(eventService.create(command)).isEqualTo(1);
+        return jdbcTemplate.queryForObject("SELECT MAX(id) FROM schedule_event", Long.class);
+    }
+
+    private CreateCommand createCommand(
+            String title,
+            LocalDate eventDate,
+            LocalTime startTime,
+            TargetScope targetScope,
+            Long... selectedChildIds
+    ) {
+        return new CreateCommand(
+                title,
+                List.of(eventDate),
+                startTime,
+                targetScope,
+                List.of(selectedChildIds),
+                List.of()
+        );
+    }
+
     private ScheduleEventCommand command(
             String title,
             LocalDate eventDate,
@@ -867,6 +989,11 @@ class ScheduleEventServiceIntegrationTest {
                 targetScope,
                 List.of(selectedChildIds)
         );
+    }
+
+    private CreateCommand createCommand(List<LocalDate> dates, List<LocalDate> confirmedDates) {
+        return new CreateCommand("외부 대회", dates, LocalTime.of(18, 30),
+                TargetScope.ALL, List.of(), confirmedDates);
     }
 
     private Child saveChild(String name, ChildStatus status) {

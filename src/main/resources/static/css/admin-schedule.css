@@ -156,6 +156,10 @@
     background: var(--admin-surface-soft);
 }
 
+.admin-schedule-page .schedule-form [data-closure-confirmation-panel][hidden] {
+    display: none;
+}
+
 .admin-schedule-page .schedule-form .form-section legend {
     color: var(--admin-text);
     font-size: var(--font-size-body);
@@ -477,6 +481,64 @@
     color: var(--admin-primary-strong);
 }
 
+.admin-schedule-page .event-dates-summary p {
+    margin: 0;
+}
+
+.admin-schedule-page .event-selected-dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 160px;
+    overflow-y: auto;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.admin-schedule-page .event-selected-dates li {
+    padding: 5px 9px;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-control);
+    color: var(--admin-primary-strong);
+    background: var(--admin-primary-soft);
+    font-size: var(--font-size-caption);
+}
+
+.admin-schedule-page .event-date-picker {
+    --adp-width: 320px;
+    --adp-font-family: inherit;
+    --adp-font-size: 15px;
+    --adp-padding: 8px;
+    --adp-day-cell-height: 42px;
+    --adp-nav-height: 44px;
+    --adp-nav-action-size: 44px;
+    --adp-btn-height: 44px;
+    --adp-border-radius: var(--radius-control);
+    --adp-cell-border-radius: var(--radius-control);
+    --adp-color: var(--admin-text);
+    --adp-color-secondary: var(--admin-muted);
+    --adp-color-other-month: var(--admin-muted);
+    --adp-color-current-date: var(--admin-primary-strong);
+    --adp-day-name-color: var(--admin-muted);
+    --adp-background-color: var(--admin-surface);
+    --adp-background-color-hover: var(--admin-primary-soft);
+    --adp-border-color: var(--admin-border);
+    --adp-border-color-inner: var(--admin-border);
+    --adp-cell-background-color-selected: var(--admin-primary);
+    --adp-cell-background-color-selected-hover: var(--admin-primary-strong);
+    --adp-background-color-selected-other-month: var(--admin-primary);
+    --adp-background-color-selected-other-month-focused: var(--admin-primary-strong);
+    --adp-btn-color: var(--admin-primary-strong);
+    max-width: calc(100vw - 32px);
+}
+
+.admin-schedule-page .event-date-picker .air-datepicker-cell.-focus-,
+.admin-schedule-page .event-date-picker button:focus-visible {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: -2px;
+}
+
 @media (max-width: 900px) and (min-width: 768px) {
     .admin-schedule-page .schedule-list-item {
         grid-template-columns: minmax(0, 1fr);
@@ -490,6 +552,11 @@
 }
 
 @media (max-width: 767px) {
+    .admin-schedule-page .event-date-picker {
+        --adp-width: min(320px, calc(100vw - 88px));
+        --adp-day-cell-height: 44px;
+    }
+
     .admin-schedule-page .schedule-page-content {
         width: 100%;
     }

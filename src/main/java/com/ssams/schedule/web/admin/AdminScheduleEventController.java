@@ -27,9 +27,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
+import java.time.DateTimeException;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -73,9 +76,7 @@ public class AdminScheduleEventController {
     ) {
         SensitiveResponseHeaders.preventCaching(response);
         if (!model.containsAttribute(FORM_ATTRIBUTE)) {
-            ScheduleEventForm form = new ScheduleEventForm();
-            form.setEventDate(date);
-            form.setTargetScope(ScheduleEvent.TargetScope.ALL);
+            ScheduleEventForm.Create form = ScheduleEventForm.Create.create(date);
             model.addAttribute(FORM_ATTRIBUTE, form);
         }
         addCreatePageModel(model);
@@ -84,7 +85,7 @@ public class AdminScheduleEventController {
 
     @PostMapping
     String createEvent(
-            @Valid @ModelAttribute(FORM_ATTRIBUTE) ScheduleEventForm form,
+            @Valid @ModelAttribute(FORM_ATTRIBUTE) ScheduleEventForm.Create form,
             BindingResult bindingResult,
             Model model,
             RedirectAttributes redirectAttributes,
@@ -92,17 +93,26 @@ public class AdminScheduleEventController {
             Locale locale
     ) {
         SensitiveResponseHeaders.preventCaching(response);
+        if (!bindingResult.hasFieldErrors("eventDates")) {
+            try {
+                if (form.parseEventDates().size() > ScheduleEventService.MAX_EVENT_DATES) {
+                    bindingResult.rejectValue("eventDates", "validation.scheduleEvent.eventDates.size");
+                }
+            } catch (IllegalArgumentException | DateTimeException exception) {
+                bindingResult.rejectValue("eventDates", "validation.scheduleEvent.eventDates.invalid");
+            }
+        }
         if (bindingResult.hasErrors()) {
             addCreatePageModel(model);
             return CREATE_VIEW;
         }
         try {
-            long eventId = eventService.create(form.toCommand());
+            int createdCount = eventService.create(form.toCommand());
             redirectAttributes.addFlashAttribute(
                     "scheduleEventSuccess",
-                    messages.get("scheduleEvent.create.success", locale)
+                    messages.get("scheduleEvent.create.success", locale, createdCount)
             );
-            return detailRedirect(eventId);
+            return "redirect:/admin/schedule/events";
         } catch (ScheduleValidationException exception) {
             rejectValidation(bindingResult, exception, locale);
             addCreatePageModel(model);
@@ -139,7 +149,7 @@ public class AdminScheduleEventController {
     @PostMapping("/{eventId}")
     String updateEvent(
             @PathVariable long eventId,
-            @Valid @ModelAttribute(FORM_ATTRIBUTE) ScheduleEventForm form,
+            @Valid @ModelAttribute(FORM_ATTRIBUTE) ScheduleEventForm.Edit form,
             BindingResult bindingResult,
             Model model,
             RedirectAttributes redirectAttributes,
@@ -203,29 +213,39 @@ public class AdminScheduleEventController {
 
     private void addCreatePageModel(Model model) {
         addEnumOptions(model);
+        model.addAttribute("multipleEventDates", true);
+        ScheduleEventForm.Create form = (ScheduleEventForm.Create) model.getAttribute(FORM_ATTRIBUTE);
+        List<LocalDate> selectedDates;
+        try {
+            selectedDates = form.parseEventDates();
+            if (selectedDates.size() > ScheduleEventService.MAX_EVENT_DATES) {
+                selectedDates = List.of();
+            }
+        } catch (IllegalArgumentException | DateTimeException exception) {
+            selectedDates = List.of();
+        }
+        model.addAttribute("selectedEventDates", selectedDates);
+        model.addAttribute("scheduleEventCancelTo", selectedDates.isEmpty()
+                ? "/admin/schedule" : "/admin/schedule?date=" + selectedDates.getFirst());
+        Map<LocalDate, List<FacilityClosureService.ActiveClosure>> closuresByDate = new LinkedHashMap<>();
+        for (LocalDate selectedDate : selectedDates) {
+            List<FacilityClosureService.ActiveClosure> closures = closureService.findActiveOn(selectedDate);
+            if (!closures.isEmpty()) {
+                closuresByDate.put(selectedDate, closures);
+            }
+        }
+        form.getClosureConfirmedDates().retainAll(closuresByDate.keySet());
+        model.addAttribute("activeClosuresByDate", closuresByDate);
         List<ChildScheduleOption> activeTargetOptions = eventService.findActiveTargetOptions();
         model.addAttribute("activeTargetOptions", activeTargetOptions);
-        model.addAttribute(
-                "scheduleEventLanguageReturnTo",
-                createLanguageReturnTo(model)
-        );
         model.addAttribute(
                 "activeSelectedTargetCount",
                 activeSelectedTargetCount(model, activeTargetOptions)
         );
-        addClosureWarning(model);
-    }
-
-    private static String createLanguageReturnTo(Model model) {
-        Object formAttribute = model.getAttribute(FORM_ATTRIBUTE);
-        if (!(formAttribute instanceof ScheduleEventForm form)
-                || form.getEventDate() == null) {
-            return "/admin/schedule/events/new";
-        }
-        return "/admin/schedule/events/new?date=" + form.getEventDate();
     }
 
     private void addEditPageModel(Model model, EventDetail event) {
+        model.addAttribute("multipleEventDates", false);
         model.addAttribute("event", event);
         model.addAttribute(
                 "inactiveSelectedTargets",
@@ -243,7 +263,7 @@ public class AdminScheduleEventController {
 
     private void addClosureWarning(Model model) {
         Object formAttribute = model.getAttribute(FORM_ATTRIBUTE);
-        if (!(formAttribute instanceof ScheduleEventForm form)
+        if (!(formAttribute instanceof ScheduleEventForm.Edit form)
                 || form.getEventDate() == null
                 || form.getEventDate().getYear() < 1000
                 || form.getEventDate().getYear() > 9999) {
@@ -305,8 +325,8 @@ public class AdminScheduleEventController {
         return messages.get(key, locale);
     }
 
-    private static ScheduleEventForm formFrom(EventDetail event) {
-        ScheduleEventForm form = new ScheduleEventForm();
+    private static ScheduleEventForm.Edit formFrom(EventDetail event) {
+        ScheduleEventForm.Edit form = new ScheduleEventForm.Edit();
         form.setTitle(event.title());
         form.setEventDate(event.eventDate());
         form.setStartTime(event.startTime());
