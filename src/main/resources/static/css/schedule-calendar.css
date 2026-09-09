@@ -488,12 +488,12 @@
 
 @media (max-width: 767px) {
     .calendar-page-shell {
-        padding: 16px 8px calc(28px + var(--mobile-navigation-height) + env(safe-area-inset-bottom));
+        padding: 16px 8px calc(28px + var(--mobile-navigation-height) + var(--mobile-navigation-bottom));
         background: var(--admin-canvas);
     }
 
     body:has(.app-navigation) .calendar-page-shell {
-        padding-bottom: calc(28px + var(--mobile-navigation-height) + env(safe-area-inset-bottom));
+        padding-bottom: calc(28px + var(--mobile-navigation-height) + var(--mobile-navigation-bottom));
     }
 
     .admin-calendar-card {

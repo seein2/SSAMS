@@ -226,7 +226,7 @@
 
 @media (max-width: 767px) {
     .dashboard-card :is(a, button, select) {
-        scroll-margin-bottom: calc(var(--mobile-navigation-height) + 24px + env(safe-area-inset-bottom));
+        scroll-margin-bottom: calc(var(--mobile-navigation-height) + var(--mobile-navigation-bottom) + 24px);
     }
 }
 

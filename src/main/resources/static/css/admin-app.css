@@ -549,9 +549,9 @@
         position: fixed;
         z-index: 60;
         top: auto;
-        right: 0;
-        bottom: 0;
-        left: 0;
+        right: 16px;
+        bottom: var(--mobile-navigation-bottom);
+        left: 16px;
         width: auto;
         min-width: 0;
         min-height: var(--mobile-navigation-height);
@@ -561,12 +561,11 @@
         grid-auto-flow: column;
         align-items: stretch;
         gap: 0;
-        padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
-        border: 0;
-        border-top: 1px solid var(--admin-border);
-        border-radius: 0;
+        padding: 6px;
+        border: 1px solid var(--admin-border);
+        border-radius: 26px;
         background: var(--admin-surface);
-        box-shadow: none;
+        box-shadow: 0 8px 28px rgba(23, 32, 51, 0.12), 0 2px 6px rgba(23, 32, 51, 0.04);
     }
 
     .admin-app-page .app-navigation > a {
@@ -576,8 +575,14 @@
         justify-content: center;
         flex-direction: column;
         gap: 3px;
-        padding: 4px 3px;
+        padding: 4px 1px;
+        border-radius: 20px;
         text-align: center;
+    }
+
+    .admin-app-page .app-navigation-icon {
+        width: 22px;
+        height: 22px;
     }
 
     .admin-app-page .app-navigation-label {
@@ -589,7 +594,7 @@
     .admin-app-page .page-shell {
         min-width: 0;
         margin-left: 0;
-        padding: 24px 12px calc(28px + var(--mobile-navigation-height) + env(safe-area-inset-bottom));
+        padding: 24px 12px calc(28px + var(--mobile-navigation-height) + var(--mobile-navigation-bottom));
     }
 
     .admin-app-page .admin-page-heading {
@@ -628,6 +633,6 @@
     }
 
     body.admin-app-page:has(.app-navigation) .page-shell {
-        padding-bottom: calc(28px + var(--mobile-navigation-height) + env(safe-area-inset-bottom));
+        padding-bottom: calc(28px + var(--mobile-navigation-height) + var(--mobile-navigation-bottom));
     }
 }

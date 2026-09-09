@@ -328,7 +328,7 @@ body.has-parent-calendar-dialog {
 
 @media (max-width: 767px) {
     .parent-schedule-shell {
-        padding: 16px 8px calc(28px + var(--mobile-navigation-height) + env(safe-area-inset-bottom));
+        padding: 16px 8px calc(28px + var(--mobile-navigation-height) + var(--mobile-navigation-bottom));
     }
 
     .parent-schedule-card {
