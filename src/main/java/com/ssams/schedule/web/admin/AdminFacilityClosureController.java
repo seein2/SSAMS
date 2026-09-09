@@ -10,6 +10,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -33,6 +35,7 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
+import java.util.TreeSet;
 
 @Controller
 @RequestMapping("/admin/schedule/closures")
@@ -80,16 +83,27 @@ public class AdminFacilityClosureController {
         model.addAttribute("closureMonth", closureMonth);
         model.addAttribute("scheduleClosureReturnTo", closureReturnTo(focusDate));
         if (!model.containsAttribute(FORM_ATTRIBUTE)) {
-            CustomClosureForm form = new CustomClosureForm();
-            form.setClosureDate(focusDate);
+            CustomClosureCreateForm form = new CustomClosureCreateForm();
+            form.setClosureDates(focusDate.toString());
             model.addAttribute(FORM_ATTRIBUTE, form);
         }
+        CustomClosureCreateForm form = (CustomClosureCreateForm) model.getAttribute(FORM_ATTRIBUTE);
+        List<LocalDate> selectedDates;
+        try {
+            selectedDates = form.parseClosureDates();
+            if (selectedDates.size() > FacilityClosureService.MAX_CLOSURE_DATES) {
+                selectedDates = List.of();
+            }
+        } catch (IllegalArgumentException | DateTimeException exception) {
+            selectedDates = List.of();
+        }
+        model.addAttribute("selectedClosureDates", selectedDates);
         return VIEW;
     }
 
     @PostMapping
     String createClosure(
-            @Valid @ModelAttribute(FORM_ATTRIBUTE) CustomClosureForm form,
+            @Valid @ModelAttribute(FORM_ATTRIBUTE) CustomClosureCreateForm form,
             BindingResult bindingResult,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate returnDate,
@@ -98,17 +112,32 @@ public class AdminFacilityClosureController {
             Locale locale
     ) {
         SensitiveResponseHeaders.preventCaching(response);
+        List<LocalDate> dates = List.of();
+        if (!bindingResult.hasFieldErrors("closureDates")) {
+            try {
+                dates = form.parseClosureDates();
+                if (dates.size() > FacilityClosureService.MAX_CLOSURE_DATES) {
+                    bindingResult.rejectValue("closureDates", "validation.customClosure.dates.size");
+                }
+            } catch (IllegalArgumentException | DateTimeException exception) {
+                bindingResult.rejectValue("closureDates", "validation.customClosure.dates.invalid");
+            }
+        }
         if (!bindingResult.hasErrors()) {
             try {
-                closureService.createCustom(form.getClosureDate(), form.getName());
+                int createdCount = closureService.createCustom(dates, form.getName());
                 addSuccess(
                         redirectAttributes,
                         "scheduleCalendar.closure.create.success",
-                        locale
+                        locale,
+                        createdCount
                 );
                 return closureRedirect(returnDate);
             } catch (ScheduleValidationException exception) {
                 rejectClosure(bindingResult, exception, locale);
+            } catch (DataIntegrityViolationException | PessimisticLockingFailureException exception) {
+                bindingResult.reject("scheduleCalendar.closure.retry",
+                        messages.get("scheduleCalendar.closure.retry", locale));
             }
         }
         preserveFormErrors(form, bindingResult, redirectAttributes, locale);
@@ -189,6 +218,12 @@ public class AdminFacilityClosureController {
             ScheduleValidationException exception,
             Locale locale
     ) {
+        if (exception.getReason() == ScheduleValidationException.Reason.DUPLICATE_CUSTOM_DATE
+                && exception.getConflictDate() != null) {
+            bindingResult.reject("scheduleCalendar.closure.duplicateDate", new Object[]{exception.getConflictDate()},
+                    messages.get("scheduleCalendar.closure.duplicateDate", locale, exception.getConflictDate()));
+            return;
+        }
         String key = closureErrorKey(exception);
         bindingResult.reject(key, messages.get(key, locale));
     }
@@ -212,16 +247,17 @@ public class AdminFacilityClosureController {
     private void addSuccess(
             RedirectAttributes redirectAttributes,
             String messageKey,
-            Locale locale
+            Locale locale,
+            Object... arguments
     ) {
         redirectAttributes.addFlashAttribute(
                 "scheduleSuccess",
-                messages.get(messageKey, locale)
+                messages.get(messageKey, locale, arguments)
         );
     }
 
     private void preserveFormErrors(
-            CustomClosureForm form,
+            CustomClosureCreateForm form,
             BindingResult bindingResult,
             RedirectAttributes redirectAttributes,
             Locale locale
@@ -293,6 +329,55 @@ public class AdminFacilityClosureController {
 
         public ClosureMonth {
             closures = List.copyOf(closures);
+        }
+    }
+
+    public static final class CustomClosureCreateForm {
+
+        @NotBlank(message = "{validation.customClosure.dates.required}")
+        @Size(max = 1200, message = "{validation.customClosure.dates.size}")
+        private String closureDates;
+
+        @NotBlank(message = "{validation.customClosure.name.required}")
+        @Size(max = 100, message = "{validation.customClosure.name.size}")
+        private String name;
+
+        List<LocalDate> parseClosureDates() {
+            if (closureDates == null || closureDates.isBlank()) {
+                return List.of();
+            }
+            if (closureDates.length() > 1200) {
+                throw new IllegalArgumentException("Too many closure dates");
+            }
+            TreeSet<LocalDate> dates = new TreeSet<>();
+            for (String value : closureDates.split(",", -1)) {
+                String dateValue = value.strip();
+                if (!dateValue.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+                    throw new IllegalArgumentException("Invalid closure date");
+                }
+                LocalDate date = LocalDate.parse(dateValue);
+                if (date.getYear() < 1000) {
+                    throw new IllegalArgumentException("Invalid closure date");
+                }
+                dates.add(date);
+            }
+            return List.copyOf(dates);
+        }
+
+        public String getClosureDates() {
+            return closureDates;
+        }
+
+        public void setClosureDates(String closureDates) {
+            this.closureDates = closureDates;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public void setName(String name) {
+            this.name = name == null ? null : name.strip();
         }
     }
 

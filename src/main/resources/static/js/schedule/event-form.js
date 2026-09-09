@@ -27,7 +27,7 @@
 
     bindPanels('targetScope', 'data-target-scope-panel');
 
-    const eventDates = document.querySelector('[data-event-dates]');
+    const eventDates = document.querySelector('[data-event-dates], [data-closure-dates]');
     if (eventDates) {
         const selectedCount = document.querySelector('[data-selected-date-count]');
         const selectedList = document.querySelector('[data-selected-date-list]');

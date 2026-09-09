@@ -63,7 +63,12 @@ class OfficialHolidaySyncServiceIntegrationTest {
         LocalDate newYear = LocalDate.of(2026, 1, 1);
         LocalDate marchFirst = LocalDate.of(2026, 3, 1);
         LocalDate childrensDay = LocalDate.of(2026, 5, 5);
-        long customId = closureService.createCustom(newYear, "자체 신년 휴관");
+        closureService.createCustom(List.of(newYear), "자체 신년 휴관");
+        long customId = closureService.findActiveOn(newYear).stream()
+                .filter(closure -> closure.source() == FacilityClosure.Source.CUSTOM)
+                .findFirst()
+                .orElseThrow()
+                .id();
         when(holidayClient.fetchYear(2026)).thenReturn(List.of(
                 new OfficialHoliday(newYear, "1월 1일"),
                 new OfficialHoliday(marchFirst, "삼일절")

@@ -17,12 +17,17 @@ import com.ssams.schedule.domain.FacilityClosure;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -36,7 +41,9 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.stringContainsInOrder;
@@ -118,7 +125,7 @@ class AdminFacilityClosureWebIntegrationTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
         mockMvc.perform(post(PATH)
                         .with(admin())
-                        .param("closureDate", TODAY.toString())
+                        .param("closureDates", TODAY.toString())
                         .param("name", "시설 점검"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post(PATH + "/4")
@@ -128,7 +135,7 @@ class AdminFacilityClosureWebIntegrationTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(post(PATH + "/4/deactivate").with(admin()))
                 .andExpect(status().isForbidden());
-        verify(closureService, never()).createCustom(TODAY, "시설 점검");
+        verify(closureService, never()).createCustom(List.of(TODAY), "시설 점검");
         verify(closureService, never()).updateCustom(4, TODAY, "시설 점검");
         verify(closureService, never()).deactivateCustom(4);
     }
@@ -241,29 +248,32 @@ class AdminFacilityClosureWebIntegrationTest {
     @DisplayName("자체 휴관일 변경은 실행 후 선택 월을 유지해 PRG한다")
     void mutationsUsePostRedirectGetAndRetainSelectedDate() throws Exception {
         // given: 2026년 9월 10일을 보고 있는 상태의 유효한 등록·수정·삭제 요청
+        when(closureService.createCustom(List.of(LocalDate.of(2026, 9, 11)), "시설 점검"))
+                .thenReturn(1);
 
         // when: ADMIN이 자체 휴관일 CRUD를 각각 제출
         // then: 공개 서비스를 호출하고 같은 선택 날짜의 전용 화면으로 리다이렉트함
         mockMvc.perform(post(PATH)
-                        .with(admin()).with(csrf())
+                        .with(admin()).with(csrf()).locale(Locale.KOREAN)
                         .param("returnDate", "2026-09-10")
-                        .param("closureDate", "2026-09-11")
+                        .param("closureDates", "2026-09-11")
                         .param("name", "  시설 점검  "))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl(PATH + "?date=2026-09-10"));
+                .andExpect(redirectedUrl(PATH + "?date=2026-09-10"))
+                .andExpect(flash().attribute("scheduleSuccess", "자체 휴관일 1개를 등록했습니다."));
         mockMvc.perform(post(PATH + "/4")
-                        .with(admin()).with(csrf())
+                        .with(admin()).with(csrf()).locale(Locale.KOREAN)
                         .param("returnDate", "2026-09-10")
                         .param("closureDate", "2026-09-12")
                         .param("name", "정기 보수"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(PATH + "?date=2026-09-10"));
         mockMvc.perform(post(PATH + "/4/deactivate")
-                        .with(admin()).with(csrf())
+                        .with(admin()).with(csrf()).locale(Locale.KOREAN)
                         .param("returnDate", "2026-09-10"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(PATH + "?date=2026-09-10"));
-        verify(closureService).createCustom(LocalDate.of(2026, 9, 11), "시설 점검");
+        verify(closureService).createCustom(List.of(LocalDate.of(2026, 9, 11)), "시설 점검");
         verify(closureService).updateCustom(4, LocalDate.of(2026, 9, 12), "정기 보수");
         verify(closureService).deactivateCustom(4);
     }
@@ -287,7 +297,7 @@ class AdminFacilityClosureWebIntegrationTest {
                 ))
                 .andExpect(flash().attributeExists("scheduleError"));
         verify(closureService, never()).createCustom(
-                nullable(LocalDate.class),
+                nullable(List.class),
                 nullable(String.class)
         );
     }
@@ -336,6 +346,125 @@ class AdminFacilityClosureWebIntegrationTest {
                 .andExpect(view().name("error/404"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andExpect(content().string(not(containsString("facility closure"))));
+    }
+
+    @Test
+    @DisplayName("서로 떨어진 날짜를 중복 정리해 같은 사유로 일괄 등록한다")
+    void multipleDatesShareOneNameAndDuplicatesAreRemoved() throws Exception {
+        // given: 두 달에 걸친 날짜와 중복 날짜, 공통 휴관 사유
+        List<LocalDate> dates = List.of(LocalDate.of(2026, 9, 11), LocalDate.of(2026, 10, 4));
+        when(closureService.createCustom(dates, "시설 점검")).thenReturn(2);
+
+        // when: ADMIN이 순서가 섞이고 중복된 날짜를 한 번에 등록
+        mockMvc.perform(post(PATH).with(admin()).with(csrf()).locale(Locale.KOREAN)
+                        .param("returnDate", "2026-09-10")
+                        .param("closureDates", "2026-10-04, 2026-09-11, 2026-09-11")
+                        .param("name", "  시설 점검  "))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(PATH + "?date=2026-09-10"))
+                .andExpect(flash().attribute("scheduleSuccess", "자체 휴관일 2개를 등록했습니다."));
+
+        // then: 서로 다른 두 날짜와 정규화한 공통 사유만 서비스로 전달
+        verify(closureService).createCustom(dates, "시설 점검");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2026-09-11, 2026-02-30", "0001-01-01", "2026-09-11, nope", "2026-09-11,"})
+    @DisplayName("잘못된 날짜는 원문과 사유를 보존하고 등록 화면에서 수정할 수 있다")
+    void malformedDatesRetainRawInputAndName(String rawDates) throws Exception {
+        // given: 존재하지 않거나 지원하지 않는 날짜가 포함된 원문과 유효한 사유
+
+        // when: 잘못된 날짜를 제출한 뒤 flash 입력으로 등록 화면을 다시 조회
+        var result = mockMvc.perform(post(PATH).with(admin()).with(csrf()).locale(Locale.KOREAN)
+                        .param("returnDate", "2026-09-10")
+                        .param("closureDates", rawDates).param("name", "보존할 사유"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("scheduleError"))
+                .andReturn();
+        var form = (AdminFacilityClosureController.CustomClosureCreateForm)
+                result.getFlashMap().get("customClosureForm");
+        mockMvc.perform(get(PATH).with(admin()).locale(Locale.KOREAN).param("date", "2026-09-10")
+                        .flashAttrs(result.getFlashMap()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(rawDates)))
+                .andExpect(content().string(containsString("보존할 사유")))
+                .andExpect(content().string(containsString("날짜를 YYYY-MM-DD 형식으로")));
+
+        // then: 입력을 잃거나 일부 날짜로 저장하지 않고 같은 원문을 유지
+        assertThat(form.getClosureDates()).isEqualTo(rawDates);
+        assertThat(form.getName()).isEqualTo("보존할 사유");
+        verify(closureService, never()).createCustom(any(), any());
+    }
+
+    @Test
+    @DisplayName("101개 날짜는 입력을 보존하고 최대 선택 개수를 안내한다")
+    void tooManyDatesAreRejectedBeforeServiceCall() throws Exception {
+        // given: 한 번에 등록할 수 있는 최대 100일을 초과한 날짜 입력
+        String rawDates = String.join(",", TODAY.datesUntil(TODAY.plusDays(101))
+                .map(LocalDate::toString).toList());
+
+        // when: 101개 날짜를 등록 요청
+        var result = mockMvc.perform(post(PATH).with(admin()).with(csrf()).locale(Locale.KOREAN)
+                        .param("closureDates", rawDates).param("name", "시설 점검"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("scheduleError", "휴관일은 한 번에 최대 100일을 선택할 수 있습니다."))
+                .andReturn();
+
+        // then: 날짜 원문을 보존하고 저장 서비스를 호출하지 않음
+        var form = (AdminFacilityClosureController.CustomClosureCreateForm)
+                result.getFlashMap().get("customClosureForm");
+        assertThat(form.getClosureDates()).isEqualTo(rawDates);
+        verify(closureService, never()).createCustom(any(), any());
+    }
+
+    @Test
+    @DisplayName("이미 활성 휴관일인 날짜를 안내하고 선택 날짜와 사유를 보존한다")
+    void duplicateDateErrorRetainsSelectionAndName() throws Exception {
+        // given: 선택한 두 날짜 중 한 날짜에 이미 자체 휴관일이 등록됨
+        LocalDate conflictDate = LocalDate.of(2026, 9, 12);
+        doThrow(new ScheduleValidationException(ScheduleValidationException.Reason.DUPLICATE_CUSTOM_DATE,
+                conflictDate)).when(closureService).createCustom(any(), any());
+
+        // when: 중복 날짜가 포함된 등록 요청 후 오류 화면을 다시 조회
+        var result = mockMvc.perform(post(PATH).with(admin()).with(csrf()).locale(Locale.KOREAN)
+                        .param("closureDates", "2026-09-11, 2026-09-12").param("name", "시설 보수"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("scheduleError", "2026-09-12에 이미 자체 휴관일이 등록되어 있습니다."))
+                .andReturn();
+
+        // then: 중복 날짜를 식별할 수 있고 두 선택 날짜와 사유가 폼에 남음
+        mockMvc.perform(get(PATH).with(admin()).locale(Locale.KOREAN).flashAttrs(result.getFlashMap()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("value=\"2026-09-11, 2026-09-12\"")))
+                .andExpect(content().string(containsString("value=\"시설 보수\"")))
+                .andExpect(content().string(containsString("data-selected-date-count>2</strong>")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("saveConflicts")
+    @DisplayName("동시 저장 충돌은 내부 오류 대신 입력을 보존하고 재시도를 안내한다")
+    void concurrentSaveConflictRetainsInput(RuntimeException conflict) throws Exception {
+        // given: 다른 요청과 경합해 저장 중 유일성 또는 잠금 충돌이 발생
+        doThrow(conflict).when(closureService).createCustom(any(), any());
+
+        // when: 유효한 날짜와 사유를 등록
+        var result = mockMvc.perform(post(PATH).with(admin()).with(csrf()).locale(Locale.KOREAN)
+                        .param("closureDates", "2026-09-11, 2026-09-12").param("name", "시설 보수"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("scheduleError",
+                        "휴관일을 저장하는 중 다른 변경이 발생했습니다. 선택한 날짜와 사유를 확인한 뒤 다시 등록해 주세요."))
+                .andReturn();
+
+        // then: 선택 날짜와 사유를 보존해 같은 등록 화면에서 수정하거나 재시도 가능
+        var form = (AdminFacilityClosureController.CustomClosureCreateForm)
+                result.getFlashMap().get("customClosureForm");
+        assertThat(form.getClosureDates()).isEqualTo("2026-09-11, 2026-09-12");
+        assertThat(form.getName()).isEqualTo("시설 보수");
+    }
+
+    private static Stream<RuntimeException> saveConflicts() {
+        return Stream.of(new DataIntegrityViolationException("duplicate key"),
+                new PessimisticLockingFailureException("lock conflict"));
     }
 
     private static RequestPostProcessor admin() {
