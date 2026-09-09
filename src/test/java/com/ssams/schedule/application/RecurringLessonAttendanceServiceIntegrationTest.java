@@ -18,10 +18,13 @@ import com.ssams.schedule.repository.RecurringLessonParticipationRepository;
 import com.ssams.schedule.repository.RecurringLessonRepository;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
+import org.hibernate.cfg.JdbcSettings;
+import org.hibernate.resource.jdbc.spi.StatementInspector;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -35,6 +38,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -52,6 +56,7 @@ import static com.ssams.schedule.application.ScheduleValidationException.Reason.
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.ATTENDANCE_ROSTER_MISMATCH;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.ATTENDANCE_STALE;
 import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_ATTENDANCE;
+import static com.ssams.schedule.domain.HolidaySyncState.FailureCode.CONFIG_MISSING;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -61,7 +66,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 })
 @SpringBootTest(properties = {
         "spring.jpa.hibernate.ddl-auto=validate",
-        "spring.jpa.properties.hibernate.generate_statistics=true"
+        "spring.jpa.properties.hibernate.generate_statistics=true",
+        // 출석 검증은 개발 PC의 실제 API 키와 공휴일 시작 동기화에 의존하지 않는다.
+        "ssams.schedule.official-holiday.service-key="
 })
 class RecurringLessonAttendanceServiceIntegrationTest {
 
@@ -103,6 +110,12 @@ class RecurringLessonAttendanceServiceIntegrationTest {
     @Autowired
     EntityManagerFactory entityManagerFactory;
 
+    @Autowired
+    OfficialHolidaySyncService holidaySyncService;
+
+    @Autowired
+    StatementCounter statementCounter;
+
     @AfterEach
     void cleanDatabase() {
         attendanceRepository.deleteAllInBatch();
@@ -113,6 +126,7 @@ class RecurringLessonAttendanceServiceIntegrationTest {
         lessonRepository.deleteAllInBatch();
         childRepository.deleteAllInBatch();
         appUserRepository.deleteAllInBatch();
+        jdbcTemplate.update("DELETE FROM holiday_sync_state");
     }
 
     @Test
@@ -311,21 +325,27 @@ class RecurringLessonAttendanceServiceIntegrationTest {
     void todaySummaryQueryCountStaysBoundedAsLessonsAndStudentsGrow() {
         // given: 오늘 한 수업에 출석·결석·미입력 학생이 각각 한 명씩 등록된 상태
         saveSummaryLesson(0);
-        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-        statistics.clear();
 
-        // when: 한 수업을 조회한 뒤 수업과 학생을 각각 10배 늘려 같은 출석 요약을 조회
-        RecurringLessonAttendanceService.AttendanceDay single = attendanceService.findToday();
-        long singleQueries = statistics.getPrepareStatementCount();
-        assertThat(statistics.getEntityInsertCount()).isZero();
-        assertThat(statistics.getEntityUpdateCount()).isZero();
-        assertThat(statistics.getEntityDeleteCount()).isZero();
+        // when: 각 출석 조회 호출의 SQL만 측정하며 수업과 학생을 각각 10배 늘려 다시 조회
+        RecurringLessonAttendanceService.AttendanceDay single;
+        List<String> singleStatements;
+        statementCounter.start();
+        try {
+            single = attendanceService.findToday();
+        } finally {
+            singleStatements = statementCounter.stop();
+        }
         for (int index = 1; index < 10; index++) {
             saveSummaryLesson(index);
         }
-        statistics.clear();
-        RecurringLessonAttendanceService.AttendanceDay expanded = attendanceService.findToday();
-        long expandedQueries = statistics.getPrepareStatementCount();
+        RecurringLessonAttendanceService.AttendanceDay expanded;
+        List<String> expandedStatements;
+        statementCounter.start();
+        try {
+            expanded = attendanceService.findToday();
+        } finally {
+            expandedStatements = statementCounter.stop();
+        }
 
         // then: 수업·명단·저장 출석이 늘어도 SQL은 같은 상한 안에 있고 집계 외 쓰기는 없음
         assertThat(single.lessons()).hasSize(1);
@@ -337,11 +357,55 @@ class RecurringLessonAttendanceServiceIntegrationTest {
             assertThat(summary.unrecordedCount()).isEqualTo(1);
             assertThat(summary.attendanceRevision()).isEqualTo(1);
         });
-        assertThat(singleQueries).isBetween(1L, 7L);
-        assertThat(expandedQueries).isEqualTo(singleQueries);
-        assertThat(statistics.getEntityInsertCount()).isZero();
-        assertThat(statistics.getEntityUpdateCount()).isZero();
-        assertThat(statistics.getEntityDeleteCount()).isZero();
+        assertThat(singleStatements).hasSizeBetween(1, 7)
+                .allSatisfy(sql -> assertThat(sql.stripLeading()).startsWithIgnoringCase("select "));
+        assertThat(expandedStatements).hasSameSizeAs(singleStatements)
+                .allSatisfy(sql -> assertThat(sql.stripLeading()).startsWithIgnoringCase("select "));
+    }
+
+    @Test
+    void todaySummaryMeasurementExcludesBackgroundHolidayQueriesAndWrites() throws Exception {
+        // given: 정상 출석 요약과 HTTP 호출 전에 설정 누락으로 실패할 공휴일 동기화
+        saveSummaryLesson(0);
+        RecurringLessonAttendanceService.AttendanceDay baseline;
+        List<String> baselineStatements;
+        statementCounter.start();
+        try {
+            baseline = attendanceService.findToday();
+        } finally {
+            baselineStatements = statementCounter.stop();
+        }
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        RecurringLessonAttendanceService.AttendanceDay actual;
+        OfficialHolidaySyncService.SyncResult holidayResult;
+        List<String> attendanceStatements;
+        long totalStatements;
+
+        // when: 측정 구간 안에 다른 스레드의 실제 동기화 시도·실패 저장을 완료하고 출석을 조회
+        statementCounter.start();
+        try {
+            holidayResult = executor.submit(() -> holidaySyncService.syncYear(TODAY.getYear()))
+                    .get(10, TimeUnit.SECONDS);
+            actual = attendanceService.findToday();
+            totalStatements = statistics.getPrepareStatementCount();
+        } finally {
+            attendanceStatements = statementCounter.stop();
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+
+        // then: 전역 통계에는 공휴일 조회·INSERT·UPDATE가 섞이지만 출석 SQL·집계는 기준과 같고 읽기뿐임
+        assertThat(holidayResult.successful()).isFalse();
+        assertThat(holidayResult.failureCode()).isEqualTo(CONFIG_MISSING);
+        assertThat(actual).isEqualTo(baseline);
+        assertThat(baselineStatements).hasSizeBetween(1, 7);
+        assertThat(attendanceStatements).hasSameSizeAs(baselineStatements)
+                .allSatisfy(sql -> assertThat(sql.stripLeading()).startsWithIgnoringCase("select "));
+        assertThat(totalStatements).isGreaterThan(attendanceStatements.size());
+        assertThat(statistics.getEntityInsertCount()).isPositive();
+        assertThat(statistics.getEntityUpdateCount()).isPositive();
     }
 
     @Test
@@ -819,8 +883,42 @@ class RecurringLessonAttendanceServiceIntegrationTest {
         return new RecurringLessonAttendanceCommand.Entry(child.getId(), state);
     }
 
+    private static final class StatementCounter implements StatementInspector {
+
+        private final ThreadLocal<List<String>> statements = new ThreadLocal<>();
+
+        @Override
+        public String inspect(String sql) {
+            List<String> current = statements.get();
+            if (current != null) current.add(sql);
+            return sql;
+        }
+
+        void start() {
+            statements.set(new ArrayList<>());
+        }
+
+        List<String> stop() {
+            try {
+                return List.copyOf(statements.get());
+            } finally {
+                statements.remove();
+            }
+        }
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedClockConfiguration {
+
+        @Bean
+        StatementCounter statementCounter() {
+            return new StatementCounter();
+        }
+
+        @Bean
+        HibernatePropertiesCustomizer statementCounterCustomizer(StatementCounter counter) {
+            return properties -> properties.put(JdbcSettings.STATEMENT_INSPECTOR, counter);
+        }
 
         @Bean
         @Primary
