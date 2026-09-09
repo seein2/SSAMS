@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "SSAMS",
-  "short_name": "SSAMS",
+  "name": "Grow Up",
+  "short_name": "Grow Up",
   "lang": "ko",
   "start_url": "/",
   "scope": "/",
@@ -19,7 +19,13 @@
       "src": "/images/app-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/images/app-icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

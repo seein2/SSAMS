@@ -21,6 +21,7 @@ public class WebAppResourceConfig implements WebMvcConfigurer {
                         "/manifest.webmanifest",
                         "/images/app-icon-192.png",
                         "/images/app-icon-512.png",
+                        "/images/app-icon-maskable-512.png",
                         "/images/apple-touch-icon.png")
                 .addResourceLocations("classpath:/static/")
                 .setCacheControl(CacheControl.noCache());

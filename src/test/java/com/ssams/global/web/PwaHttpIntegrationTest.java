@@ -30,6 +30,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -75,7 +76,7 @@ class PwaHttpIntegrationTest {
         // when: 설치에 사용할 Manifest를 실제 서버에서 조회
         HttpResponse<String> response = get("/manifest.webmanifest");
 
-        // then: 인증 없이 올바른 MIME·재검증 정책과 앱 이름·실행 범위·아이콘 정보를 받음
+        // then: 인증 없이 올바른 MIME·재검증 정책과 앱 이름·실행 범위 및 용도별 아이콘 정보를 받음
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(MediaType.parseMediaType(response.headers().firstValue("Content-Type").orElseThrow()))
                 .isEqualTo(MediaType.parseMediaType("application/manifest+json"));
@@ -83,23 +84,32 @@ class PwaHttpIntegrationTest {
         assertThat(response.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
         Map<String, Object> manifest = JsonParserFactory.getJsonParser().parseMap(response.body());
         assertThat(manifest).containsAllEntriesOf(Map.of(
-                "id", "/", "name", "SSAMS", "short_name", "SSAMS", "start_url", "/",
+                "id", "/", "name", "Grow Up", "short_name", "Grow Up", "start_url", "/",
                 "scope", "/", "display", "standalone", "theme_color", "#2563eb",
                 "background_color", "#f5f7fb"));
         assertThat(manifest.get("icons")).isInstanceOf(List.class);
         List<?> icons = (List<?>) manifest.get("icons");
+        assertThat(icons).hasSize(3);
         assertThat(icons).anySatisfy(candidate -> {
             Map<?, ?> icon = (Map<?, ?>) candidate;
             assertThat(icon.get("src")).isEqualTo("/images/app-icon-192.png");
             assertThat(icon.get("sizes")).isEqualTo("192x192");
             assertThat(icon.get("type")).isEqualTo("image/png");
+            assertThat(icon.get("purpose")).isEqualTo("any");
         });
         assertThat(icons).anySatisfy(candidate -> {
             Map<?, ?> icon = (Map<?, ?>) candidate;
             assertThat(icon.get("src")).isEqualTo("/images/app-icon-512.png");
             assertThat(icon.get("sizes")).isEqualTo("512x512");
             assertThat(icon.get("type")).isEqualTo("image/png");
-            assertThat(icon.get("purpose")).isEqualTo("any maskable");
+            assertThat(icon.get("purpose")).isEqualTo("any");
+        });
+        assertThat(icons).anySatisfy(candidate -> {
+            Map<?, ?> icon = (Map<?, ?>) candidate;
+            assertThat(icon.get("src")).isEqualTo("/images/app-icon-maskable-512.png");
+            assertThat(icon.get("sizes")).isEqualTo("512x512");
+            assertThat(icon.get("type")).isEqualTo("image/png");
+            assertThat(icon.get("purpose")).isEqualTo("maskable");
         });
     }
 
@@ -122,19 +132,21 @@ class PwaHttpIntegrationTest {
 
     @ParameterizedTest
     @CsvSource({
-            "/images/app-icon-192.png, 192",
-            "/images/app-icon-512.png, 512",
-            "/images/apple-touch-icon.png, 180"
+            "/images/app-icon-192.png, 192, true",
+            "/images/app-icon-512.png, 512, true",
+            "/images/app-icon-maskable-512.png, 512, false",
+            "/images/apple-touch-icon.png, 180, false"
     })
-    void anonymousInstallIconIsAnActualPngWithTheDeclaredDimensions(String path, int size) throws Exception {
-        // given: Manifest 또는 Apple 홈 화면에서 참조하는 설치 아이콘과 선언된 크기
+    void anonymousInstallIconProvidesTheDeclaredDimensionsAndPurposeAppropriateBackground(
+            String path, int size, boolean transparentBackground) throws Exception {
+        // given: 일반 아이콘은 투명 배경, maskable·Apple 아이콘은 흰 불투명 배경을 요구하는 설치 리소스
 
         // when: 로그인 없이 실제 아이콘 바이트를 내려받고 이미지로 디코딩
         HttpResponse<byte[]> response = client.send(HttpRequest.newBuilder(uri(path)).GET().build(),
                 HttpResponse.BodyHandlers.ofByteArray());
         var image = ImageIO.read(new ByteArrayInputStream(response.body()));
 
-        // then: 로그인 HTML 대신 선언된 가로·세로 크기의 유효한 PNG를 제공
+        // then: 로그인 HTML 대신 선언된 크기와 용도에 맞는 배경 및 로고가 있는 재검증 가능한 PNG를 제공
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(MediaType.parseMediaType(response.headers().firstValue("Content-Type").orElseThrow()))
                 .isEqualTo(MediaType.IMAGE_PNG);
@@ -142,6 +154,26 @@ class PwaHttpIntegrationTest {
         assertThat(image).isNotNull();
         assertThat(image.getWidth()).isEqualTo(size);
         assertThat(image.getHeight()).isEqualTo(size);
+        int[] pixels = image.getRGB(0, 0, size, size, null, 0, size);
+        int[] corners = {image.getRGB(0, 0), image.getRGB(size - 1, 0),
+                image.getRGB(0, size - 1), image.getRGB(size - 1, size - 1)};
+        assertThat(Arrays.stream(pixels).anyMatch(pixel -> (pixel >>> 24) > 0
+                && (pixel & 0x00ffffff) != 0x00ffffff))
+                .as("아이콘에는 투명하거나 흰 배경과 구별되는 로고가 있어야 함").isTrue();
+        if (transparentBackground) {
+            assertThat(image.getColorModel().hasAlpha()).isTrue();
+            for (int corner : corners) {
+                assertThat(corner >>> 24).isZero();
+            }
+        } else {
+            assertThat(Arrays.stream(pixels).allMatch(pixel -> (pixel >>> 24) == 255))
+                    .as("maskable·Apple 아이콘의 모든 픽셀은 불투명해야 함").isTrue();
+            for (int corner : corners) {
+                assertThat((corner >> 16) & 0xff).isGreaterThanOrEqualTo(250);
+                assertThat((corner >> 8) & 0xff).isGreaterThanOrEqualTo(250);
+                assertThat(corner & 0xff).isGreaterThanOrEqualTo(250);
+            }
+        }
     }
 
     @Test
