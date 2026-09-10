@@ -12,7 +12,7 @@
 <main class="page-shell">
     <section class="swim-content swim-edit-content">
         <nav th:replace="~{swim/navigation :: areas('records')}"></nav>
-        <header class="swim-page-heading"><div><h1 th:text="#{swim.edit.title}">기록 수정</h1>
+        <header class="admin-page-heading swim-page-heading"><div><h1 th:text="#{swim.edit.title}">기록 수정</h1>
             <p class="swim-student-name" th:text="${record.childName}">학생 이름</p></div>
             <a class="button secondary" th:href="@{/records/main/history}" th:text="#{swim.history.link}">전체 기록 이력</a>
         </header>
@@ -46,7 +46,7 @@
                        th:attr="aria-invalid=${#fields.hasErrors('time')} ? 'true' : null,
                                 aria-describedby=${#fields.hasErrors('time')} ? 'time-error' : null">
                 <p id="time-error" class="field-error" th:if="${#fields.hasErrors('time')}" th:errors="*{time}"></p></div>
-            <div class="swim-form-actions">
+            <div class="admin-form-actions swim-form-actions">
                 <button class="button primary" type="submit" th:text="#{swim.edit.save}">변경 저장</button>
                 <a class="button secondary" th:href="@{/records/main/history}" th:text="#{common.cancel}">취소</a>
             </div>

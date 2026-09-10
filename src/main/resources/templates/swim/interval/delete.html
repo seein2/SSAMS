@@ -10,7 +10,7 @@
 <div th:replace="~{fragments/app-header :: appHeader(${recordReturnTo}, false, 'record-management', null)}"></div>
 <main class="page-shell"><section class="swim-content swim-edit-content">
     <nav th:replace="~{swim/navigation :: areas('interval')}"></nav>
-    <header class="swim-page-heading"><h1 th:text="#{interval.delete.title}">인터벌 기록 삭제 확인</h1></header>
+    <header class="admin-page-heading swim-page-heading"><h1 th:text="#{interval.delete.title}">인터벌 기록 삭제 확인</h1></header>
     <section class="swim-panel">
         <p class="swim-student-name" th:text="${intervalRecord.childName}">학생 이름</p>
         <p class="field-hint" th:text="#{interval.record.number(${intervalRecord.id})}">기록 #1</p>
@@ -31,7 +31,7 @@
                 <p th:if="${intervalConflict}" th:text="#{swim.delete.conflict}">최신 내용을 다시 확인하고 삭제해 주세요.</p>
                 <a th:href="${recordReturnTo}" th:text="#{swim.delete.reload}">최신 기록 다시 확인</a>
             </div>
-            <div class="swim-form-actions">
+            <div class="admin-form-actions swim-form-actions">
                 <button class="button danger" type="submit" th:disabled="${intervalConflict == true}" th:text="#{swim.delete.confirm}">이 기록 영구 삭제</button>
                 <a class="button secondary" th:href="@{/records/interval/{id}/edit(id=${intervalRecord.id})}" th:text="#{common.cancel}">취소</a>
             </div>

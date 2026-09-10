@@ -12,9 +12,6 @@
     <section class="child-admin-content child-detail-page-content">
         <div class="admin-page-heading child-page-heading">
             <h1 th:text="${child.name}">학생 이름</h1>
-            <a class="button secondary child-page-primary-action"
-               th:href="@{/admin/children/{childId}/edit(childId=${child.id})}"
-               th:text="#{child.management.detail.edit}">학생 정보 수정</a>
         </div>
 
         <div class="alert success" role="status" th:if="${childManagementSuccess}"
@@ -178,6 +175,9 @@
         </div>
 
         <div class="admin-page-actions child-page-actions">
+            <a class="button primary child-page-primary-action"
+               th:href="@{/admin/children/{childId}/edit(childId=${child.id})}"
+               th:text="#{child.management.detail.edit}">학생 정보 수정</a>
             <a class="button secondary" th:href="@{/admin/children}"
                th:text="#{child.management.backToList}">학생 관리로 돌아가기</a>
         </div>

@@ -11,7 +11,7 @@
 <div th:replace="~{fragments/app-header :: appHeader(${recordReturnTo}, false, 'record-management', null)}"></div>
 <main class="page-shell"><section class="swim-content">
     <nav th:replace="~{swim/navigation :: areas('interval')}"></nav>
-    <header class="swim-page-heading">
+    <header class="admin-page-heading swim-page-heading">
         <h1 th:text="#{interval.manage.title}">인터벌 기록 관리</h1>
         <a class="button secondary" th:href="@{/records/interval/history}" th:text="#{interval.history.link}">인터벌 이력</a>
     </header>

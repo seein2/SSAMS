@@ -177,6 +177,7 @@
 }
 
 .admin-schedule-page {
+    --schedule-calendar-panel-radius: var(--radius-panel);
     --calendar-lesson: var(--schedule-calendar-lesson);
     --calendar-lesson-soft: var(--schedule-calendar-lesson-soft);
     --calendar-event: var(--schedule-calendar-event);
@@ -189,18 +190,8 @@
     --calendar-dialog-backdrop: var(--schedule-calendar-dialog-backdrop);
 }
 
-.calendar-page-shell {
-    width: auto;
-    align-items: start;
-    background: var(--admin-canvas);
-}
-
 .admin-calendar-card {
-    margin: 0 auto;
-}
-
-.admin-calendar-heading {
-    align-items: center;
+    margin: var(--space-section) auto 0;
 }
 
 .admin-calendar-primary-actions,
@@ -215,25 +206,13 @@
     justify-content: flex-end;
 }
 
-.admin-schedule-page .admin-calendar-primary-actions .button {
-    min-height: var(--control-target-size);
-    padding: 8px 13px;
-    border: 1px solid var(--app-control-border);
-    border-radius: var(--radius-control);
-    color: var(--admin-primary-strong);
-    background: var(--admin-surface);
-    font-size: var(--font-size-caption);
-}
-
-.admin-schedule-page .admin-calendar-primary-actions .button:hover {
-    border-color: var(--admin-control-hover-border);
-    color: var(--admin-primary-strong);
-    background: var(--admin-primary-soft);
-}
-
 .admin-calendar-toolbar {
     display: flex;
-    margin: 26px 0 14px;
+    margin: var(--space-section) 0 14px;
+}
+
+.admin-calendar-card > .admin-calendar-toolbar {
+    margin-top: 0;
 }
 
 .admin-calendar-month-navigation {
@@ -487,72 +466,13 @@
 }
 
 @media (max-width: 767px) {
-    .calendar-page-shell {
-        padding: 16px 8px calc(28px + var(--mobile-navigation-height) + env(safe-area-inset-bottom));
-        background: var(--admin-canvas);
-    }
-
-    body:has(.app-navigation) .calendar-page-shell {
-        padding-bottom: calc(28px + var(--mobile-navigation-height) + env(safe-area-inset-bottom));
-    }
-
     .admin-calendar-card {
         padding: 18px 12px;
     }
 
-    .admin-calendar-heading {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 10px;
-    }
-
-    .admin-calendar-heading > div:first-child {
-        min-width: 0;
-        flex: 1 1 auto;
-    }
-
-    .admin-calendar-heading h1 {
-        margin: 0;
-        font-size: var(--font-size-page-title);
-        font-weight: 600;
-        line-height: 1.25;
-        white-space: nowrap;
-    }
-
-    .admin-calendar-heading .muted {
-        display: none;
-    }
-
     .admin-calendar-primary-actions {
         width: 100%;
-        max-width: 100%;
-        min-height: var(--control-target-size);
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 6px;
-        align-items: center;
-        justify-content: flex-end;
-    }
-
-    .admin-schedule-page .admin-calendar-primary-actions .button {
-        position: relative;
-        width: 100%;
-        min-width: 0;
-        min-height: var(--control-target-size);
-        height: auto;
-        padding: 7px 5px;
-        font-size: 0.72rem;
-        line-height: 1.2;
-        text-align: center;
-        white-space: normal;
-        word-break: keep-all;
-    }
-
-    .admin-calendar-primary-actions .button::after {
-        position: absolute;
-        inset: -5px 0;
-        content: "";
+        justify-content: flex-start;
     }
 
     .admin-calendar-toolbar {
@@ -786,18 +706,9 @@
 }
 
 @media (max-width: 340px) {
-    .calendar-page-shell {
-        padding-right: 0;
-        padding-left: 0;
-    }
-
     .admin-calendar-card {
         padding-right: 6px;
         padding-left: 6px;
-    }
-
-    .admin-calendar-heading h1 {
-        font-size: 1.3rem;
     }
 
     .admin-schedule-page .button.admin-calendar-today-button {

@@ -1,4 +1,5 @@
 .parent-schedule-page {
+    --schedule-calendar-panel-radius: var(--radius-panel);
     --parent-calendar-lesson: var(--schedule-calendar-lesson);
     --parent-calendar-lesson-soft: var(--schedule-calendar-lesson-soft);
     --parent-calendar-event: var(--schedule-calendar-event);
@@ -7,39 +8,52 @@
     --parent-calendar-closure-soft: var(--schedule-calendar-closure-soft);
 }
 
-.parent-schedule-shell {
-    width: auto;
-    place-items: start center;
-    background: var(--app-canvas);
-}
-
-.parent-schedule-heading h1 {
-    margin: 0;
-    color: var(--app-text-strong);
-    font-size: var(--font-size-page-title);
-}
-
-.parent-schedule-page .child-selector {
-    margin-top: 12px;
-}
-
-.parent-schedule-page .child-selector-list {
-    flex-wrap: wrap;
-    overflow-x: visible;
-}
-
 .parent-calendar-toolbar {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 8px;
     align-items: center;
-    margin: 28px 0 12px;
+    margin-bottom: 12px;
+}
+
+.parent-calendar-month-navigation {
+    grid-column: 2;
 }
 
 .parent-calendar-today-button {
-    min-height: var(--control-target-size);
-    padding: 8px 15px;
+    grid-column: 3;
+    justify-self: end;
     white-space: nowrap;
+}
+
+/* 원은 작게 표시하고, 월 이동 링크의 44px 터치 영역은 유지한다. */
+.parent-calendar-month-button {
+    position: relative;
+    isolation: isolate;
+    border: 0;
+    background: transparent;
+    font-size: 1.3rem;
+}
+
+.parent-calendar-month-button::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 4px;
+    border: 1px solid var(--app-control-border);
+    border-radius: 50%;
+    background: var(--app-surface-soft);
+}
+
+.parent-calendar-month-button:hover,
+.parent-calendar-month-button:focus-visible {
+    background: transparent;
+}
+
+.parent-calendar-month-button:hover::before,
+.parent-calendar-month-button:focus-visible::before {
+    border-color: var(--app-control-hover-border);
+    background: var(--app-primary-soft);
 }
 
 .parent-calendar-day.is-outside-month .parent-calendar-day-link > :not(.parent-calendar-day-header) {
@@ -137,8 +151,6 @@
 
 .parent-schedule-agenda {
     margin-top: 24px;
-    padding-top: 22px;
-    border-top: 1px solid var(--app-border);
 }
 
 .parent-schedule-agenda-heading {
@@ -151,7 +163,7 @@
 .parent-schedule-agenda-heading h2 {
     margin: 0;
     color: var(--app-text-strong);
-    font-size: clamp(1.25rem, 3vw, 1.65rem);
+    font-size: var(--font-size-section-title);
 }
 
 .parent-schedule-agenda-heading h2:focus-visible {
@@ -327,41 +339,6 @@ body.has-parent-calendar-dialog {
 }
 
 @media (max-width: 767px) {
-    .parent-schedule-shell {
-        padding: 16px 8px calc(28px + var(--mobile-navigation-height) + env(safe-area-inset-bottom));
-    }
-
-    .parent-schedule-card {
-        padding: 18px 12px;
-    }
-
-    .parent-schedule-heading h1 {
-        font-size: 1.7rem;
-    }
-
-    .parent-schedule-page .child-selector-list {
-        gap: 6px;
-    }
-
-    .parent-calendar-toolbar {
-        grid-template-columns: 1fr auto 1fr;
-        gap: 5px;
-        margin-top: 20px;
-    }
-
-    .parent-calendar-month-navigation {
-        grid-column: 2;
-    }
-
-    .parent-calendar-today-button {
-        grid-column: 3;
-        grid-row: 1;
-        justify-self: end;
-        min-width: 46px;
-        padding: 6px 8px;
-        font-size: 0.75rem;
-    }
-
     .parent-calendar-day-header {
         min-height: 38px;
         justify-content: center;
@@ -414,11 +391,6 @@ body.has-parent-calendar-dialog {
         font-size: 0.58rem;
     }
 
-    .parent-schedule-agenda {
-        margin-top: 18px;
-        padding-top: 18px;
-    }
-
     .parent-schedule-entry-list > li > article {
         padding: 13px 11px;
         grid-template-columns: 1fr;
@@ -452,22 +424,33 @@ body.has-parent-calendar-dialog {
     }
 }
 
+@media (max-width: 480px) {
+    .parent-calendar-toolbar {
+        row-gap: 4px;
+    }
+
+    .parent-calendar-month-navigation:lang(en) {
+        grid-column: 1 / -1;
+    }
+
+    .parent-calendar-today-button:lang(en) {
+        grid-row: 2;
+    }
+}
+
+@media (max-width: 360px) {
+    .parent-calendar-month-navigation {
+        grid-column: 1 / -1;
+    }
+
+    .parent-calendar-today-button {
+        grid-row: 2;
+    }
+}
+
 @media (max-width: 390px) {
     .parent-calendar-day {
         height: 76px;
         min-height: 76px;
     }
-
-    .parent-schedule-shell {
-        min-width: 0;
-        padding-right: 4px;
-        padding-left: 4px;
-    }
-
-    .parent-schedule-card {
-        min-width: 0;
-        padding-right: 7px;
-        padding-left: 7px;
-    }
-
 }

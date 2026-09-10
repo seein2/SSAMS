@@ -284,7 +284,7 @@ class ParentChildDashboardWebIntegrationTest {
         // then: 단일 자녀 이름은 정적으로 표시하고 메뉴는 모두 같은 자녀 컨텍스트의 링크로 제공함
         assertThat(html)
                 .contains(
-                        "<h1 class=\"visually-hidden\">홈</h1>",
+                        "<h1>홈</h1>",
                         "class=\"child-selector child-selector-current\"",
                         ">메뉴 확인 학생</p>"
                 )
@@ -775,7 +775,7 @@ class ParentChildDashboardWebIntegrationTest {
 
     private String extractRecordCard(String html) {
         var matcher = Pattern.compile(
-                "<section class=\"dashboard-record-card\"[^>]*>.*?</section>", Pattern.DOTALL
+                "<section class=\"dashboard-record-card(?: [^\"]+)?\"[^>]*>.*?</section>", Pattern.DOTALL
         ).matcher(html);
         assertThat(matcher.find()).isTrue();
         return matcher.group();

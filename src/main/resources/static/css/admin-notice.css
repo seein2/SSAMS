@@ -12,11 +12,6 @@
     box-shadow: none;
 }
 
-.admin-notice-page .notice-add-button {
-    flex: 0 0 auto;
-    padding-inline: 15px;
-}
-
 .admin-notice-page .notice-page-content > .alert,
 .admin-notice-page .notice-detail-heading + .alert {
     margin-top: var(--space-section);
@@ -41,7 +36,7 @@
 .admin-notice-page .notice-admin-row {
     min-width: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
 }
 
@@ -79,26 +74,6 @@
     align-items: center;
     gap: 7px;
     color: var(--admin-muted);
-    font-size: var(--font-size-caption);
-}
-
-.admin-notice-page .notice-admin-actions {
-    min-width: max-content;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 10px 12px;
-    border-left: 1px solid var(--admin-border);
-}
-
-.admin-notice-page .notice-admin-actions form {
-    display: flex;
-    margin: 0;
-}
-
-.admin-notice-page .notice-admin-actions .button {
-    min-height: var(--control-compact-size);
-    padding: 7px 12px;
     font-size: var(--font-size-caption);
 }
 
@@ -250,14 +225,6 @@
     display: none;
 }
 
-.admin-notice-page .notice-form-actions {
-    margin-top: 2px;
-}
-
-.admin-notice-page .notice-form-actions .button {
-    min-width: 104px;
-}
-
 .admin-notice-page .notice-form + .submit-status {
     min-height: 0;
     margin: 8px 0 0;
@@ -362,11 +329,6 @@
     outline-offset: 3px;
 }
 
-.admin-notice-page .notice-detail-heading {
-    padding-bottom: 18px;
-    border-bottom: 1px solid var(--admin-border);
-}
-
 .admin-notice-page .notice-detail-heading h1 {
     margin: 0;
     overflow-wrap: anywhere;
@@ -427,17 +389,6 @@
     white-space: pre-wrap;
 }
 
-.admin-notice-page .notice-detail-actions {
-    margin-top: var(--space-section);
-    padding-top: 18px;
-    border-top: 1px solid var(--admin-border);
-}
-
-.admin-notice-page .notice-detail-actions form {
-    display: flex;
-    margin: 0;
-}
-
 .admin-notice-page .notice-stale-panel {
     max-width: 720px;
     padding: 28px;
@@ -450,51 +401,17 @@
     margin-top: var(--space-section);
 }
 
-.admin-notice-page .notice-stale-panel .admin-page-actions {
-    margin-top: 18px;
-}
-
-@media (max-width: 900px) and (min-width: 768px) {
-    .admin-notice-page .notice-admin-row {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .admin-notice-page .notice-admin-actions {
-        justify-content: flex-end;
-        border-top: 1px solid var(--admin-border);
-        border-left: 0;
-    }
-}
-
 @media (max-width: 767px) {
     .admin-notice-page .notice-page-content {
         width: 100%;
-    }
-
-    .admin-notice-page .notice-add-button {
-        min-height: var(--control-compact-size);
-        padding: 7px 11px;
-        font-size: var(--font-size-caption);
-        white-space: nowrap;
     }
 
     .admin-notice-page .notice-admin-list {
         margin-top: 18px;
     }
 
-    .admin-notice-page .notice-admin-row {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
     .admin-notice-page .notice-admin-link {
         padding: 12px;
-    }
-
-    .admin-notice-page .notice-admin-actions {
-        justify-content: flex-end;
-        padding: 8px 10px;
-        border-top: 1px solid var(--admin-border);
-        border-left: 0;
     }
 
     .admin-notice-page .notice-form {
@@ -536,16 +453,6 @@
     .admin-notice-page .notice-detail-content,
     .admin-notice-page .notice-targets-section {
         padding: 18px 16px;
-    }
-
-    .admin-notice-page .notice-detail-actions {
-        justify-content: stretch;
-    }
-
-    .admin-notice-page .notice-detail-actions,
-    .admin-notice-page .notice-detail-actions form,
-    .admin-notice-page .notice-detail-actions .button {
-        width: 100%;
     }
 }
 

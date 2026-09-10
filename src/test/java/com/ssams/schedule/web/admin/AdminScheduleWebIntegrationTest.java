@@ -315,7 +315,6 @@ class AdminScheduleWebIntegrationTest {
                 ".schedule-calendar-day.admin-calendar-day {\n        min-height: 84px;"
         );
         assertThat(adminCss).contains(
-                ".admin-schedule-page .calendar-management-card {",
                 ".admin-schedule-page .compact-schedule-facts {",
                 ".admin-schedule-page .calendar-occurrence-actions {",
                 ".admin-schedule-page .calendar-time-change-form {",

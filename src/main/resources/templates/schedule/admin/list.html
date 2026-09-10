@@ -43,13 +43,6 @@
                                   th:text="#{schedule.lesson.lifecycle.__${lesson.lifecycle}__}">진행 중</span>
                         </span>
                     </a>
-                    <div class="schedule-list-actions"
-                         th:if="${lesson.lifecycle.name() == 'ACTIVE'}">
-                        <a class="button danger"
-                           th:href="@{/admin/schedule/lessons/{id}/end(id=${lesson.id})}"
-                           th:attr="aria-label=${#messages.msg('schedule.list.end') + ' · ' + lesson.startDate + ' · ' + #temporals.format(lesson.startTime, 'HH:mm')}"
-                           th:text="#{schedule.list.end}">수업 종료</a>
-                    </div>
                 </article>
             </li>
         </ul>

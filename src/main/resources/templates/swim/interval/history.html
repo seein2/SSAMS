@@ -9,7 +9,7 @@
 <div th:replace="~{fragments/app-header :: appHeader(${recordReturnTo}, false, 'record-management', null)}"></div>
 <main class="page-shell"><section class="swim-content">
     <nav th:replace="~{swim/navigation :: areas('interval')}"></nav>
-    <header class="swim-page-heading"><h1 th:text="#{interval.history.title}">인터벌 이력</h1>
+    <header class="admin-page-heading swim-page-heading"><h1 th:text="#{interval.history.title}">인터벌 이력</h1>
         <a class="button primary" th:href="@{/records/interval}" th:text="#{interval.input.link}">인터벌 등록</a></header>
     <th:block th:replace="~{fragments/admin-feedback :: messages(${intervalSuccess}, null)}"></th:block>
     <form class="swim-history-filters swim-panel" th:action="@{/records/interval/history}" method="get"

@@ -35,11 +35,6 @@
                                   th:text="#{notice.images.count(${notice.imageCount})}">사진 2장</span>
                         </span>
                     </a>
-                    <div class="notice-admin-actions">
-                        <a class="button secondary" th:href="@{/admin/notices/{id}/edit(id=${notice.id})}"
-                           th:attr="aria-label=#{notice.list.editLabel(${notice.title})}"
-                           th:text="#{notice.list.edit}">수정</a>
-                    </div>
                 </article>
             </li>
         </ul>

@@ -24,19 +24,6 @@
     --admin-lesson-accent: var(--admin-primary);
     --admin-event-accent: #7c3aed;
     --admin-closure-accent: #c2414f;
-    --font-size-page-title: clamp(1.65rem, 3vw, 2rem);
-    --font-size-section-title: 1.05rem;
-    --font-size-body: 0.95rem;
-    --font-size-label: 0.88rem;
-    --font-size-help: 0.86rem;
-    --font-size-caption: 0.79rem;
-    --font-size-button: 1rem;
-    --control-target-size: 44px;
-    --control-compact-size: 38px;
-    --radius-control: 10px;
-    --radius-panel: 12px;
-    --space-section: 24px;
-    --button-inline-padding: 18px;
     --app-canvas: var(--admin-canvas);
     --app-surface: var(--admin-surface);
     --app-surface-soft: var(--admin-surface-soft);
@@ -54,19 +41,9 @@
     --app-success-soft: var(--admin-success-soft);
     --app-warning: var(--admin-warning);
     --app-warning-soft: var(--admin-warning-soft);
-    --focus-ring-color: #1748a8;
-    --site-header-height: 64px;
     min-height: 100vh;
     color: var(--admin-text);
     background: var(--admin-canvas);
-}
-
-.admin-app-page .site-header {
-    min-height: var(--site-header-height);
-    border-bottom-color: var(--admin-border);
-    background: var(--admin-surface);
-    box-shadow: none;
-    backdrop-filter: none;
 }
 
 .admin-app-page .site-header-inner {
@@ -179,14 +156,6 @@
     background: var(--admin-canvas);
 }
 
-.admin-app-page h1 {
-    margin: 0;
-    color: var(--admin-text);
-    font-size: var(--font-size-page-title);
-    font-weight: 700;
-    letter-spacing: -0.035em;
-}
-
 .admin-app-page input,
 .admin-app-page select {
     border-color: var(--app-control-border);
@@ -206,68 +175,6 @@
 
 .admin-app-page .field-help {
     color: var(--admin-muted);
-}
-
-.admin-app-page .button {
-    border-radius: var(--radius-control);
-    font-weight: 600;
-}
-
-.admin-app-page .button.primary {
-    color: var(--admin-surface);
-    background: var(--admin-primary);
-}
-
-.admin-app-page .button.primary:hover {
-    background: var(--admin-primary-strong);
-}
-
-.admin-app-page .button.secondary {
-    color: var(--admin-primary-strong);
-    background: var(--admin-surface);
-}
-
-.admin-app-page .button.secondary:hover {
-    border-color: var(--admin-border);
-    background: var(--admin-primary-soft);
-}
-
-.admin-app-page .button.danger {
-    border-color: var(--admin-danger-border);
-    color: var(--admin-danger);
-    background: var(--admin-surface);
-}
-
-.admin-app-page .button.danger:hover {
-    border-color: var(--admin-danger);
-    background: var(--admin-danger-soft);
-}
-
-.admin-app-page .button.compact-button {
-    min-height: var(--control-compact-size);
-    padding: 7px 12px;
-}
-
-.admin-app-page .admin-page-heading {
-    min-height: var(--control-target-size);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-}
-
-.admin-app-page .admin-page-actions,
-.admin-app-page .admin-form-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-.admin-app-page .admin-form-actions {
-    padding-top: 18px;
-    border-top: 1px solid var(--admin-border);
 }
 
 .admin-app-page .status-pill {
@@ -515,11 +422,6 @@
 }
 
 @media (max-width: 767px) {
-    .admin-app-page {
-        --font-size-page-title: 1.45rem;
-        --site-header-height: 60px;
-    }
-
     .admin-app-page .site-header-inner {
         gap: 8px;
         padding: 0 12px;
@@ -549,9 +451,9 @@
         position: fixed;
         z-index: 60;
         top: auto;
-        right: 0;
-        bottom: 0;
-        left: 0;
+        right: 16px;
+        bottom: var(--mobile-navigation-bottom);
+        left: 16px;
         width: auto;
         min-width: 0;
         min-height: var(--mobile-navigation-height);
@@ -561,12 +463,11 @@
         grid-auto-flow: column;
         align-items: stretch;
         gap: 0;
-        padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
-        border: 0;
-        border-top: 1px solid var(--admin-border);
-        border-radius: 0;
+        padding: 6px;
+        border: 1px solid var(--admin-border);
+        border-radius: 26px;
         background: var(--admin-surface);
-        box-shadow: none;
+        box-shadow: 0 8px 28px rgba(23, 32, 51, 0.12), 0 2px 6px rgba(23, 32, 51, 0.04);
     }
 
     .admin-app-page .app-navigation > a {
@@ -576,8 +477,14 @@
         justify-content: center;
         flex-direction: column;
         gap: 3px;
-        padding: 4px 3px;
+        padding: 4px 1px;
+        border-radius: 20px;
         text-align: center;
+    }
+
+    .admin-app-page .app-navigation-icon {
+        width: 22px;
+        height: 22px;
     }
 
     .admin-app-page .app-navigation-label {
@@ -589,23 +496,7 @@
     .admin-app-page .page-shell {
         min-width: 0;
         margin-left: 0;
-        padding: 24px 12px calc(28px + var(--mobile-navigation-height) + env(safe-area-inset-bottom));
-    }
-
-    .admin-app-page .admin-page-heading {
-        align-items: center;
-        flex-direction: row;
-        gap: 12px;
-    }
-
-    .admin-app-page .admin-page-heading .button,
-    .admin-app-page .admin-page-actions .button,
-    .admin-app-page .admin-form-actions .button {
-        width: auto;
-    }
-
-    .admin-app-page .admin-form-actions {
-        flex-wrap: nowrap;
+        padding: 24px 12px calc(28px + var(--mobile-navigation-height) + var(--mobile-navigation-bottom));
     }
 
     .admin-dashboard-grid {
@@ -628,6 +519,6 @@
     }
 
     body.admin-app-page:has(.app-navigation) .page-shell {
-        padding-bottom: calc(28px + var(--mobile-navigation-height) + env(safe-area-inset-bottom));
+        padding-bottom: calc(28px + var(--mobile-navigation-height) + var(--mobile-navigation-bottom));
     }
 }

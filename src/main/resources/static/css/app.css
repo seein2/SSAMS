@@ -40,7 +40,8 @@
     --app-radius-card: var(--radius-panel);
     --focus-ring-color: #102a43;
     --site-header-height: 72px;
-    --mobile-navigation-height: 64px;
+    --mobile-navigation-height: 68px;
+    --mobile-navigation-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     color-scheme: light;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     color: var(--app-text);
@@ -684,9 +685,9 @@ textarea:focus-visible {
     .app-navigation {
         position: fixed;
         z-index: 60;
-        right: 10px;
-        bottom: calc(8px + env(safe-area-inset-bottom));
-        left: 10px;
+        right: 16px;
+        bottom: var(--mobile-navigation-bottom);
+        left: 16px;
         min-height: var(--mobile-navigation-height);
         display: grid;
         grid-auto-columns: minmax(0, 1fr);
@@ -694,21 +695,21 @@ textarea:focus-visible {
         align-items: stretch;
         gap: 0;
         margin: 0;
-        padding: 4px 8px;
+        padding: 6px;
         border: 1px solid var(--app-border);
-        border-radius: 16px;
+        border-radius: 26px;
         background: rgba(255, 255, 255, 0.98);
-        box-shadow: 0 -6px 20px rgba(33, 91, 122, 0.08);
+        box-shadow: 0 8px 28px rgba(23, 32, 51, 0.12), 0 2px 6px rgba(23, 32, 51, 0.04);
         backdrop-filter: blur(14px);
     }
 
     .app-navigation > a {
         min-width: 0;
-        min-height: 52px;
+        min-height: 54px;
         flex-direction: column;
         gap: 2px;
         padding: 4px 3px 3px;
-        border-radius: 8px;
+        border-radius: 20px;
         text-align: center;
         white-space: normal;
     }
@@ -732,7 +733,7 @@ textarea:focus-visible {
     .app-navigation > a:hover,
     .app-navigation > a.is-active {
         color: var(--app-primary);
-        background: transparent;
+        background: var(--app-primary-soft);
     }
 
     .app-navigation > a.is-active .app-navigation-icon {
@@ -741,7 +742,7 @@ textarea:focus-visible {
     }
 
     body:has(.app-navigation) .page-shell {
-        padding-bottom: calc(32px + var(--mobile-navigation-height) + env(safe-area-inset-bottom));
+        padding-bottom: calc(32px + var(--mobile-navigation-height) + var(--mobile-navigation-bottom));
     }
 
     .page-shell {
@@ -797,4 +798,236 @@ textarea:focus-visible {
         padding-inline: 10px;
     }
 
+}
+
+/* 관리자와 학부모 화면이 공유하는 기본 UI. 역할별 메뉴 배치는 별도로 둔다. */
+.admin-app-page,
+.parent-app-page {
+    --font-size-page-title: clamp(1.65rem, 3vw, 2rem);
+    --font-size-section-title: 1.05rem;
+    --font-size-body: 0.95rem;
+    --font-size-label: 0.88rem;
+    --font-size-help: 0.86rem;
+    --font-size-caption: 0.79rem;
+    --font-size-button: 1rem;
+    --control-target-size: 44px;
+    --control-compact-size: 38px;
+    --radius-control: 10px;
+    --radius-panel: 12px;
+    --space-section: 24px;
+    --button-inline-padding: 18px;
+    --focus-ring-color: #1748a8;
+    --site-header-height: 64px;
+}
+
+:is(.admin-app-page, .parent-app-page) .site-header {
+    min-height: var(--site-header-height);
+    border-bottom-color: var(--app-border);
+    background: var(--app-surface);
+    box-shadow: none;
+    backdrop-filter: none;
+}
+
+:is(.admin-app-page, .parent-app-page) h1 {
+    margin: 0;
+    color: var(--app-text);
+    font-size: var(--font-size-page-title);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+}
+
+:is(.admin-app-page, .parent-app-page) .button {
+    gap: 8px;
+    border-radius: var(--radius-control);
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+}
+
+:is(.admin-app-page, .parent-app-page) .button.primary {
+    color: var(--app-surface);
+    background: var(--app-primary);
+}
+
+:is(.admin-app-page, .parent-app-page) .button.primary:hover {
+    background: var(--app-primary-strong);
+}
+
+:is(.admin-app-page, .parent-app-page) .button.secondary {
+    color: var(--app-primary-strong);
+    background: var(--app-surface);
+}
+
+:is(.admin-app-page, .parent-app-page) .button.secondary:hover {
+    border-color: var(--app-border);
+    background: var(--app-primary-soft);
+}
+
+:is(.admin-app-page, .parent-app-page) .button.danger {
+    border-color: var(--app-danger-border);
+    color: var(--app-danger);
+    background: var(--app-surface);
+}
+
+:is(.admin-app-page, .parent-app-page) .button.danger:hover {
+    border-color: var(--app-danger);
+    background: var(--app-danger-soft);
+}
+
+:is(.admin-app-page, .parent-app-page) .button.compact-button {
+    min-height: var(--control-compact-size);
+    padding: 7px 12px;
+    font-size: var(--font-size-label);
+}
+
+/* 페이지 제목과 주요 동작은 화면별 크기 예외 없이 이 규칙을 공유한다. */
+:is(.admin-app-page, .parent-app-page) :is(.admin-page-heading, .app-page-heading) {
+    min-height: var(--control-target-size);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px;
+}
+
+:is(.admin-app-page, .parent-app-page) :is(.admin-page-heading, .app-page-heading) > .button {
+    flex: 0 0 auto;
+    max-width: 100%;
+}
+
+:is(.admin-app-page, .parent-app-page) :is(.admin-page-actions, .app-page-actions),
+:is(.admin-app-page, .parent-app-page) :is(.admin-form-actions, .app-form-actions) {
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-top: 18px;
+    border-top: 1px solid var(--app-border);
+}
+
+:is(.admin-app-page, .parent-app-page) :is(.admin-page-actions, .app-page-actions) {
+    margin-top: var(--space-section);
+}
+
+:is(.admin-app-page, .parent-app-page) :is(.admin-page-actions, .app-page-actions) > form {
+    display: flex;
+    margin: 0;
+}
+
+:is(.admin-app-page, .parent-app-page) :is(.admin-page-actions, .app-page-actions) .button,
+:is(.admin-app-page, .parent-app-page) :is(.admin-form-actions, .app-form-actions) .button {
+    min-width: 104px;
+}
+
+.parent-app-page {
+    color: var(--app-text);
+    background: var(--app-canvas);
+}
+
+.parent-app-page .page-shell {
+    min-width: 0;
+    display: block;
+    padding: 24px 30px 42px;
+}
+
+.parent-app-page .app-page-heading {
+    min-height: 0;
+}
+
+.parent-app-page .app-page-content {
+    min-width: 0;
+    width: min(100%, 1060px);
+    margin: 0 auto;
+    overflow-wrap: anywhere;
+}
+
+.app-panel {
+    min-width: 0;
+    padding: 22px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-panel);
+    background: var(--app-surface);
+}
+
+.parent-app-page h2 {
+    font-size: var(--font-size-section-title);
+}
+
+.parent-app-page .child-selector {
+    margin: 8px 0 16px;
+}
+
+.parent-app-page .child-selector-list {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 8px;
+}
+
+.parent-app-page .form-field {
+    min-width: 0;
+    display: grid;
+    gap: 6px;
+}
+
+.parent-app-page select {
+    min-width: 0;
+    padding: 9px 10px;
+}
+
+.parent-app-page :is(a, button, input, select) {
+    scroll-margin-top: calc(var(--site-header-height) + 16px);
+}
+
+@media (max-width: 767px) {
+    :is(.admin-app-page, .parent-app-page) {
+        --font-size-page-title: 1.45rem;
+        --control-compact-size: var(--control-target-size);
+        --site-header-height: 60px;
+    }
+
+    :is(.admin-app-page, .parent-app-page) :is(.admin-page-heading, .app-page-heading) {
+        align-items: center;
+        flex-direction: row;
+        gap: 12px;
+    }
+
+    :is(.admin-app-page, .parent-app-page) :is(.admin-page-actions, .app-page-actions),
+    :is(.admin-app-page, .parent-app-page) :is(.admin-form-actions, .app-form-actions) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    :is(.admin-app-page, .parent-app-page) :is(.admin-page-actions, .app-page-actions) .button,
+    :is(.admin-app-page, .parent-app-page) :is(.admin-form-actions, .app-form-actions) .button {
+        width: 100%;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    /* 목록·돌아가기 링크는 관리 동작 다음 줄의 같은 위치에 둔다. */
+    :is(.admin-app-page, .parent-app-page) :is(.admin-page-actions, .app-page-actions) > a:last-child,
+    :is(.admin-app-page, .parent-app-page) :is(.admin-form-actions, .app-form-actions) > :only-child {
+        grid-column: 1 / -1;
+    }
+
+    .parent-app-page .page-shell {
+        padding: 16px 12px calc(28px + var(--mobile-navigation-height) + var(--mobile-navigation-bottom));
+    }
+
+    body.parent-app-page:has(.app-navigation) .page-shell {
+        padding-bottom: calc(28px + var(--mobile-navigation-height) + var(--mobile-navigation-bottom));
+    }
+
+    .app-panel {
+        padding: 18px 16px;
+    }
+
+    .parent-app-page :is(input, select) {
+        font-size: 16px;
+    }
+
+    .parent-app-page :is(a, button, input, select) {
+        scroll-margin-bottom: calc(var(--mobile-navigation-height) + var(--mobile-navigation-bottom) + 24px);
+    }
 }
