@@ -19,6 +19,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -53,6 +56,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -340,7 +344,7 @@ class InvitationWebIntegrationTest {
                 .andExpect(view().name("account/invitation/account"))
                 .andReturn();
 
-        // then: 각 입력은 고유 도움말·오류 ID를 참조하고 오류 상태를 보조 기술에 알림
+        // then: 각 입력은 해당 오류 영역을 참조하고 중복 길이 문구 없이 오류 상태를 보조 기술에 알림
         String html = result.getResponse().getContentAsString();
         assertThat(html).contains(
                 "href=\"/css/auth-app.css\"",
@@ -351,24 +355,75 @@ class InvitationWebIntegrationTest {
                 "<label for=\"password\"",
                 "id=\"passwordHelp\"",
                 "id=\"passwordError\"",
-                "id=\"passwordCodePointLengthValidError\"",
                 "<label for=\"passwordConfirmation\"",
-                "id=\"passwordConfirmationMatchingError\"",
+                "id=\"passwordConfirmationError\"",
                 "src=\"/js/password-confirmation.js\"",
                 "id=\"passwordMatchStatus\" class=\"password-match-status\" role=\"status\"",
                 "aria-live=\"polite\" aria-atomic=\"true\"",
                 "data-match-message=\"비밀번호 확인이 일치합니다.\"",
                 "data-mismatch-message=\"비밀번호 확인이 일치하지 않습니다.\""
-        ).doesNotContain("초대 코드를 확인했습니다. 앞으로 사용할 로그인 정보를 입력해 주세요.");
+        ).doesNotContain(
+                "초대 코드를 확인했습니다. 앞으로 사용할 로그인 정보를 입력해 주세요.",
+                "비밀번호는 10자 이상 72자 이하로 입력해 주세요.",
+                "id=\"passwordCodePointLengthValidError\"",
+                "id=\"passwordConfirmationMatchingError\""
+        );
         assertThat(extractInputTag(html, "loginId"))
-                .contains("aria-describedby=\"loginIdHelp loginIdError\"")
+                .contains("aria-describedby=\"loginIdError\"")
                 .contains("aria-invalid=\"true\"");
         assertThat(extractInputTag(html, "password"))
-                .contains("aria-describedby=\"passwordHelp passwordError passwordCodePointLengthValidError\"")
+                .contains("aria-describedby=\"passwordError\"")
                 .contains("aria-invalid=\"true\"");
         assertThat(extractInputTag(html, "passwordConfirmation"))
-                .contains("aria-describedby=\"passwordHelp passwordMatchStatus passwordConfirmationMatchingError\"")
+                .contains("aria-describedby=\"passwordConfirmationError\"")
                 .contains("aria-invalid=\"true\"");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("passwordDisplayCases")
+    void invalidPasswordShowsErrorsBelowInputWithoutDuplicatedLengthMessage(
+            String scenario, String password, String expectedMessage
+    ) throws Exception {
+        // given: 초대 검증을 마친 학부모와 필수·최소 문자 수·최대 바이트 제한을 위반한 비밀번호
+        IssuedInvitation issued = issueParent("비밀번호 오류 표시 학부모");
+        VerifiedFlow flow = verifyInvitation(issued);
+
+        // when: 동일한 비밀번호와 확인값을 제출해 서버 검증에 실패
+        MvcResult result = mockMvc.perform(validAccountPost(flow)
+                        .with(csrf())
+                        .param("password", password)
+                        .param("passwordConfirmation", password))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/invitation/account"))
+                .andReturn();
+
+        // then: 입력 바로 아래에 해당 오류를 표시하고 비밀번호 원문과 중복 길이 문구는 남기지 않음
+        BindingResult errors = (BindingResult) result.getModelAndView().getModel()
+                .get(BindingResult.MODEL_KEY_PREFIX + "invitationAccountForm");
+        assertThat(errors.getFieldErrors()).allSatisfy(error ->
+                assertThat(error.getRejectedValue()).isNull());
+        String html = result.getResponse().getContentAsString();
+        assertThat(html)
+                .contains(expectedMessage)
+                .containsPattern("(?s)<input\\b[^>]*id=\"password\"[^>]*>\\s*<p\\b[^>]*id=\"passwordError\"")
+                .doesNotContain("비밀번호는 10자 이상 72자 이하로 입력해 주세요.");
+        assertThat(extractInputTag(html, "password")).doesNotContain("value=");
+        assertThat(extractInputTag(html, "passwordConfirmation")).doesNotContain("value=");
+        assertParentIsStillInvited(issued.getParentId());
+    }
+
+    private static Stream<Arguments> passwordDisplayCases() {
+        return Stream.of(
+                Arguments.of("빈 비밀번호는 필수 오류 표시", "", "비밀번호를 입력해 주세요."),
+                Arguments.of("짧은 비밀번호는 최소 문자 수 오류만 표시", "short",
+                        "비밀번호는 문자 기준 10자 이상 입력해 주세요."),
+                Arguments.of("이모지 다섯 개는 최소 문자 수 오류만 표시", "😀".repeat(5),
+                        "비밀번호는 문자 기준 10자 이상 입력해 주세요."),
+                Arguments.of("ASCII 73자는 최대 바이트 오류만 표시", "A".repeat(73),
+                        "비밀번호가 너무 깁니다. 조금 더 짧게 입력해 주세요."),
+                Arguments.of("한글 25자는 최대 바이트 오류만 표시", "가".repeat(25),
+                        "비밀번호가 너무 깁니다. 조금 더 짧게 입력해 주세요.")
+        );
     }
 
     @Test
@@ -401,7 +456,7 @@ class InvitationWebIntegrationTest {
                 )
                 .doesNotContain("id=\"invitationAccountError\"");
         assertThat(extractInputTag(html, "loginId"))
-                .contains("aria-describedby=\"loginIdHelp loginIdError\"")
+                .contains("aria-describedby=\"loginIdError\"")
                 .contains("aria-invalid=\"true\"");
         assertParentIsStillInvited(issued.getParentId());
     }
