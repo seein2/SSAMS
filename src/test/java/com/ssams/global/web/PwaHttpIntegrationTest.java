@@ -177,6 +177,84 @@ class PwaHttpIntegrationTest {
     }
 
     @Test
+    void uncachedLoginPagePreloadsTheSameVersionedLogoUsedByItsHeader() throws Exception {
+        // given: 로그인 세션 없이 공통 헤더가 있는 화면을 여는 클라이언트
+
+        // when: 실제 HTTP로 로그인 화면을 렌더링
+        HttpResponse<String> response = get("/login");
+
+        // then: HTML은 저장하지 않고 헤더와 사전 로드가 같은 콘텐츠 버전의 로고를 우선 요청함
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertNoStore(response);
+        String logoUrl = headerLogoUrl(response.body());
+        assertThat(logoUrl).matches("/images/gu-logo-[a-f0-9]{32}\\.png");
+        String head = response.body().substring(response.body().indexOf("<head>"),
+                response.body().indexOf("</head>"));
+        var preloads = Pattern.compile("<link\\b(?=[^>]*\\brel=\"preload\")"
+                        + "(?=[^>]*\\bas=\"image\")[^>]*\\bhref=\"([^\"]+)\"[^>]*>")
+                .matcher(head).results().toList();
+        assertThat(preloads).hasSize(1);
+        assertThat(preloads.getFirst().group(1)).isEqualTo(logoUrl);
+        assertThat(response.body()).containsPattern("<img\\b(?=[^>]*\\bclass=\"site-logo-image\")"
+                + "(?=[^>]*\\bfetchpriority=\"high\")[^>]*>");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"GET", "HEAD"})
+    void anonymousVersionedLogoCanBeReusedWithoutRevalidation(String method) throws Exception {
+        // given: 익명 로그인 화면이 안내한 콘텐츠 버전이 포함된 로고 주소
+        String logoUrl = headerLogoUrl(get("/login").body());
+
+        // when: 브라우저가 사용할 로고 주소에 실제 GET 또는 HEAD 요청을 전송
+        HttpResponse<byte[]> response = client.send(HttpRequest.newBuilder(uri(logoUrl))
+                .method(method, HttpRequest.BodyPublishers.noBody()).build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+
+        // then: 인증 없이 PNG 메타데이터와 장기 캐시 정책을 제공하고 HEAD는 본문을 보내지 않음
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(MediaType.parseMediaType(response.headers().firstValue("Content-Type").orElseThrow()))
+                .isEqualTo(MediaType.IMAGE_PNG);
+        assertThat(response.headers().firstValue("Cache-Control").orElseThrow())
+                .contains("max-age=31536000", "public", "immutable")
+                .doesNotContain("no-store", "no-cache");
+        assertThat(response.headers().firstValue("Pragma")).isEmpty();
+        assertThat(response.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
+        if ("HEAD".equals(method)) {
+            assertThat(response.body()).isEmpty();
+        } else {
+            assertThat(ImageIO.read(new ByteArrayInputStream(response.body()))).isNotNull();
+        }
+    }
+
+    @Test
+    void unversionedLogoRequiresRevalidationSoReplacementRemainsVisible() throws Exception {
+        // given: 예전 화면이나 직접 입력으로 콘텐츠 버전 없는 로고 주소를 사용하는 클라이언트
+
+        // when: 고정 로고 주소를 실제 HTTP로 조회
+        HttpResponse<byte[]> response = client.send(HttpRequest.newBuilder(uri("/images/gu-logo.png"))
+                .GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+
+        // then: PNG를 제공하되 같은 URL의 파일 교체를 확인하도록 재사용 전 검증을 요구함
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(MediaType.parseMediaType(response.headers().firstValue("Content-Type").orElseThrow()))
+                .isEqualTo(MediaType.IMAGE_PNG);
+        assertThat(response.headers().firstValue("Cache-Control")).contains("no-cache");
+    }
+
+    @Test
+    void incorrectLogoVersionReturnsAnUncachedNotFoundResponse() throws Exception {
+        // given: 실제 이미지 콘텐츠와 일치하지 않는 버전이 포함된 로고 주소
+        String incorrectUrl = "/images/gu-logo-00000000000000000000000000000000.png";
+
+        // when: 잘못된 버전의 로고 주소를 실제 HTTP로 조회
+        HttpResponse<String> response = get(incorrectUrl);
+
+        // then: 다른 콘텐츠를 장기 저장시키지 않고 저장 금지 404를 반환함
+        assertThat(response.statusCode()).isEqualTo(404);
+        assertNoStore(response);
+    }
+
+    @Test
     void firstInstalledLaunchUsesTheManifestStartUrlAndOpensAnUncachedLoginPage() throws Exception {
         // given: 처음 설치하여 로그인 세션이 없고 Manifest에서 시작 주소를 읽은 클라이언트
         String startUrl = (String) JsonParserFactory.getJsonParser()
@@ -323,6 +401,13 @@ class PwaHttpIntegrationTest {
     private static String csrf(String html) {
         var matcher = Pattern.compile("<input[^>]*name=\"_csrf\"[^>]*value=\"([^\"]*)\"").matcher(html);
         if (!matcher.find()) throw new AssertionError("Expected CSRF field missing");
+        return matcher.group(1);
+    }
+
+    private static String headerLogoUrl(String html) {
+        var matcher = Pattern.compile("<img\\b(?=[^>]*\\bclass=\"site-logo-image\")"
+                + "[^>]*\\bsrc=\"([^\"]+)\"[^>]*>").matcher(html);
+        if (!matcher.find()) throw new AssertionError("Expected header logo missing");
         return matcher.group(1);
     }
 
