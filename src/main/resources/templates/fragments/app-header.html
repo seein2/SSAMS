@@ -155,7 +155,11 @@
         <div class="site-header-actions">
             <div th:replace="~{fragments/language-switcher :: languageSwitcher(
                     returnTo=${languageReturnTo}, inPlace=${inPlace})}"></div>
-            <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post">
+            <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post"
+                  th:attr="data-confirm-message=#{common.logoutConfirm}"
+                  data-i18n-ko="로그아웃할까요?" data-i18n-en="Would you like to log out?"
+                  data-i18n-attribute="data-confirm-message"
+                  onsubmit="return window.confirm(this.dataset.confirmMessage);">
                 <button class="header-logout" type="submit" th:text="#{common.logout}"
                         data-i18n-ko="로그아웃" data-i18n-en="Log out">로그아웃</button>
             </form>
