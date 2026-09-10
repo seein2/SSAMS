@@ -29,51 +29,48 @@
                 <input id="loginId" type="text" th:field="*{loginId}"
                        autocomplete="username" autocapitalize="none" spellcheck="false"
                        minlength="4" maxlength="50" required
-                       th:attr="aria-describedby=${'loginIdHelp'
-                           + (#fields.hasErrors('loginId') ? ' loginIdError' : '')},
+                       th:attr="aria-describedby=${#fields.hasErrors('loginId')} ? 'loginIdError' : 'loginIdHelp',
                            aria-invalid=${#fields.hasErrors('loginId')} ? 'true' : null">
-                <p id="loginIdHelp" class="field-help" th:text="#{invitation.account.loginIdHelp}">영문 소문자, 숫자, 마침표, 밑줄, 하이픈을 사용할 수 있습니다.</p>
                 <p id="loginIdError" class="field-error" th:if="${#fields.hasErrors('loginId')}"
                    th:errors="*{loginId}"></p>
+                <p id="loginIdHelp" class="field-help" th:hidden="${#fields.hasErrors('loginId')}"
+                   th:text="#{invitation.account.loginIdHelp}">영문 소문자, 숫자, . _ -를 사용해 4~50자로 입력해 주세요.</p>
             </div>
 
-            <div class="auth-field">
+            <div class="auth-field"
+                 th:with="passwordErrors=${#fields.detailedErrors().?[
+                     (fieldName == 'password' and code != 'Size')
+                     or fieldName == 'passwordWithinByteLimit'
+                     or fieldName == 'passwordCodePointLengthValid']}">
                 <label for="password" th:text="#{invitation.account.password}">비밀번호</label>
                 <input id="password" name="password" type="password"
                        autocomplete="new-password" minlength="10" maxlength="72" required
-                       th:attr="aria-describedby=${'passwordHelp'
-                           + (#fields.hasErrors('password') ? ' passwordError' : '')
-                           + (#fields.hasErrors('passwordWithinByteLimit') ? ' passwordWithinByteLimitError' : '')
-                           + (#fields.hasErrors('passwordCodePointLengthValid') ? ' passwordCodePointLengthValidError' : '')},
-                           aria-invalid=${#fields.hasErrors('password')
-                               or #fields.hasErrors('passwordWithinByteLimit')
-                               or #fields.hasErrors('passwordCodePointLengthValid')} ? 'true' : null">
-                <p id="passwordHelp" class="field-help" th:text="#{invitation.account.passwordHelp}">10자 이상 입력해 주세요.</p>
-                <p id="passwordError" class="field-error" th:if="${#fields.hasErrors('password')}"
-                   th:errors="*{password}"></p>
-                <p id="passwordWithinByteLimitError" class="field-error"
-                   th:if="${#fields.hasErrors('passwordWithinByteLimit')}"
-                   th:errors="*{passwordWithinByteLimit}"></p>
-                <p id="passwordCodePointLengthValidError" class="field-error"
-                   th:if="${#fields.hasErrors('passwordCodePointLengthValid')}"
-                   th:errors="*{passwordCodePointLengthValid}"></p>
+                       data-max-bytes="72"
+                       th:attr="aria-describedby=${not #lists.isEmpty(passwordErrors)} ? 'passwordError' : 'passwordHelp',
+                           aria-invalid=${not #lists.isEmpty(passwordErrors)} ? 'true' : null">
+                <p id="passwordError" class="field-error" th:if="${not #lists.isEmpty(passwordErrors)}">
+                    <th:block th:each="error, iteration : ${passwordErrors}">
+                        <span th:text="${error.message}"></span><br th:unless="${iteration.last}">
+                    </th:block>
+                </p>
+                <p id="passwordHelp" class="field-help" th:hidden="${not #lists.isEmpty(passwordErrors)}"
+                   th:text="#{invitation.account.passwordHelp}">10자 이상 입력해 주세요.</p>
             </div>
 
-            <div class="auth-field">
+            <div class="auth-field"
+                 th:with="confirmationErrors=${#fields.detailedErrors().?[
+                     fieldName == 'passwordConfirmation' or fieldName == 'passwordConfirmationMatching']}">
                 <label for="passwordConfirmation" th:text="#{invitation.account.passwordConfirmation}">비밀번호 확인</label>
                 <input id="passwordConfirmation" name="passwordConfirmation" type="password"
                        autocomplete="new-password" maxlength="72" required
-                       th:attr="aria-describedby=${'passwordHelp passwordMatchStatus'
-                           + (#fields.hasErrors('passwordConfirmation') ? ' passwordConfirmationError' : '')
-                           + (#fields.hasErrors('passwordConfirmationMatching') ? ' passwordConfirmationMatchingError' : '')},
-                           aria-invalid=${#fields.hasErrors('passwordConfirmation')
-                               or #fields.hasErrors('passwordConfirmationMatching')} ? 'true' : null">
+                       th:attr="aria-describedby=${not #lists.isEmpty(confirmationErrors)} ? 'passwordConfirmationError' : null,
+                           aria-invalid=${not #lists.isEmpty(confirmationErrors)} ? 'true' : null">
                 <p id="passwordConfirmationError" class="field-error"
-                   th:if="${#fields.hasErrors('passwordConfirmation')}"
-                   th:errors="*{passwordConfirmation}"></p>
-                <p id="passwordConfirmationMatchingError" class="field-error"
-                   th:if="${#fields.hasErrors('passwordConfirmationMatching')}"
-                   th:errors="*{passwordConfirmationMatching}"></p>
+                   th:if="${not #lists.isEmpty(confirmationErrors)}">
+                    <th:block th:each="error, iteration : ${confirmationErrors}">
+                        <span th:text="${error.message}"></span><br th:unless="${iteration.last}">
+                    </th:block>
+                </p>
                 <p id="passwordMatchStatus" class="password-match-status" role="status"
                    aria-live="polite" aria-atomic="true"
                    data-match-message="비밀번호 확인이 일치합니다."

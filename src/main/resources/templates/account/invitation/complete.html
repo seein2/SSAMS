@@ -29,7 +29,7 @@
                            + (invitationError != null ? ' invitationFormError' : '')
                            + (#fields.hasErrors('invitationCode') ? ' invitationCodeError' : '')},
                            aria-invalid=${invitationError != null or #fields.hasErrors('invitationCode')} ? 'true' : null">
-                <p id="invitationCodeHelp" class="field-help" th:text="#{invitation.verify.description}">관리자에게 받은 초대 코드가 유효한지 먼저 확인합니다.</p>
+                <p id="invitationCodeHelp" class="field-help" th:text="#{invitation.verify.description}">초대 코드가 유효한지 먼저 확인합니다.</p>
                 <p id="invitationCodeError" class="field-error"
                    th:if="${#fields.hasErrors('invitationCode')}"
                    th:errors="*{invitationCode}"></p>
