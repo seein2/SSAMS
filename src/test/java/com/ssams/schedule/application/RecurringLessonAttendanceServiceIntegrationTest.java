@@ -23,6 +23,9 @@ import org.hibernate.resource.jdbc.spi.StatementInspector;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -319,6 +322,124 @@ class RecurringLessonAttendanceServiceIntegrationTest {
                     assertThat(summary.unrecordedCount()).isEqualTo(1);
                 });
         assertThat(attendanceRepository.count()).isEqualTo(2);
+    }
+
+    @Test
+    void pastDayUsesHistoricalRosterAndAttendanceWithoutDatabaseWrites() {
+        // given: 지난 수업일과 오늘의 참여 명단 및 출석 상태가 서로 다른 정규수업
+        LocalDate selectedDate = TODAY.minusWeeks(1);
+        RecurringLesson lesson = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(17, 0));
+        Child continuing = saveChild("계속 참여 학생");
+        Child ended = saveChild("지난 수업일 종료 학생");
+        Child unrecorded = saveChild("지난 수업 미입력 학생");
+        Child newcomer = saveChild("오늘 시작 학생");
+        enroll(lesson, continuing, selectedDate, null);
+        enroll(lesson, ended, selectedDate, selectedDate);
+        enroll(lesson, unrecorded, selectedDate, selectedDate);
+        enroll(lesson, newcomer, TODAY, null);
+        attendanceService.save(lesson.getId(), selectedDate, 0L, command(
+                entry(continuing, PRESENT), entry(ended, ABSENT), entry(unrecorded, UNRECORDED)
+        ));
+        attendanceService.save(lesson.getId(), TODAY, 0L, command(
+                entry(continuing, ABSENT), entry(newcomer, PRESENT)
+        ));
+
+        // when: 오늘과 다른 지난 수업일의 출석 요약을 조회
+        RecurringLessonAttendanceService.AttendanceDay result;
+        List<String> statements;
+        statementCounter.start();
+        try {
+            result = attendanceService.findDay(selectedDate);
+        } finally {
+            statements = statementCounter.stop();
+        }
+
+        // then: 선택한 날짜의 참여기간과 저장 출석만 집계하고 DB를 변경하지 않음
+        assertThat(result.date()).isEqualTo(selectedDate);
+        assertThat(result.lessons()).containsExactly(
+                new RecurringLessonAttendanceService.LessonSummary(
+                        lesson.getId(), selectedDate, LocalTime.of(17, 0), 1, 3, 1, 1, 1)
+        );
+        assertThat(statements).isNotEmpty()
+                .allSatisfy(sql -> assertThat(sql.stripLeading()).startsWithIgnoringCase("select "));
+        assertThat(occurrenceRepository.count()).isEqualTo(2);
+        assertThat(attendanceRepository.count()).isEqualTo(4);
+    }
+
+    @Test
+    void pastDayIncludesEndedLessonsAtChangedTimeAndExcludesCancelledLessons() {
+        // given: 지난 수업일에 시간이 변경된 종료 수업과 해당 날짜가 휴강인 수업
+        LocalDate selectedDate = TODAY.minusWeeks(1);
+        RecurringLesson ended = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(17, 0));
+        RecurringLesson cancelled = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(18, 0));
+        occurrenceService.changeTime(ended.getId(), selectedDate, LocalTime.of(16, 0));
+        occurrenceService.cancel(cancelled.getId(), selectedDate);
+        ended.closeOn(selectedDate);
+        lessonRepository.save(ended);
+
+        // when: 오늘은 종료되었지만 선택한 날짜에는 운영했던 수업의 출석 요약을 조회
+        RecurringLessonAttendanceService.AttendanceDay result = attendanceService.findDay(selectedDate);
+
+        // then: 운영기간 마지막 날의 변경 시각을 표시하고 휴강 수업을 제외
+        assertThat(result.date()).isEqualTo(selectedDate);
+        assertThat(result.lessons()).containsExactly(
+                new RecurringLessonAttendanceService.LessonSummary(
+                        ended.getId(), selectedDate, LocalTime.of(16, 0), 0, 0, 0, 0, 0)
+        );
+        assertThat(attendanceRepository.count()).isZero();
+    }
+
+    @Test
+    void pastFacilityClosureDayReturnsEmptySummaryWithoutCreatingAttendance() {
+        // given: 지난 정규수업일에 참여 학생이 있지만 시설 휴관이 지정된 상태
+        LocalDate selectedDate = TODAY.minusWeeks(1);
+        RecurringLesson lesson = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(17, 0));
+        enroll(lesson, saveChild("지난 휴관일 학생"), selectedDate, null);
+        closureService.createCustom(List.of(selectedDate), "시설 점검");
+
+        // when: 오늘이 아닌 지난 시설 휴관일의 출석 요약을 조회
+        RecurringLessonAttendanceService.AttendanceDay result = attendanceService.findDay(selectedDate);
+
+        // then: 선택한 날짜의 빈 목록을 반환하고 회차나 출석 행을 생성하지 않음
+        assertThat(result.date()).isEqualTo(selectedDate);
+        assertThat(result.lessons()).isEmpty();
+        assertThat(occurrenceRepository.count()).isZero();
+        assertThat(attendanceRepository.count()).isZero();
+    }
+
+    @Test
+    void futureDayShowsScheduledRosterWithoutCreatingAttendance() {
+        // given: 다음 주 수업일부터 참여하는 학생이 있는 정규수업
+        LocalDate selectedDate = TODAY.plusWeeks(1);
+        RecurringLesson lesson = saveLesson(DayOfWeek.THURSDAY, LocalTime.of(17, 0));
+        enroll(lesson, saveChild("다음 주 시작 학생"), selectedDate, null);
+
+        // when: 미래 수업일의 출석 요약을 조회
+        RecurringLessonAttendanceService.AttendanceDay result = attendanceService.findDay(selectedDate);
+
+        // then: 예정된 명단을 미입력 상태로 조회할 수 있고 회차나 출석을 미리 생성하지 않음
+        assertThat(result.date()).isEqualTo(selectedDate);
+        assertThat(result.lessons()).containsExactly(
+                new RecurringLessonAttendanceService.LessonSummary(
+                        lesson.getId(), selectedDate, LocalTime.of(17, 0), 0, 1, 0, 0, 1)
+        );
+        assertThat(occurrenceRepository.count()).isZero();
+        assertThat(attendanceRepository.count()).isZero();
+    }
+
+    @ParameterizedTest(name = "지원하지 않는 출석 날짜 {0}는 조회를 거부한다")
+    @NullSource
+    @ValueSource(strings = {"0999-12-31", "+10000-01-01"})
+    void daySummaryRejectsMissingOrUnsupportedDate(LocalDate date) {
+        // given: 날짜가 없거나 기존 출석부의 지원 연도인 1000~9999년 범위를 벗어난 값
+
+        // when: 지원하지 않는 날짜로 일별 출석 요약 조회를 요청
+        // then: 잘못된 출석 요청으로 거부하고 회차나 출석 행을 생성하지 않음
+        assertThatThrownBy(() -> attendanceService.findDay(date))
+                .isInstanceOfSatisfying(ScheduleValidationException.class,
+                        exception -> assertThat(exception.getReason()).isEqualTo(INVALID_ATTENDANCE));
+        assertThat(occurrenceRepository.count()).isZero();
+        assertThat(attendanceRepository.count()).isZero();
     }
 
     @Test

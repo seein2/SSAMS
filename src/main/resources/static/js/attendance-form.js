@@ -1,4 +1,15 @@
 (() => {
+    const dateForm = document.querySelector('[data-attendance-date-form]');
+    const dateInput = dateForm?.querySelector('input[name="date"]');
+    dateInput?.addEventListener('change', () => {
+        if (dateInput.value === dateInput.defaultValue || !dateForm.reportValidity()) {
+            return;
+        }
+        dateForm.requestSubmit();
+        // Keep the displayed date aligned with this register if navigation is cancelled.
+        dateInput.value = dateInput.defaultValue;
+    });
+
     const form = document.querySelector('[data-attendance-form]');
     if (!form) {
         return;

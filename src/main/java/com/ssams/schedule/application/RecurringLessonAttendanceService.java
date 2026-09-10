@@ -70,17 +70,22 @@ public class RecurringLessonAttendanceService {
 
     @Transactional(readOnly = true)
     public AttendanceDay findToday() {
-        LocalDate today = businessToday();
+        return findDay(businessToday());
+    }
+
+    @Transactional(readOnly = true)
+    public AttendanceDay findDay(LocalDate date) {
+        requireDate(date);
         List<RecurringLessonOccurrenceService.LessonOccurrence> effectiveOccurrences =
-                occurrenceService.findAll(today, today);
+                occurrenceService.findAll(date, date);
         if (effectiveOccurrences.isEmpty()) {
-            return new AttendanceDay(today, List.of());
+            return new AttendanceDay(date, List.of());
         }
         List<Long> lessonIds = effectiveOccurrences.stream()
                 .map(RecurringLessonOccurrenceService.LessonOccurrence::lessonId)
                 .toList();
         List<RecurringLessonParticipation> participations = participationRepository
-                .findAllForLessonsOnDate(lessonIds, today);
+                .findAllForLessonsOnDate(lessonIds, date);
         Set<Long> childIds = participations.stream()
                 .map(RecurringLessonParticipation::getChildId)
                 .collect(Collectors.toSet());
@@ -90,7 +95,7 @@ public class RecurringLessonAttendanceService {
         Map<Long, List<RecurringLessonParticipation>> participationsByLesson = participations
                 .stream().collect(Collectors.groupingBy(period -> period.getRecurringLesson().getId()));
         Map<Long, RecurringLessonOccurrence> storedByLesson = occurrenceRepository
-                .findAllForLessonsInRange(lessonIds, today, today).stream()
+                .findAllForLessonsInRange(lessonIds, date, date).stream()
                 .collect(Collectors.toMap(
                         occurrence -> occurrence.getRecurringLesson().getId(),
                         Function.identity()
@@ -115,7 +120,7 @@ public class RecurringLessonAttendanceService {
                     );
                 })
                 .toList();
-        return new AttendanceDay(today, lessons);
+        return new AttendanceDay(date, lessons);
     }
 
     @Transactional(readOnly = true)
@@ -425,10 +430,14 @@ public class RecurringLessonAttendanceService {
     }
 
     private static void requireIdentityAndDate(long lessonId, LocalDate lessonDate) {
-        if (lessonId <= 0
-                || lessonDate == null
-                || lessonDate.getYear() < 1000
-                || lessonDate.getYear() > 9999) {
+        if (lessonId <= 0) {
+            throw new ScheduleValidationException(INVALID_ATTENDANCE);
+        }
+        requireDate(lessonDate);
+    }
+
+    private static void requireDate(LocalDate date) {
+        if (date == null || date.getYear() < 1000 || date.getYear() > 9999) {
             throw new ScheduleValidationException(INVALID_ATTENDANCE);
         }
     }

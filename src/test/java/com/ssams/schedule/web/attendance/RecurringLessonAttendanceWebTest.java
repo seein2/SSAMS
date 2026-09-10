@@ -12,7 +12,9 @@ import com.ssams.global.web.SafeHtmlNotFoundForwarder;
 import com.ssams.schedule.application.AttendanceState;
 import com.ssams.schedule.application.RecurringLessonAttendanceCommand;
 import com.ssams.schedule.application.RecurringLessonAttendanceService;
+import com.ssams.schedule.application.RecurringLessonAttendanceService.AttendanceDay;
 import com.ssams.schedule.application.RecurringLessonAttendanceService.AttendanceRegister;
+import com.ssams.schedule.application.RecurringLessonAttendanceService.LessonSummary;
 import com.ssams.schedule.application.RecurringLessonAttendanceService.StudentAttendance;
 import com.ssams.schedule.application.ScheduleNotFoundException;
 import com.ssams.schedule.application.ScheduleValidationException;
@@ -31,14 +33,19 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.stringContainsInOrder;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -52,6 +59,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -71,6 +79,7 @@ class RecurringLessonAttendanceWebTest {
 
     private static final long LESSON_ID = 7L;
     private static final LocalDate LESSON_DATE = LocalDate.of(2026, 9, 2);
+    private static final LocalDate TODAY = LocalDate.of(2026, 9, 10);
     private static final String PATH =
             "/attendance/lessons/7/occurrences/2026-09-02";
 
@@ -89,11 +98,244 @@ class RecurringLessonAttendanceWebTest {
     @MockitoBean
     RecurringLessonAttendanceService attendanceService;
 
+    @MockitoBean
+    Clock clock;
+
     @BeforeEach
     void provideRegisterByDefault() {
         reset(attendanceService);
         when(attendanceService.findRegister(LESSON_ID, LESSON_DATE))
                 .thenReturn(register(5L));
+        when(attendanceService.findDay(any(LocalDate.class))).thenAnswer(invocation -> {
+            LocalDate date = invocation.getArgument(0);
+            return new AttendanceDay(date, List.of(
+                    new LessonSummary(LESSON_ID, date, LocalTime.of(16, 0), 5L, 3, 1, 1, 1)
+            ));
+        });
+        when(clock.withZone(ZoneId.of("Asia/Seoul")))
+                .thenReturn(Clock.fixed(Instant.parse("2026-09-09T15:30:00Z"), ZoneId.of("Asia/Seoul")));
+    }
+
+    @ParameterizedTest(name = "{0}은 선택 날짜의 출석부와 날짜 이동을 바로 볼 수 있다")
+    @ValueSource(strings = {"ADMIN", "COACH"})
+    void staffCanOpenSelectedDateRegisterWithoutChoosingLesson(String role) throws Exception {
+        // given: 과거 선택 날짜에 출석·결석·미입력 학생이 있는 수업 하나
+
+        // when: 관리자 또는 강사가 선택 날짜의 출석 화면을 조회
+        mockMvc.perform(get("/attendance").param("date", LESSON_DATE.toString())
+                        .with(user("staff").roles(role)).locale(Locale.KOREAN))
+                // then: 수업 선택 없이 학생 명단과 저장 폼을 바로 표시하고 날짜 이동과 no-store를 제공
+                .andExpect(status().isOk())
+                .andExpect(view().name("attendance/manage"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(model().attribute("attendanceReadOnly", false))
+                .andExpect(model().attribute("attendanceReturnTo", "/attendance?date=2026-09-02"))
+                .andExpect(content().string(containsString("action=\"" + PATH + "\"")))
+                .andExpect(content().string(containsString("김출석")))
+                .andExpect(content().string(containsString("data-attendance-submit")))
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .doesNotContain("날짜별 출석부", "수업 목록", "attendance-lesson-options"))
+                .andExpect(content().string(containsString("href=\"/attendance?date=2026-09-01\"")))
+                .andExpect(content().string(containsString("href=\"/attendance?date=2026-09-03\"")))
+                .andExpect(content().string(containsString("href=\"/attendance\"")))
+                .andExpect(content().string(containsString("value=\"2026-09-02\"")));
+        verify(attendanceService).findDay(LESSON_DATE);
+        verify(attendanceService).findRegister(LESSON_ID, LESSON_DATE);
+    }
+
+    @Test
+    void missingDateDefaultsToKoreanTodayEvenBeforeUtcMidnight() throws Exception {
+        // given: UTC로는 전날이지만 한국은 9월 10일인 시각과 오늘 수업이 없는 상태
+        when(attendanceService.findDay(TODAY)).thenReturn(new AttendanceDay(TODAY, List.of()));
+
+        // when: 날짜 없이 출석 화면을 열음
+        mockMvc.perform(get("/attendance").with(user("admin").roles("ADMIN")).locale(Locale.KOREAN))
+                // then: 같은 출석부 화면에 수업 없음 안내와 날짜 이동을 제공하고 저장 폼은 표시하지 않음
+                .andExpect(status().isOk())
+                .andExpect(view().name("attendance/manage"))
+                .andExpect(model().attribute("attendanceDate", TODAY))
+                .andExpect(content().string(containsString("이 날짜에는 수업이 없습니다.")))
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .doesNotContain("data-attendance-form", "data-attendance-submit"))
+                .andExpect(content().string(containsString("href=\"/attendance?date=2026-09-11\"")));
+        verify(attendanceService).findDay(TODAY);
+        verify(attendanceService, never()).findRegister(org.mockito.ArgumentMatchers.anyLong(), any());
+    }
+
+    @Test
+    void movingToAnotherDateOpensThatDatesLessonAndRosterDirectly() throws Exception {
+        // given: 다음 날짜에는 ID와 학생 명단이 다른 수업 하나가 운영됨
+        LocalDate nextDate = LESSON_DATE.plusDays(1);
+        when(attendanceService.findDay(nextDate)).thenReturn(new AttendanceDay(nextDate, List.of(
+                new LessonSummary(8L, nextDate, LocalTime.of(17, 0), 0, 1, 0, 0, 1)
+        )));
+        when(attendanceService.findRegister(8L, nextDate)).thenReturn(new AttendanceRegister(
+                8L, nextDate, LocalTime.of(17, 0), 0,
+                List.of(new StudentAttendance(20L, "다음날 학생", AttendanceState.UNRECORDED))
+        ));
+
+        // when: 날짜 이동 링크의 다음 날짜로 출석부를 요청
+        mockMvc.perform(get("/attendance").param("date", nextDate.toString())
+                        .with(user("admin").roles("ADMIN")))
+                // then: 이전 수업을 유지하지 않고 선택 날짜의 수업과 학생을 바로 표시
+                .andExpect(status().isOk())
+                .andExpect(view().name("attendance/manage"))
+                .andExpect(content().string(containsString("다음날 학생")))
+                .andExpect(content().string(containsString(
+                        "action=\"/attendance/lessons/8/occurrences/2026-09-03\"")));
+        verify(attendanceService).findRegister(8L, nextDate);
+        verify(attendanceService, never()).findRegister(LESSON_ID, LESSON_DATE);
+    }
+
+    @Test
+    void existingMultipleLessonsRemainAccessibleOnTheSameRegisterPage() throws Exception {
+        // given: 예외적으로 같은 날짜에 수업 두 개가 저장되어 있고 두 번째 수업을 직접 선택한 상태
+        when(attendanceService.findDay(LESSON_DATE)).thenReturn(new AttendanceDay(LESSON_DATE, List.of(
+                new LessonSummary(LESSON_ID, LESSON_DATE, LocalTime.of(16, 0), 5, 3, 1, 1, 1),
+                new LessonSummary(8L, LESSON_DATE, LocalTime.of(17, 0), 0, 1, 0, 0, 1)
+        )));
+        when(attendanceService.findRegister(8L, LESSON_DATE)).thenReturn(new AttendanceRegister(
+                8L, LESSON_DATE, LocalTime.of(17, 0), 0,
+                List.of(new StudentAttendance(20L, "두번째 수업 학생", AttendanceState.UNRECORDED))
+        ));
+
+        // when: 두 번째 수업의 출석부로 진입
+        mockMvc.perform(get("/attendance/lessons/8/occurrences/2026-09-02")
+                        .with(user("admin").roles("ADMIN")))
+                // then: 선택한 명단과 저장 대상을 유지하며 같은 페이지에서 다른 수업으로 이동 가능
+                .andExpect(status().isOk())
+                .andExpect(view().name("attendance/manage"))
+                .andExpect(content().string(containsString("두번째 수업 학생")))
+                .andExpect(content().string(containsString("href=\"" + PATH + "\"")))
+                .andExpect(content().string(containsString(
+                        "action=\"/attendance/lessons/8/occurrences/2026-09-02\"")));
+    }
+
+    @Test
+    void scheduledLessonWithoutStudentsExplainsEmptyRosterOnRegisterPage() throws Exception {
+        // given: 선택 날짜에 수업은 있지만 참여 학생이 없는 상태
+        when(attendanceService.findRegister(LESSON_ID, LESSON_DATE)).thenReturn(new AttendanceRegister(
+                LESSON_ID, LESSON_DATE, LocalTime.of(16, 0), 0, List.of()
+        ));
+
+        // when: 해당 날짜의 출석부를 열음
+        mockMvc.perform(get("/attendance").param("date", LESSON_DATE.toString())
+                        .with(user("admin").roles("ADMIN")).locale(Locale.KOREAN))
+                // then: 수업은 유지하고 대상 학생 없음 안내를 제공하며 저장 폼을 표시하지 않음
+                .andExpect(status().isOk())
+                .andExpect(view().name("attendance/manage"))
+                .andExpect(content().string(containsString("이 수업일의 출석 대상 학생이 없습니다.")))
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .doesNotContain("data-attendance-form", "data-attendance-submit"));
+    }
+
+    @ParameterizedTest(name = "잘못된 날짜 {0}은 오늘로 대체하지 않고 거부한다")
+    @ValueSource(strings = {"not-a-date", "2026-02-30"})
+    void malformedDateIsRejectedWithoutQueryingAttendance(String date) throws Exception {
+        // given: 형식이 틀리거나 실제로 존재하지 않는 날짜
+
+        // when: 해당 날짜로 출석 목록을 요청
+        mockMvc.perform(get("/attendance").param("date", date)
+                        .with(user("admin").roles("ADMIN")))
+                // then: 오늘 출석으로 대체하지 않고 no-store 400을 반환
+                .andExpect(status().isBadRequest())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
+        verifyNoInteractions(attendanceService);
+    }
+
+    @ParameterizedTest(name = "지원 범위 밖 날짜 {0}은 400으로 응답한다")
+    @ValueSource(strings = {"0999-12-31", "+10000-01-01"})
+    void unsupportedDateReturnsBadRequest(String date) throws Exception {
+        // given: 서비스가 거부하는 지원 연도 밖 날짜
+        when(attendanceService.findDay(LocalDate.parse(date)))
+                .thenThrow(new ScheduleValidationException(ScheduleValidationException.Reason.INVALID_ATTENDANCE));
+
+        // when: 지원 범위 밖 날짜의 목록을 요청
+        mockMvc.perform(get("/attendance").param("date", date)
+                        .with(user("admin").roles("ADMIN")))
+                // then: 오류 상세 노출 없이 no-store 400을 반환
+                .andExpect(status().isBadRequest())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
+    }
+
+    @ParameterizedTest(name = "경계 날짜 {0}에서는 지원 범위를 벗어나는 이동을 표시하지 않는다")
+    @ValueSource(strings = {"1000-01-01", "9999-12-31"})
+    void boundaryDatesDoNotLinkOutsideSupportedRange(String value) throws Exception {
+        // given: 조회 가능한 최소 또는 최대 날짜의 빈 수업 목록
+        LocalDate date = LocalDate.parse(value);
+        when(attendanceService.findDay(date)).thenReturn(new AttendanceDay(date, List.of()));
+
+        // when: 경계 날짜로 출석 목록을 조회
+        mockMvc.perform(get("/attendance").param("date", value)
+                        .with(user("admin").roles("ADMIN")))
+                // then: 범위 밖으로 이동하는 탐색 값과 링크를 제공하지 않음
+                .andExpect(status().isOk())
+                .andExpect(model().attribute(date.getYear() == 1000
+                        ? "attendancePreviousDate" : "attendanceNextDate", nullValue()))
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .doesNotContain("date=0999-12-31", "date=+10000-01-01"));
+    }
+
+    @Test
+    void parentCannotReadDailyAttendance() throws Exception {
+        // given: 날짜별 출석 URL을 알고 있는 학부모
+
+        // when: 학부모 권한으로 특정 날짜 목록을 요청
+        mockMvc.perform(get("/attendance").param("date", LESSON_DATE.toString())
+                        .with(user("parent").roles("PARENT")))
+                // then: 출석 조회 없이 접근을 거부
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(attendanceService);
+    }
+
+    @Test
+    void anonymousUserCannotReadDailyAttendance() throws Exception {
+        // given: 로그인하지 않은 방문자
+
+        // when: 날짜별 출석 목록을 요청
+        mockMvc.perform(get("/attendance"))
+                // then: 출석 조회 없이 로그인 페이지로 이동
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+        verifyNoInteractions(attendanceService);
+    }
+
+    @Test
+    void registerOffersDateNavigationAndPlacesHomeLinkAfterRoster() throws Exception {
+        // given: 수정 가능한 과거 수업의 출석부
+
+        // when: 출석부를 조회
+        mockMvc.perform(get(PATH).with(user("admin").roles("ADMIN")).locale(Locale.KOREAN))
+                // then: 날짜를 바로 이동할 수 있고 홈 버튼은 명단 아래에 위치하며 목록 복귀 단계가 없음
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/attendance?date=2026-09-01\"")))
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .doesNotContain("같은 날짜 수업 목록"))
+                .andExpect(content().string(stringContainsInOrder(
+                        "data-attendance-student", "data-attendance-submit", "admin-page-actions", "홈으로 돌아가기"
+                )));
+    }
+
+    @ParameterizedTest(name = "미래 출석부 {0}은 조회만 허용한다")
+    @ValueSource(strings = {"/attendance?date=2026-09-11", "/attendance/lessons/7/occurrences/2026-09-11"})
+    void futureRegisterIsReadOnlyAndHasNoSaveOrBulkAction(String path) throws Exception {
+        // given: 내일 열릴 수업과 출석을 입력하지 않은 학생
+        LocalDate tomorrow = TODAY.plusDays(1);
+        when(attendanceService.findRegister(LESSON_ID, tomorrow)).thenReturn(new AttendanceRegister(
+                LESSON_ID, tomorrow, LocalTime.of(16, 0), 0,
+                List.of(new StudentAttendance(11L, "예정 학생", AttendanceState.UNRECORDED))
+        ));
+
+        // when: 미래 수업의 출석부를 조회
+        mockMvc.perform(get(path)
+                        .with(user("admin").roles("ADMIN")))
+                // then: 명단을 조회하되 상태 입력은 비활성화하고 저장과 일괄 변경을 제공하지 않음
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("attendanceReadOnly", true))
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .contains("예정 학생")
+                        .containsPattern("<fieldset\\b[^>]*disabled")
+                        .doesNotContain("data-attendance-form", "data-attendance-submit", "data-attendance-unrecorded-present"));
     }
 
     @ParameterizedTest(name = "{0}은 출석부를 조회할 수 있다")

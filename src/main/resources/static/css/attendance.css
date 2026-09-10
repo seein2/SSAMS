@@ -53,6 +53,7 @@
     color: var(--app-muted);
     font-size: var(--font-size-caption);
     font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 .attendance-count dd {
@@ -97,11 +98,55 @@
     gap: 20px;
 }
 
-.attendance-register-actions {
+.attendance-date-navigation {
+    display: grid;
+    grid-template-columns: auto minmax(0, 190px) auto auto;
+    justify-content: start;
+    align-items: start;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+.attendance-date-arrow {
+    width: var(--control-target-size);
+    padding: 0;
+    font-size: 1.7rem;
+    line-height: 1;
+}
+
+.attendance-date-navigation [aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.attendance-date-picker {
+    min-width: 0;
+    margin: 0;
+}
+
+.attendance-date-picker noscript .button {
+    width: 100%;
+    margin-top: 8px;
+}
+
+.attendance-read-only-note {
+    margin: 18px 0 0;
+    color: var(--admin-muted);
+    font-size: var(--font-size-label);
+    line-height: 1.6;
+}
+
+.attendance-lesson-options {
     display: flex;
-    align-items: center;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.attendance-lesson-options [aria-current="page"] {
+    color: var(--admin-primary-strong);
+    border-color: var(--admin-primary);
+    background: var(--admin-primary-soft);
 }
 
 .attendance-register-overview {
@@ -188,6 +233,10 @@
     outline-offset: 2px;
 }
 
+.attendance-student:disabled .attendance-state-label {
+    cursor: default;
+}
+
 .attendance-state-input[value="PRESENT"]:checked + .attendance-state-label {
     border-color: var(--admin-success);
     color: var(--admin-success);
@@ -244,10 +293,17 @@
         flex-direction: column;
     }
 
-    .attendance-register-actions,
-    .attendance-register-actions .button,
     .attendance-register-overview .button {
         width: 100%;
+    }
+
+    .attendance-date-navigation {
+        gap: 6px;
+    }
+
+    .attendance-date-navigation .button {
+        min-width: 0;
+        padding-inline: 8px;
     }
 
     .attendance-roster {
@@ -266,6 +322,15 @@
 }
 
 @media (max-width: 390px) {
+    .attendance-date-navigation {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .attendance-date-today {
+        grid-column: 2;
+        justify-self: center;
+    }
+
     .attendance-summary-header {
         align-items: stretch;
         flex-direction: column;

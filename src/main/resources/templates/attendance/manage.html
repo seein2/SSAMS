@@ -15,32 +15,72 @@
                 <div>
                     <h1 th:text="#{attendance.page.heading}">출석부</h1>
                     <p class="attendance-register-date">
-                        <time th:datetime="${attendanceRegister.lessonDate}"
-                              th:text="${#temporals.format(attendanceRegister.lessonDate, #messages.msg('attendance.page.datePattern'))}">
-                            2026년 9월 2일 수요일
+                        <time th:datetime="${attendanceDate}"
+                              th:text="${#temporals.format(attendanceDate, 'EEEE')}">
+                            수요일
                         </time>
-                        <span aria-hidden="true"> · </span>
-                        <span th:text="#{attendance.page.lessonTime(${#temporals.format(attendanceRegister.effectiveStartTime, 'HH:mm')})}">
+                        <span aria-hidden="true" th:if="${attendanceRegister != null}"> · </span>
+                        <span th:if="${attendanceRegister != null}"
+                              th:text="#{attendance.page.lessonTime(${#temporals.format(attendanceRegister.effectiveStartTime, 'HH:mm')})}">
                             16:00 수업
                         </span>
                     </p>
                 </div>
-                <div class="attendance-register-actions">
-                    <a class="button secondary" th:href="@{/}"
-                       th:text="#{attendance.page.backHome}">홈으로 돌아가기</a>
-                </div>
             </header>
+
+            <nav class="attendance-date-navigation" th:attr="aria-label=#{attendance.date.navigation}">
+                <a class="button secondary attendance-date-arrow" th:if="${attendancePreviousDate != null}"
+                   th:href="@{/attendance(date=${attendancePreviousDate})}"
+                   th:attr="aria-label=#{attendance.date.previous}"><span aria-hidden="true">‹</span></a>
+                <span class="button secondary attendance-date-arrow" th:unless="${attendancePreviousDate != null}"
+                      aria-disabled="true" th:attr="aria-label=#{attendance.date.previous}"><span aria-hidden="true">‹</span></span>
+
+                <form class="attendance-date-picker" th:action="@{/attendance}" method="get" data-attendance-date-form>
+                    <label class="visually-hidden" for="attendance-date" th:text="#{attendance.date.label}">출석일</label>
+                    <input id="attendance-date" name="date" type="date" required
+                           min="1000-01-01" max="9999-12-31" th:value="${attendanceDate}">
+                    <noscript>
+                        <button class="button secondary" type="submit" th:text="#{attendance.date.apply}">조회</button>
+                    </noscript>
+                </form>
+
+                <a class="button secondary attendance-date-arrow" th:if="${attendanceNextDate != null}"
+                   th:href="@{/attendance(date=${attendanceNextDate})}"
+                   th:attr="aria-label=#{attendance.date.next}"><span aria-hidden="true">›</span></a>
+                <span class="button secondary attendance-date-arrow" th:unless="${attendanceNextDate != null}"
+                      aria-disabled="true" th:attr="aria-label=#{attendance.date.next}"><span aria-hidden="true">›</span></span>
+
+                <a class="button secondary attendance-date-today" th:href="@{/attendance}"
+                   th:text="#{attendance.date.today}">오늘</a>
+            </nav>
+
+            <nav class="attendance-lesson-options" th:if="${#lists.size(attendanceLessons) > 1}"
+                 th:attr="aria-label=#{attendance.page.lessonNavigation}">
+                <a class="button secondary" th:each="lesson : ${attendanceLessons}"
+                   th:href="@{/attendance/lessons/{lessonId}/occurrences/{lessonDate}(lessonId=${lesson.lessonId},lessonDate=${lesson.lessonDate})}"
+                   th:attr="aria-current=${attendanceRegister != null and lesson.lessonId == attendanceRegister.lessonId ? 'page' : null}"
+                   th:text="#{attendance.page.lessonTime(${#temporals.format(lesson.effectiveStartTime, 'HH:mm')})}">16:00 수업</a>
+            </nav>
 
             <th:block th:replace="~{fragments/admin-feedback :: messages(${attendanceSuccess}, ${attendanceError})}"></th:block>
 
-            <p class="empty-state" th:if="${#lists.isEmpty(attendanceRegister.students)}"
+            <p class="attendance-read-only-note" th:if="${attendanceReadOnly}"
+               th:text="#{attendance.date.readOnly}">
+                미래 날짜는 조회만 가능합니다. 출석은 수업 당일부터 입력할 수 있습니다.
+            </p>
+
+            <p class="empty-state" th:if="${attendanceRegister == null}"
+               th:text="#{attendance.register.noLesson}">이 날짜에는 수업이 없습니다.</p>
+
+            <p class="empty-state" th:if="${attendanceRegister != null and #lists.isEmpty(attendanceRegister.students)}"
                th:text="#{attendance.register.empty}">
                 이 수업일의 출석 대상 학생이 없습니다.
             </p>
 
-            <form th:unless="${#lists.isEmpty(attendanceRegister.students)}"
+            <form th:if="${attendanceRegister != null and not #lists.isEmpty(attendanceRegister.students)}"
                   th:action="@{/attendance/lessons/{lessonId}/occurrences/{lessonDate}(lessonId=${attendanceRegister.lessonId},lessonDate=${attendanceRegister.lessonDate})}"
-                  th:object="${attendanceForm}" method="post" data-attendance-form>
+                  th:object="${attendanceForm}" method="post"
+                  th:attr="data-attendance-form=${attendanceReadOnly ? null : 'true'}">
                 <input type="hidden" th:field="*{expectedRevision}">
 
                 <div class="attendance-register-overview">
@@ -62,6 +102,7 @@
                         </div>
                     </dl>
                     <button class="button secondary" type="button"
+                            th:unless="${attendanceReadOnly}"
                             data-attendance-unrecorded-present
                             th:text="#{attendance.bulk.markUnrecordedPresent}">
                         미입력 학생 모두 출석
@@ -71,6 +112,7 @@
                 <div class="attendance-roster">
                     <fieldset class="attendance-student"
                               th:each="student, studentStat : ${attendanceRegister.students}"
+                              th:disabled="${attendanceReadOnly}"
                               th:attr="data-initial-state=${student.state.name()}"
                               data-attendance-student="true">
                         <legend th:text="${student.childName}">김학생</legend>
@@ -105,7 +147,7 @@
                     </fieldset>
                 </div>
 
-                <div class="attendance-save-bar">
+                <div class="attendance-save-bar" th:unless="${attendanceReadOnly}">
                     <p class="attendance-save-state"
                        th:attr="data-unchanged-message=#{attendance.save.unchanged},
                                 data-pending-message=#{attendance.save.pending}"
@@ -116,6 +158,10 @@
                             th:text="#{attendance.save}">저장</button>
                 </div>
             </form>
+        </div>
+        <div class="admin-page-actions">
+            <a class="button secondary" th:href="@{/}"
+               th:text="#{attendance.page.backHome}">홈으로 돌아가기</a>
         </div>
     </section>
 </main>

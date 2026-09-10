@@ -16,6 +16,8 @@ import com.ssams.schedule.application.RecurringLessonAttendanceService.LessonSum
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -99,7 +101,7 @@ class RoleHomeWebTest {
                 .andExpect(content().string(containsString("출석관리")))
                 .andExpect(content().string(stringContainsInOrder("출석", "24", "결석", "2", "미입력", "4")))
                 .andExpect(content().string(containsString(
-                        "href=\"/attendance/lessons/7/occurrences/2026-09-02\""
+                        "href=\"/attendance?date=2026-09-02\""
                 )))
                 .andExpect(content().string(containsString("이어서 입력")))
                 .andExpect(content().string(containsString("href=\"/css/attendance.css\"")));
@@ -119,25 +121,31 @@ class RoleHomeWebTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andExpect(content().string(containsString("출석관리")))
                 .andExpect(content().string(containsString(
-                        "href=\"/attendance/lessons/7/occurrences/2026-09-02\""
+                        "href=\"/attendance?date=2026-09-02\""
                 )))
                 .andExpect(content().string(containsString("href=\"/css/admin-app.css\"")))
                 .andExpect(content().string(containsString("href=\"/css/attendance.css\"")));
     }
 
-    @Test
-    void homeExplainsWhenTodayHasNoAttendanceLesson() throws Exception {
+    @ParameterizedTest(name = "[{index}] {0} 홈의 출석부 링크")
+    @ValueSource(strings = {"ADMIN", "COACH"})
+    @DisplayName("오늘 출석 수업이 없어도 관리자·강사 홈에서 출석부를 열 수 있다")
+    void homeOffersDateNavigationWhenTodayHasNoAttendanceLesson(String role) throws Exception {
         // given: 휴강·휴관 또는 비수업일이라 출석 가능한 정규수업이 없는 오늘
         when(attendanceService.findToday()).thenReturn(new AttendanceDay(TODAY, List.of()));
 
-        // when: COACH가 강사 홈을 조회
-        mockMvc.perform(get("/coach")
-                        .with(user("coach").roles("COACH"))
+        // when: 관리자 또는 강사가 자신의 홈을 조회
+        mockMvc.perform(get("/" + role.toLowerCase(Locale.ROOT))
+                        .with(user("staff").roles(role))
                         .locale(Locale.KOREAN))
-                // then: 빈 입력 버튼 대신 오늘 출석 수업이 없다는 안내를 표시
+                // then: 오늘 수업이 없다는 안내와 출석부로 바로 이동하는 링크를 표시
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(
                         "오늘 출석을 입력할 정규수업이 없습니다."
+                )))
+                .andExpect(content().string(containsString("출석부 열기")))
+                .andExpect(content().string(containsString(
+                        "href=\"/attendance?date=2026-09-02\""
                 )));
     }
 

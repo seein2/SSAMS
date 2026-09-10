@@ -19,6 +19,10 @@
         오늘 출석을 입력할 정규수업이 없습니다.
     </p>
 
+    <a class="button secondary attendance-summary-action" th:if="${#lists.isEmpty(attendanceToday.lessons)}"
+       th:href="@{/attendance(date=${attendanceToday.date})}"
+       th:text="#{attendance.home.open}">출석부 열기</a>
+
     <div class="attendance-summary-list" th:unless="${#lists.isEmpty(attendanceToday.lessons)}">
         <article class="attendance-summary-lesson" th:each="lesson : ${attendanceToday.lessons}">
             <p class="attendance-summary-time"
@@ -40,7 +44,9 @@
                 </div>
             </dl>
             <a class="button primary attendance-summary-action"
-               th:href="@{/attendance/lessons/{lessonId}/occurrences/{lessonDate}(lessonId=${lesson.lessonId},lessonDate=${lesson.lessonDate})}"
+               th:href="${#lists.size(attendanceToday.lessons) == 1}
+                   ? @{/attendance(date=${attendanceToday.date})}
+                   : @{/attendance/lessons/{lessonId}/occurrences/{lessonDate}(lessonId=${lesson.lessonId},lessonDate=${lesson.lessonDate})}"
                th:text="${lesson.unrecordedCount == 0
                    ? #messages.msg('attendance.home.review')
                    : (lesson.unrecordedCount == lesson.totalCount
