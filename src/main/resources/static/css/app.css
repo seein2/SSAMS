@@ -599,13 +599,6 @@ textarea:focus-visible {
     margin-top: 28px;
 }
 
-.child-selector-current {
-    color: var(--app-text-strong);
-    font-size: 1rem;
-    font-weight: 700;
-    overflow-wrap: anywhere;
-}
-
 .child-selector-list {
     display: flex;
     gap: 10px;
@@ -620,18 +613,28 @@ textarea:focus-visible {
     flex: 0 0 auto;
 }
 
+.child-selector-current,
 .child-selector-link {
     display: block;
     min-width: var(--control-target-size);
     min-height: var(--control-target-size);
     max-width: 240px;
     padding: 10px 14px;
-    overflow: hidden;
     border: 1px solid var(--app-control-border);
     border-radius: 999px;
+    font-weight: 700;
+}
+
+.child-selector-current {
+    width: fit-content;
+    max-width: min(100%, 240px);
+    overflow-wrap: anywhere;
+}
+
+.child-selector-link {
+    overflow: hidden;
     color: var(--app-primary-strong);
     background: var(--app-surface);
-    font-weight: 700;
     text-decoration: none;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -647,6 +650,7 @@ textarea:focus-visible {
     outline-offset: -3px;
 }
 
+.child-selector-current,
 .child-selector-link.is-active {
     border-color: var(--app-primary);
     color: var(--app-surface);
