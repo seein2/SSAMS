@@ -57,14 +57,14 @@
                    th:text="#{child.registered.openDetail}"
                    th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.openDetail']},
                             data-i18n-en=${inPlaceMessagesEn['child.registered.openDetail']}">등록한 학생 상세 보기</a>
-                <a class="button secondary" th:href="@{/admin/children}"
-                   th:text="#{child.registered.manageChildren}"
-                   th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.manageChildren']},
-                            data-i18n-en=${inPlaceMessagesEn['child.registered.manageChildren']}">학생 관리로 돌아가기</a>
                 <a class="button secondary" th:href="@{/admin/children/new}"
                    th:text="#{child.registered.registerAnother}"
                    th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.registerAnother']},
                             data-i18n-en=${inPlaceMessagesEn['child.registered.registerAnother']}">다른 학생 등록</a>
+                <a class="button secondary" th:href="@{/admin/children}"
+                   th:text="#{child.registered.manageChildren}"
+                   th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.manageChildren']},
+                            data-i18n-en=${inPlaceMessagesEn['child.registered.manageChildren']}">학생 관리로 돌아가기</a>
             </div>
         </div>
     </section>

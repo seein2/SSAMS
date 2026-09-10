@@ -160,10 +160,10 @@ class ParentScheduleWebIntegrationTest {
                         "href=\"/css/parent-schedule.css\""
                 )))
                 .andExpect(content().string(containsString(
-                        "class=\"app-layout parent-schedule-page schedule-calendar-page\""
+                        "class=\"app-layout parent-app-page parent-schedule-page schedule-calendar-page\""
                 )))
                 .andExpect(content().string(containsString(
-                        "class=\"card parent-schedule-card schedule-calendar-card\""
+                        "class=\"app-page-content parent-schedule-content\""
                 )))
                 .andExpect(content().string(containsString(
                         "parent-calendar-month-navigation schedule-calendar-month-navigation"
@@ -447,17 +447,11 @@ class ParentScheduleWebIntegrationTest {
                 ".schedule-calendar-day {\n        min-height: 76px;"
         );
         assertThat(parentMobile).contains(
-                ".parent-calendar-toolbar {\n        grid-template-columns: 1fr auto 1fr;",
-                ".parent-calendar-month-navigation {\n        grid-column: 2;",
-                ".parent-calendar-today-button {\n        grid-column: 3;\n"
-                        + "        grid-row: 1;\n        justify-self: end;",
                 ".parent-calendar-day {\n        height: 80px;\n        min-height: 80px;",
                 ".parent-calendar-day-link {\n        height: 100%;"
         );
         assertThat(parentNarrow).contains(
-                ".parent-calendar-day {\n        height: 76px;\n        min-height: 76px;",
-                ".parent-schedule-shell {\n        min-width: 0;",
-                ".parent-schedule-card {\n        min-width: 0;"
+                ".parent-calendar-day {\n        height: 76px;\n        min-height: 76px;"
         );
     }
 

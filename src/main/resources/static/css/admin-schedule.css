@@ -16,11 +16,6 @@
     max-width: 920px;
 }
 
-.admin-schedule-page .schedule-add-button {
-    flex: 0 0 auto;
-    padding-inline: 15px;
-}
-
 .admin-schedule-page .schedule-list {
     display: grid;
     gap: 0;
@@ -88,17 +83,6 @@
     font-size: var(--font-size-caption);
 }
 
-.admin-schedule-page .schedule-page-actions {
-    margin-top: var(--space-section);
-    padding-top: 18px;
-    border-top: 1px solid var(--admin-border);
-}
-
-.admin-schedule-page .schedule-page-actions .button,
-.admin-schedule-page .schedule-form-actions .button {
-    min-width: 104px;
-}
-
 .admin-schedule-page .schedule-form {
     display: grid;
     gap: 18px;
@@ -164,10 +148,6 @@
     accent-color: var(--admin-primary);
 }
 
-.admin-schedule-page .schedule-form-actions {
-    margin-top: 2px;
-}
-
 .admin-schedule-page .schedule-form + .submit-status {
     min-height: 0;
     margin: 8px 0 0;
@@ -224,10 +204,6 @@
     font-weight: 600;
 }
 
-.admin-schedule-page .schedule-detail-actions {
-    margin-top: 18px;
-}
-
 .admin-schedule-page .schedule-section {
     margin-top: var(--space-section);
     padding: 22px;
@@ -255,7 +231,7 @@
     font-size: var(--font-size-label);
 }
 
-.admin-schedule-page .compact-form:not(.calendar-closure-create-form) {
+.admin-schedule-page .compact-form {
     margin-top: 18px;
     padding: 20px;
     border: 1px solid var(--admin-border);
@@ -528,13 +504,6 @@
         width: 100%;
     }
 
-    .admin-schedule-page .schedule-add-button {
-        min-height: var(--control-compact-size);
-        padding: 7px 11px;
-        font-size: var(--font-size-caption);
-        white-space: nowrap;
-    }
-
     .admin-schedule-page .schedule-list {
         margin-top: 18px;
     }
@@ -549,28 +518,6 @@
 
     .admin-schedule-page .schedule-list-meta {
         font-size: var(--font-size-caption);
-    }
-
-    .admin-schedule-page .schedule-page-actions,
-    .admin-schedule-page .schedule-page-actions .button,
-    .admin-schedule-page .schedule-page-actions form {
-        width: auto;
-    }
-
-    .admin-schedule-page .schedule-page-actions {
-        flex-wrap: wrap;
-    }
-
-    .admin-schedule-page .schedule-form-actions {
-        flex-wrap: nowrap;
-    }
-
-    .admin-schedule-page .schedule-page-actions .button,
-    .admin-schedule-page .schedule-form-actions .button {
-        width: auto;
-        min-width: 0;
-        padding-inline: 14px;
-        white-space: nowrap;
     }
 
     .admin-schedule-page .schedule-form {
@@ -648,16 +595,6 @@
     }
 }
 
-.admin-schedule-page .calendar-management-card {
-    width: min(100%, 1060px);
-    margin: 0 auto;
-    padding: var(--space-section);
-    border: 1px solid var(--admin-border);
-    border-radius: var(--radius-panel);
-    background: var(--admin-surface);
-    box-shadow: none;
-}
-
 .admin-schedule-page .compact-schedule-facts {
     margin-top: 18px;
 }
@@ -683,31 +620,35 @@
 
 .admin-schedule-page .calendar-closure-create-form {
     display: grid;
-    grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) auto;
-    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
     align-items: end;
-    margin-top: 18px;
-    padding: 18px;
+    margin-top: var(--space-section);
+    padding: var(--space-section);
     border: 1px solid var(--admin-border);
-    border-radius: var(--radius-control);
-    background: var(--admin-surface-soft);
+    border-radius: var(--radius-panel);
+    background: var(--admin-surface);
 }
 
-.admin-schedule-page .calendar-closure-create-form > div {
+.admin-schedule-page .calendar-closure-create-form > div:not(.admin-form-actions) {
     display: grid;
     min-width: 0;
     gap: 7px;
 }
 
-.admin-schedule-page .calendar-closure-create-form > .event-dates-summary {
+.admin-schedule-page .calendar-closure-create-form > .event-dates-summary,
+.admin-schedule-page .calendar-closure-create-form > .admin-form-actions {
     grid-column: 1 / -1;
 }
 
 .admin-schedule-page .calendar-closure-list {
     display: grid;
-    gap: 10px;
+    gap: 0;
     margin: 18px 0 0;
     padding: 0;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-panel);
+    background: var(--admin-surface);
     list-style: none;
 }
 
@@ -716,9 +657,10 @@
     gap: 8px;
     align-items: center;
     padding: 12px;
-    border: 1px solid var(--admin-border);
-    border-radius: var(--radius-control);
-    background: var(--admin-surface);
+}
+
+.admin-schedule-page .calendar-closure-list > li + li {
+    border-top: 1px solid var(--admin-border);
 }
 
 .admin-schedule-page .calendar-closure-edit-form {
@@ -745,14 +687,6 @@
     margin: 0;
 }
 
-.admin-schedule-page .calendar-closure-return {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 24px;
-    padding-top: 18px;
-    border-top: 1px solid var(--admin-border);
-}
-
 @media (max-width: 900px) {
     .admin-schedule-page .calendar-closure-create-form {
         grid-template-columns: 1fr;
@@ -760,13 +694,6 @@
 }
 
 @media (max-width: 767px) {
-    .admin-schedule-page .calendar-management-card {
-        padding: 18px 12px;
-        border: 1px solid var(--admin-border);
-        border-radius: var(--radius-panel);
-        box-shadow: none;
-    }
-
     .admin-schedule-page .calendar-occurrence-actions,
     .admin-schedule-page .calendar-occurrence-actions form,
     .admin-schedule-page .calendar-occurrence-actions .button,
@@ -829,15 +756,6 @@
         grid-column: 1 / -1;
         grid-template-columns: auto minmax(0, 1fr) auto;
         gap: 8px;
-    }
-
-    .admin-schedule-page .calendar-closure-return {
-        margin-top: 20px;
-        padding-top: 14px;
-    }
-
-    .admin-schedule-page .calendar-closure-return .button {
-        width: auto;
     }
 }
 

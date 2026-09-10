@@ -41,14 +41,6 @@
         <p class="muted" th:if="${lesson.lifecycle.name() == 'ACTIVE'}"
            th:text="#{schedule.detail.changeHelp}">요일이나 시간을 변경하려면 현재 수업을 종료한 뒤 새 수업을 등록해 주세요.</p>
 
-        <div class="admin-page-actions schedule-page-actions schedule-detail-actions">
-            <a class="button danger" th:if="${lesson.lifecycle.name() == 'ACTIVE'}"
-               th:href="@{/admin/schedule/lessons/{id}/end(id=${lesson.id})}"
-               th:text="#{schedule.detail.end}">수업 종료</a>
-            <a class="button secondary" th:href="${scheduleLessonReturnTo}"
-               th:text="${scheduleLessonReturnsToCalendar} ? #{schedule.backToCalendar} : #{schedule.backToList}">수업 관리로 돌아가기</a>
-        </div>
-
         <section id="lesson-occurrence" class="schedule-section"
                  th:if="${managedOccurrence != null}"
                  aria-labelledby="lesson-occurrence-heading">
@@ -191,6 +183,13 @@
                th:if="${lesson.lifecycle.name() == 'ACTIVE' and #lists.isEmpty(lesson.candidates)}"
                th:text="#{schedule.participation.noCandidate}">현재 추가할 수 있는 학생이 없습니다.</p>
         </section>
+        <div class="admin-page-actions schedule-page-actions schedule-detail-actions">
+            <a class="button danger" th:if="${lesson.lifecycle.name() == 'ACTIVE'}"
+               th:href="@{/admin/schedule/lessons/{id}/end(id=${lesson.id})}"
+               th:text="#{schedule.detail.end}">수업 종료</a>
+            <a class="button secondary" th:href="${scheduleLessonReturnTo}"
+               th:text="${scheduleLessonReturnsToCalendar} ? #{schedule.backToCalendar} : #{schedule.backToList}">수업 관리로 돌아가기</a>
+        </div>
     </section>
 </main>
 </body>

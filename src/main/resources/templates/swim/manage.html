@@ -11,7 +11,7 @@
 <main class="page-shell">
     <section class="swim-content">
         <nav th:replace="~{swim/navigation :: areas('records')}"></nav>
-        <header class="swim-page-heading">
+        <header class="admin-page-heading swim-page-heading">
             <h1 th:text="#{swim.manage.title}">기록 관리</h1>
             <a class="button secondary" th:href="@{/records/main/history}" th:text="#{swim.history.link}">전체 기록 이력</a>
         </header>

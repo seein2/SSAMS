@@ -7,19 +7,21 @@
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <link rel="stylesheet" th:href="@{/css/parent-notice.css}">
 </head>
-<body class="app-layout parent-notice-page">
+<body class="app-layout parent-app-page parent-notice-page">
 <div th:replace="~{fragments/app-header :: appHeader(
         ${parentNoticeReturnTo}, false, 'parent-notices', ${parentHomePath})}"></div>
-<main class="page-shell parent-notice-shell">
-    <section class="card parent-notice-card">
-        <h1 th:text="#{parentNotice.heading}">공지</h1>
+<main class="page-shell">
+    <section class="app-page-content">
+        <header class="app-page-heading">
+            <h1 th:text="#{parentNotice.heading}">공지</h1>
+        </header>
         <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
                 ${dashboard.selectableChildren}, ${selectedChildId}, ${parentNoticeSectionSuffix})}"></div>
 
-        <p class="parent-notice-empty" th:if="${noticePage.empty}"
+        <p class="app-panel parent-notice-empty" th:if="${noticePage.empty}"
            th:text="#{parentNotice.empty}">표시할 공지가 없습니다.</p>
 
-        <ol class="parent-notice-list" th:unless="${noticePage.empty}">
+        <ol class="app-panel parent-notice-list" th:unless="${noticePage.empty}">
             <li th:each="notice : ${noticePage.content}">
                 <a class="parent-notice-link"
                    th:href="@{/parent/children/{childId}/notices/{noticeId}(childId=${selectedChildId},noticeId=${notice.id})}">

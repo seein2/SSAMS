@@ -1,7 +1,7 @@
 .swim-content { width: min(100%, 1120px); margin: 0 auto; }
 .swim-edit-content { max-width: 640px; }
-.swim-page-heading, .swim-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
-.swim-page-heading .button { flex-shrink: 0; }
+.swim-page-heading { margin-bottom: 22px; }
+.swim-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
 .swim-panel { min-width: 0; padding: 22px; border: 1px solid var(--admin-border); border-radius: var(--radius-panel); background: var(--admin-surface); }
 .swim-panel h2 { margin: 0; }
 .swim-filters { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(140px, 1fr) minmax(100px, .65fr) auto; align-items: end; gap: 14px; margin-bottom: 20px; }
@@ -38,7 +38,7 @@
 .swim-pagination { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 24px; }
 .swim-edit-combination { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .swim-student-name { font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; }
-.swim-form-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.swim-form-actions { margin-top: 22px; }
 .swim-delete-link { margin-top: 24px; }
 .swim-delete-summary { display: grid; gap: 12px; }
 .swim-delete-summary > div { display: flex; justify-content: space-between; gap: 16px; }
@@ -76,7 +76,7 @@
 }
 @media (max-width: 767px) {
     .swim-panel { padding: 18px 14px; }
-    .swim-page-heading, .swim-section-heading { flex-direction: column; gap: 12px; }
+    .swim-section-heading { flex-direction: column; gap: 12px; }
     .swim-filters { gap: 12px; }
     .swim-filters > div:first-child, .swim-filters > button { grid-column: 1 / -1; }
     .swim-history-filters > div:nth-child(-n + 2) { grid-column: 1 / -1; }

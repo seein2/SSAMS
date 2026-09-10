@@ -2,39 +2,20 @@
     --parent-record-chart-height: 176px;
 }
 
-.parent-record-shell {
-    place-items: start center;
-    background: var(--app-canvas);
-}
-
-.parent-record-card {
-    width: min(100%, 1000px);
-    padding: clamp(20px, 4vw, 40px);
-}
-
-.parent-record-card h1 {
+.parent-record-content h2 {
     margin: 0;
-    font-size: var(--font-size-page-title);
+    font-size: var(--font-size-section-title);
 }
 
-.parent-record-card h2 {
-    margin: 0;
-    font-size: 1.1rem;
-}
-
-.parent-record-card .child-selector {
-    margin-top: 12px;
-}
-
-.parent-record-card .child-selector-list {
-    flex-wrap: wrap;
-    overflow-x: visible;
+.parent-record-main {
+    display: grid;
+    gap: var(--space-section);
 }
 
 .parent-record-tabs {
     display: flex;
     gap: 8px;
-    margin: 24px 0;
+    margin: 0 0 16px;
     border-bottom: 1px solid var(--app-border);
 }
 
@@ -73,32 +54,11 @@
     margin-bottom: 24px;
 }
 
-.parent-record-filters .form-field {
-    min-width: 0;
-    display: grid;
-    gap: 6px;
-}
-
-.parent-record-filters select {
-    width: 100%;
-    min-width: 0;
-    min-height: var(--control-target-size);
-    padding: 9px 10px;
-    border: 1px solid var(--app-control-border);
-    border-radius: var(--radius-control);
-    background: var(--app-surface);
-    color: var(--app-text);
-}
-
-.parent-record-pb {
+.app-panel.parent-record-pb {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 20px;
-    margin-top: 24px;
-    padding: 16px 20px;
-    border: 1px solid var(--app-border);
-    border-radius: var(--radius-panel);
     background: var(--app-primary-soft);
 }
 
@@ -120,17 +80,9 @@
     line-height: 1.6;
 }
 
-.parent-record-section {
-    margin-top: 28px;
-}
-
 .parent-record-empty {
     margin: 16px 0 0;
-    padding: 22px 18px;
-    border: 1px dashed var(--app-border);
-    border-radius: var(--radius-panel);
     color: var(--app-muted);
-    background: var(--app-surface-soft);
     line-height: 1.6;
 }
 
@@ -172,7 +124,7 @@
 }
 
 .parent-record-interval-list > li + li {
-    margin-top: 12px;
+    border-top: 1px solid var(--app-border);
 }
 
 .parent-record-interval-entry {
@@ -180,9 +132,11 @@
     align-items: center;
     justify-content: space-between;
     gap: 20px;
-    padding: 20px;
-    border: 1px solid var(--app-border);
-    border-radius: var(--radius-panel);
+    padding: 20px 0;
+}
+
+.parent-record-interval-list > li:last-child .parent-record-interval-entry {
+    padding-bottom: 0;
 }
 
 .parent-record-interval-summary time {
@@ -228,14 +182,12 @@
 
 @media (max-width: 600px) {
     .parent-record-page { --parent-record-chart-height: 160px; }
-    .parent-record-shell { padding: 16px 12px; }
-    .parent-record-card { padding: 20px 16px; }
     .parent-record-tabs a { flex: 1; padding-inline: 8px; }
     .parent-record-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .parent-record-filters .button { grid-column: 1 / -1; }
-    .parent-record-pb { flex-direction: column; align-items: start; gap: 8px; margin-top: 20px; padding: 14px 16px; }
+    .app-panel.parent-record-pb { flex-direction: column; align-items: start; gap: 8px; }
     .parent-record-table th, .parent-record-table td { padding: 13px 8px; }
-    .parent-record-interval-entry { flex-direction: column; align-items: stretch; gap: 18px; padding: 18px; }
+    .parent-record-interval-entry { flex-direction: column; align-items: stretch; gap: 18px; }
     .parent-record-interval-values { justify-content: space-between; gap: 16px; }
     .parent-record-interval-values > div { min-width: 0; flex: 1; }
 }

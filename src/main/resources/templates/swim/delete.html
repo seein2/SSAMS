@@ -11,7 +11,7 @@
 <main class="page-shell">
     <section class="swim-content swim-edit-content">
         <nav th:replace="~{swim/navigation :: areas('records')}"></nav>
-        <header class="swim-page-heading"><h1 th:text="#{swim.delete.title}">기록 삭제 확인</h1></header>
+        <header class="admin-page-heading swim-page-heading"><h1 th:text="#{swim.delete.title}">기록 삭제 확인</h1></header>
         <section class="swim-panel">
             <p class="swim-student-name" th:text="${record.childName}">학생 이름</p>
             <dl class="swim-delete-summary">
@@ -29,7 +29,7 @@
                     <p th:if="${recordConflict}" th:text="#{swim.delete.conflict}">확인한 뒤 기록이 변경되었습니다. 최신 내용을 다시 확인하고 삭제해 주세요.</p>
                     <a th:href="${recordReturnTo}" th:text="#{swim.delete.reload}">최신 기록 다시 확인</a>
                 </div>
-                <div class="swim-form-actions">
+                <div class="admin-form-actions swim-form-actions">
                     <button class="button danger" type="submit" th:disabled="${recordConflict == true}" th:text="#{swim.delete.confirm}">이 기록 영구 삭제</button>
                     <a class="button secondary" th:href="@{/records/main/{id}/edit(id=${record.id})}" th:text="#{common.cancel}">취소</a>
                 </div>

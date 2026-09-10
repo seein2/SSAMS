@@ -8,19 +8,21 @@
     <link rel="stylesheet" th:href="@{/css/parent-record-chart.css}">
     <link rel="stylesheet" th:href="@{/css/parent-home.css}">
 </head>
-<body class="app-layout">
+<body class="app-layout parent-app-page parent-home-page">
 <div th:replace="~{fragments/app-header :: appHeader(
         ${parentHomeReturnTo}, false, 'parent-home',
         ${'/parent/children/' + selectedChildId})}"></div>
 <main class="page-shell">
-    <section class="card dashboard-card">
-        <h1 class="visually-hidden" th:text="#{parent.dashboard.heading}">홈</h1>
+    <section class="app-page-content">
+        <header class="app-page-heading">
+            <h1 th:text="#{parent.dashboard.heading}">홈</h1>
+        </header>
 
         <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
                 ${dashboard.selectableChildren}, ${selectedChildId}, ${parentHomeSectionSuffix})}"></div>
 
         <section class="dashboard-next-schedule" aria-labelledby="next-schedule-heading">
-            <a class="next-schedule-card next-schedule-link"
+            <a class="next-schedule-card next-schedule-link app-panel"
                th:if="${nextSchedule.entry != null}"
                th:with="entry=${nextSchedule.entry}"
                th:href="@{/parent/children/{childId}/schedule(
@@ -51,7 +53,7 @@
                     <span aria-hidden="true">→</span>
                 </span>
             </a>
-            <div class="next-schedule-card next-schedule-empty" th:unless="${nextSchedule.entry != null}">
+            <div class="next-schedule-card next-schedule-empty app-panel" th:unless="${nextSchedule.entry != null}">
                 <h2 id="next-schedule-heading" th:text="#{parent.dashboard.nextSchedule.heading}">다음 일정</h2>
                 <p th:text="#{parent.dashboard.nextSchedule.empty}">예정된 일정이 없습니다.</p>
                 <a class="button secondary"
@@ -61,7 +63,7 @@
             </div>
         </section>
 
-        <section class="dashboard-record-card" aria-labelledby="dashboard-record-heading">
+        <section class="dashboard-record-card app-panel" aria-labelledby="dashboard-record-heading">
             <h2 id="dashboard-record-heading" th:text="#{parent.dashboard.record.heading}">기록</h2>
             <form class="dashboard-record-filters" method="get"
                   th:action="@{/parent/children/{childId}(childId=${selectedChildId})}"
@@ -147,7 +149,7 @@
         </section>
 
         <section class="dashboard-latest-notice" aria-labelledby="latest-notice-heading">
-            <a class="latest-notice-card latest-notice-link" th:if="${latestNotice != null}"
+            <a class="latest-notice-card latest-notice-link app-panel" th:if="${latestNotice != null}"
                th:href="@{/parent/children/{childId}/notices/{noticeId}(
                     childId=${selectedChildId},noticeId=${latestNotice.id})}">
                 <h2 id="latest-notice-heading" th:text="#{parent.dashboard.notice.heading}">최근 공지</h2>
@@ -164,7 +166,7 @@
                     <span aria-hidden="true">→</span>
                 </span>
             </a>
-            <div class="latest-notice-card latest-notice-empty" th:unless="${latestNotice != null}">
+            <div class="latest-notice-card latest-notice-empty app-panel" th:unless="${latestNotice != null}">
                 <h2 id="latest-notice-heading" th:text="#{parent.dashboard.notice.heading}">최근 공지</h2>
                 <p th:text="#{parent.dashboard.notice.empty}">공지사항 없음</p>
                 <a class="button secondary"
