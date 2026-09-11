@@ -20,6 +20,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -239,7 +240,8 @@ class ParentNoticeWebIntegrationTest {
     @Test
     @DisplayName("네 화면의 타인·없는 자녀와 미대상·없는 공지는 동일한 학부모 HTML 404를 반환한다")
     void ownershipAndVisibilityFailuresHaveIdenticalNotFoundResponses() throws Exception {
-        // given: 현재 학부모의 자녀, 타인 자녀, 현재 자녀에게 미공개인 비밀 공지
+        // given: 현재 학부모의 한 세션과 본인·타인 자녀, 현재 자녀에게 미공개인 비밀 공지
+        MockHttpSession session = new MockHttpSession();
         AppUser currentParent = saveActiveParent("notice-secure-parent", "보호 학부모");
         Child owned = saveChild(currentParent, "현재 학생", ChildStatus.ACTIVE);
         AppUser otherParent = saveActiveParent("notice-other-parent", "다른 학부모");
@@ -251,19 +253,19 @@ class ParentNoticeWebIntegrationTest {
                 foreign.getId()
         );
 
-        // when: 홈·일정·기록·공지의 타인·없는 자녀와 미대상·없는 공지를 같은 principal로 직접 요청
+        // when: 홈·일정·기록·공지의 타인·없는 자녀와 미대상·없는 공지를 같은 세션으로 직접 요청
         List<MvcResult> results = new ArrayList<>();
         for (long childId : List.of(foreign.getId(), Long.MAX_VALUE)) {
             for (String path : childScreenPaths(childId)) {
-                results.add(performNotFound(currentParent, path));
+                results.add(performNotFound(currentParent, path, session));
             }
             results.add(performNotFound(currentParent,
-                    "/parent/children/" + childId + "/notices/" + secret.getId()));
+                    "/parent/children/" + childId + "/notices/" + secret.getId(), session));
         }
-        results.add(performNotFound(currentParent, noticeListPath(owned) + "/" + secret.getId()));
-        results.add(performNotFound(currentParent, noticeListPath(owned) + "/" + Long.MAX_VALUE));
+        results.add(performNotFound(currentParent, noticeListPath(owned) + "/" + secret.getId(), session));
+        results.add(performNotFound(currentParent, noticeListPath(owned) + "/" + Long.MAX_VALUE, session));
 
-        // then: CSRF 마스크 외 본문과 전체 헤더가 같고 어떤 식별·내용·실패 이유도 노출되지 않음
+        // then: CSRF 마스크와 쿠키 만료 시각 외 본문·헤더가 같고 식별·내용·실패 이유도 노출되지 않음
         MvcResult baseline = results.getFirst();
         String baselineBody = normalizeCsrfValues(
                 baseline.getResponse().getContentAsString()
@@ -333,9 +335,9 @@ class ParentNoticeWebIntegrationTest {
                 .doesNotContain("href=\"" + noticeListPath(sibling) + "?page=1\"");
     }
 
-    private MvcResult performNotFound(AppUser parent, String path)
+    private MvcResult performNotFound(AppUser parent, String path, MockHttpSession session)
             throws Exception {
-        return mockMvc.perform(get(path).with(parent(parent)))
+        return mockMvc.perform(get(path).session(session).with(parent(parent)))
                 .andExpect(status().isNotFound())
                 .andExpect(view().name("child/parent/not-found"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"))
@@ -360,9 +362,16 @@ class ParentNoticeWebIntegrationTest {
                         expected.getResponse().getHeaderNames()
                 );
         expected.getResponse().getHeaderNames().forEach(name ->
-                assertThat(actual.getResponse().getHeaders(name))
-                        .isEqualTo(expected.getResponse().getHeaders(name))
+                assertThat(headersWithoutCookieExpiry(actual, name))
+                        .isEqualTo(headersWithoutCookieExpiry(expected, name))
         );
+    }
+
+    private List<String> headersWithoutCookieExpiry(MvcResult result, String name) {
+        return result.getResponse().getHeaders(name).stream()
+                .map(value -> HttpHeaders.SET_COOKIE.equalsIgnoreCase(name)
+                        ? value.replaceAll("(?i)(;\\s*Expires=)[^;]*", "$1[EXPIRY]") : value)
+                .toList();
     }
 
     private String normalizeCsrfValues(String body) {

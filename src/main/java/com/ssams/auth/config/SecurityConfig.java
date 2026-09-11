@@ -5,33 +5,49 @@ import com.ssams.auth.web.SafeAccessDeniedHandler;
 import com.ssams.auth.web.SafeAuthenticationEntryPoint;
 import com.ssams.auth.web.SafeAuthenticationFailureHandler;
 import com.ssams.global.web.SensitiveResponseHeaders;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.server.Cookie;
+import org.springframework.boot.web.server.autoconfigure.ServerProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseCookie;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationTrustResolver;
+import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
 import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.savedrequest.NullRequestCache;
+import org.springframework.web.filter.OncePerRequestFilter;
 
+import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.function.Supplier;
 
 @Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(ServerProperties.class)
 public class SecurityConfig {
 
 	private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
@@ -58,7 +74,8 @@ public class SecurityConfig {
 		RoleBasedAuthenticationSuccessHandler successHandler,
 		SafeAuthenticationFailureHandler failureHandler,
 		SafeAuthenticationEntryPoint authenticationEntryPoint,
-		SafeAccessDeniedHandler accessDeniedHandler
+		SafeAccessDeniedHandler accessDeniedHandler,
+		ServerProperties serverProperties
 	) throws Exception {
 		return http
 			.authenticationManager(authenticationManager)
@@ -134,7 +151,55 @@ public class SecurityConfig {
 			.sessionManagement(session -> session
 				.sessionFixation(fixation -> fixation.changeSessionId())
 			)
+			.addFilterAfter(new SessionCookieRenewalFilter(
+				serverProperties.getServlet().getSession().getCookie()), AuthorizationFilter.class)
 			.build();
+	}
+
+	private static final class SessionCookieRenewalFilter extends OncePerRequestFilter {
+
+		private final Cookie cookie;
+		private final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
+
+		private SessionCookieRenewalFilter(Cookie cookie) {
+			this.cookie = cookie;
+		}
+
+		@Override
+		protected boolean shouldNotFilter(HttpServletRequest request) {
+			// CSRF·인가 오류 화면으로 내부 전달된 요청에서는 쿠키를 갱신하지 않는다.
+			if (request.getDispatcherType() != DispatcherType.REQUEST) return true;
+			// 정적 파일·상태 확인에서는 갱신하지 않아 캐시 응답에 세션 쿠키를 넣지 않는다.
+			String path = request.getServletPath();
+			return path.startsWith("/css/") || path.startsWith("/js/") || path.startsWith("/images/")
+				|| path.equals("/favicon.ico") || path.equals("/manifest.webmanifest")
+				|| path.equals("/actuator") || path.startsWith("/actuator/");
+		}
+
+		@Override
+		protected void doFilterInternal(
+			HttpServletRequest request, HttpServletResponse response, FilterChain filterChain
+		) throws ServletException, IOException {
+			HttpSession session = request.getSession(false);
+			if (session != null
+					&& trustResolver.isAuthenticated(SecurityContextHolder.getContext().getAuthentication())
+					&& cookie.getMaxAge() != null && cookie.getMaxAge().isPositive()) {
+				String path = cookie.getPath() != null ? cookie.getPath() : request.getContextPath();
+				ResponseCookie renewed = ResponseCookie
+					.from(cookie.getName() != null ? cookie.getName() : "JSESSIONID", session.getId())
+					.path(path.isEmpty() ? "/" : path)
+					.domain(cookie.getDomain())
+					.maxAge(cookie.getMaxAge())
+					.secure(request.isSecure() || Boolean.TRUE.equals(cookie.getSecure()))
+					.httpOnly(!Boolean.FALSE.equals(cookie.getHttpOnly()))
+					.sameSite(cookie.getSameSite() != null ? cookie.getSameSite().attributeValue() : null)
+					.partitioned(Boolean.TRUE.equals(cookie.getPartitioned()))
+					.build();
+				// 응답이 커밋되기 전에 갱신한다. 로그인·로그아웃·접근 거부는 앞선 필터에서 처리된다.
+				response.addHeader(HttpHeaders.SET_COOKIE, renewed.toString());
+			}
+			filterChain.doFilter(request, response);
+		}
 	}
 
 	private static final class NoticeMultipartCsrfHandler implements CsrfTokenRequestHandler {

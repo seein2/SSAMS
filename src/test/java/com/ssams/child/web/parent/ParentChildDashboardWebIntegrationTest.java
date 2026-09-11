@@ -616,7 +616,8 @@ class ParentChildDashboardWebIntegrationTest {
     @DisplayName("타인 자녀와 없는 자녀 요청은 동일한 안전한 404로 처리한다")
     void foreignAndMissingChildrenHaveIdenticalNotFoundResponses(CapturedOutput output)
             throws Exception {
-        // given: 현재 학부모의 자녀, 다른 학부모의 자녀, 존재하지 않는 자녀 ID
+        // given: 현재 학부모의 한 세션과 본인·타인·존재하지 않는 자녀 ID
+        MockHttpSession session = new MockHttpSession();
         AppUser currentParent = saveActiveParent("secure.parent", "보호 학부모");
         AppUser otherParent = saveActiveParent("foreign.parent", "외부 학부모");
         childRepository.saveAndFlush(Child.create(currentParent, "현재 학생"));
@@ -625,11 +626,11 @@ class ParentChildDashboardWebIntegrationTest {
         );
         long missingChildId = Long.MAX_VALUE;
 
-        // when: 동일한 학부모 권한으로 타인 자녀와 존재하지 않는 자녀 홈을 각각 요청
-        MvcResult foreignResult = performNotFoundRequest(currentParent, foreignChild.getId());
-        MvcResult missingResult = performNotFoundRequest(currentParent, missingChildId);
+        // when: 동일한 학부모 세션으로 타인 자녀와 존재하지 않는 자녀 홈을 각각 요청
+        MvcResult foreignResult = performNotFoundRequest(currentParent, foreignChild.getId(), session);
+        MvcResult missingResult = performNotFoundRequest(currentParent, missingChildId, session);
 
-        // then: 무작위 CSRF 마스크를 제외한 상태·본문·헤더가 같아 존재 여부를 구분할 수 없음
+        // then: CSRF 마스크와 쿠키 만료 시각 외 상태·본문·헤더가 같아 존재 여부를 구분할 수 없음
         assertThat(foreignResult.getResponse().getStatus())
                 .isEqualTo(missingResult.getResponse().getStatus())
                 .isEqualTo(404);
@@ -742,9 +743,10 @@ class ParentChildDashboardWebIntegrationTest {
         );
     }
 
-    private MvcResult performNotFoundRequest(AppUser currentParent, Long childId)
+    private MvcResult performNotFoundRequest(AppUser currentParent, Long childId, MockHttpSession session)
             throws Exception {
         return mockMvc.perform(get(CHILDREN_PATH + "/{childId}", childId)
+                .session(session)
                 .with(user(SsamsPrincipal.from(currentParent))))
                 .andExpect(status().isNotFound())
                 .andExpect(view().name("child/parent/not-found"))
@@ -813,8 +815,8 @@ class ParentChildDashboardWebIntegrationTest {
         assertThat(first.getResponse().getHeaderNames())
                 .containsExactlyInAnyOrderElementsOf(second.getResponse().getHeaderNames());
         first.getResponse().getHeaderNames().forEach(headerName ->
-                assertThat(first.getResponse().getHeaders(headerName))
-                        .isEqualTo(second.getResponse().getHeaders(headerName))
+                assertThat(headersWithoutCookieExpiry(first, headerName))
+                        .isEqualTo(headersWithoutCookieExpiry(second, headerName))
         );
         assertThat(first.getResponse().getHeader(HttpHeaders.CACHE_CONTROL))
                 .isEqualTo(second.getResponse().getHeader(HttpHeaders.CACHE_CONTROL));
@@ -826,6 +828,13 @@ class ParentChildDashboardWebIntegrationTest {
                 .isEqualTo(second.getResponse().getHeader("Referrer-Policy"));
         assertThat(first.getResponse().getHeader("X-Robots-Tag"))
                 .isEqualTo(second.getResponse().getHeader("X-Robots-Tag"));
+    }
+
+    private List<String> headersWithoutCookieExpiry(MvcResult result, String name) {
+        return result.getResponse().getHeaders(name).stream()
+                .map(value -> HttpHeaders.SET_COOKIE.equalsIgnoreCase(name)
+                        ? value.replaceAll("(?i)(;\\s*Expires=)[^;]*", "$1[EXPIRY]") : value)
+                .toList();
     }
 
     private AppUser saveActiveParent(String loginId, String name) {

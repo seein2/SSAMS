@@ -41,9 +41,10 @@ server:
     max-http-form-post-size: 2MB
   servlet:
     session:
-      timeout: 30m
+      timeout: 90d
       tracking-modes: cookie
       cookie:
+        max-age: 90d
         http-only: true
         same-site: lax
 
