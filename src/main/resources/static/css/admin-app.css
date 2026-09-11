@@ -91,7 +91,7 @@
     background: var(--admin-primary);
 }
 
-.admin-app-page .header-logout {
+.admin-app-page .header-settings {
     border-color: var(--app-control-border);
     border-radius: var(--radius-control);
     color: var(--admin-muted);
@@ -99,7 +99,7 @@
     font-weight: 600;
 }
 
-.admin-app-page .header-logout:hover {
+.admin-app-page .header-settings:hover {
     border-color: var(--admin-border);
     color: var(--admin-text);
     background: var(--admin-surface-soft);
@@ -442,7 +442,7 @@
         padding-inline: 7px;
     }
 
-    .admin-app-page .header-logout {
+    .admin-app-page .header-settings {
         min-height: var(--control-target-size);
         padding-inline: 9px;
     }

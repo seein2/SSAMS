@@ -22,6 +22,7 @@ public class WebAppResourceConfig implements WebMvcConfigurer {
         // 고정 주소는 사용 전에 재검증한다. 로고는 HTML에서 내용 해시가 붙은 주소로 변환한다.
         registry.addResourceHandler(
                         "/manifest.webmanifest",
+                        "/service-worker.js",
                         "/images/gu-logo.png",
                         "/images/app-icon-192.png",
                         "/images/app-icon-512.png",

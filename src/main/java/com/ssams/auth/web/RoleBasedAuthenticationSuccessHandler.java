@@ -38,7 +38,8 @@ public final class RoleBasedAuthenticationSuccessHandler implements Authenticati
 		Authentication authentication
 	) throws IOException, ServletException {
 		restoreOrPersistLanguage(request, response, authentication);
-		redirectStrategy.sendRedirect(request, response, resolveTarget(authentication));
+		String noticePath = SafeAuthenticationEntryPoint.consumeNoticeReturnPath(request);
+		redirectStrategy.sendRedirect(request, response, resolveTarget(authentication, noticePath));
 	}
 
 	private void restoreOrPersistLanguage(
@@ -63,7 +64,7 @@ public final class RoleBasedAuthenticationSuccessHandler implements Authenticati
 		languageSession.restorePersisted(request, response, language);
 	}
 
-	private String resolveTarget(Authentication authentication) {
+	private String resolveTarget(Authentication authentication, String noticePath) {
 		if (hasAuthority(authentication, "ROLE_ADMIN")) {
 			return "/admin";
 		}
@@ -71,7 +72,7 @@ public final class RoleBasedAuthenticationSuccessHandler implements Authenticati
 			return "/coach";
 		}
 		if (hasAuthority(authentication, "ROLE_PARENT")) {
-			return "/parent";
+			return noticePath != null ? noticePath : "/parent";
 		}
 		return "/";
 	}

@@ -8,6 +8,7 @@ import com.ssams.child.application.ChildScheduleSelectionService;
 import com.ssams.child.domain.ChildStatus;
 import com.ssams.content.domain.Notice;
 import com.ssams.content.repository.NoticeRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -41,17 +42,20 @@ public class AdminNoticeService {
     private final ChildScheduleSelectionService childSelectionService;
     private final AppUserRepository userRepository;
     private final NoticeImageService imageService;
+    private final ApplicationEventPublisher events;
 
     public AdminNoticeService(
             NoticeRepository noticeRepository,
             ChildScheduleSelectionService childSelectionService,
             AppUserRepository userRepository,
-            NoticeImageService imageService
+            NoticeImageService imageService,
+            ApplicationEventPublisher events
     ) {
         this.noticeRepository = noticeRepository;
         this.childSelectionService = childSelectionService;
         this.userRepository = userRepository;
         this.imageService = imageService;
+        this.events = events;
     }
 
     public Page<AdminSummary> findAll(int page) {
@@ -103,7 +107,9 @@ public class AdminNoticeService {
                     input.targetChildIds()
             );
             imageService.replace(notice, images);
-            return noticeRepository.saveAndFlush(notice).getId();
+            long noticeId = noticeRepository.saveAndFlush(notice).getId();
+            events.publishEvent(new NoticePublished(noticeId));
+            return noticeId;
         } catch (IllegalArgumentException | NullPointerException exception) {
             throw new NoticeValidationException(INVALID_NOTICE);
         }
@@ -338,6 +344,9 @@ public class AdminNoticeService {
             List<Long> targetChildIds,
             boolean expansionConfirmed
     ) {
+    }
+
+    public record NoticePublished(long noticeId) {
     }
 
     public record AdminSummary(

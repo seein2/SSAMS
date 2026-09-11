@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title th:text="#{settings.title}">내 설정</title>
+    <link rel="stylesheet" th:href="@{/css/settings.css}">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <script th:if="${settings.role.name() == 'PARENT'}" defer th:src="@{/js/push-notifications.js}"></script>
+</head>
+<body class="app-layout settings-page"
+      th:classappend="${settings.role.name() == 'PARENT'} ? 'parent-app-page' : 'admin-app-page'">
+<div th:replace="~{fragments/app-header :: appHeader('/settings', false, 'settings', null)}"></div>
+<main class="page-shell">
+    <div class="settings-content">
+        <header class="app-page-heading"><h1 th:text="#{settings.heading}">내 설정</h1></header>
+        <section class="app-panel" aria-labelledby="settings-account-heading">
+            <h2 id="settings-account-heading" th:text="#{settings.account.heading}">내 정보</h2>
+            <dl class="settings-account">
+                <div><dt th:text="#{settings.account.name}">이름</dt><dd th:text="${settings.name}">이름</dd></div>
+                <div><dt th:text="#{settings.account.loginId}">아이디</dt><dd th:text="${settings.loginId}">아이디</dd></div>
+            </dl>
+        </section>
+        <section th:if="${settings.role.name() == 'PARENT'}" class="app-panel settings-notifications"
+                 aria-labelledby="settings-push-heading" data-push-settings
+                 th:attr="data-status-loading=#{settings.push.loading},
+                          data-status-on=#{settings.push.on},
+                          data-status-off=#{settings.push.off},
+                          data-status-blocked=#{settings.push.blocked},
+                          data-status-unsupported=#{settings.push.unsupported},
+                          data-status-install=#{settings.push.install},
+                          data-status-unavailable=#{settings.push.unavailable},
+                          data-status-error=#{settings.push.error},
+                          data-status-enable-error=#{settings.push.enableError},
+                          data-status-disable-error=#{settings.push.disableError},
+                          data-status-cleanup-error=#{settings.push.cleanupError},
+                          data-status-permission=#{settings.push.permission}">
+            <h2 id="settings-push-heading" th:text="#{settings.push.heading}">알림 설정</h2>
+            <div class="settings-switch-row">
+                <label for="notice-push-toggle" th:text="#{settings.push.label}">이 기기에서 새 공지 알림 받기</label>
+                <input id="notice-push-toggle" class="settings-switch" type="checkbox" role="switch"
+                       aria-describedby="notice-push-status" disabled>
+            </div>
+            <p id="notice-push-status" class="settings-help" role="status" aria-live="polite"
+               th:text="#{settings.push.loading}">알림 설정을 확인하고 있어요.</p>
+            <noscript><p class="settings-help" th:text="#{settings.push.javascript}">알림 설정을 변경하려면 JavaScript를 켜 주세요.</p></noscript>
+        </section>
+        <form th:action="@{/logout}" method="post" class="settings-logout"
+              th:attr="data-confirm-message=#{common.logoutConfirm}"
+              onsubmit="return window.confirm(this.dataset.confirmMessage);">
+            <button class="button secondary" type="submit" th:text="#{common.logout}">로그아웃</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

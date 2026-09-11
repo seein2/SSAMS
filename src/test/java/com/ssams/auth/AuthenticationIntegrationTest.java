@@ -501,8 +501,10 @@ class AuthenticationIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("로그인과 로그아웃 폼에는 CSRF 토큰이 포함된다")
-	void renderedLoginAndLogoutFormsContainCsrfTokens() throws Exception {
+	@DisplayName("로그인 폼에는 CSRF 토큰이 포함된다")
+	void renderedLoginFormContainsCsrfToken() throws Exception {
+		// given: 별도 로그인 상태가 필요 없는 로그인 화면
+
 		// when: 로그인 폼을 조회
 		// then: 로그인 POST 대상과 자동 생성된 CSRF 필드가 포함됨
 		mockMvc.perform(get("/login"))
@@ -511,16 +513,24 @@ class AuthenticationIntegrationTest {
 				containsString("action=\"/login\""),
 				containsString("name=\"_csrf\"")
 				)));
+	}
 
+	@Test
+	@DisplayName("관리자는 홈의 설정 링크에서 CSRF를 포함한 로그아웃 폼으로 접근한다")
+	void adminHomeLinksToSettingsWithCsrfProtectedLogout() throws Exception {
 		// given: ACTIVE 관리자 계정과 로그인 세션
 		String loginId = "form-admin";
 		String rawPassword = "Form-password-123!";
 		saveActiveAdmin(loginId, rawPassword);
 		MockHttpSession session = login(loginId, rawPassword, "/admin", "ADMIN");
 
-		// when: 관리자 화면의 로그아웃 폼을 조회
-		// then: 로그아웃 POST 대상과 자동 생성된 CSRF 필드가 포함됨
+		// when: 관리자 홈에서 설정 링크를 확인하고 설정 화면을 조회
 		mockMvc.perform(get("/admin").session(session))
+			.andExpect(status().isOk())
+			.andExpect(content().string(containsString("href=\"/settings\"")));
+
+		// then: 설정 화면에 로그아웃 POST 대상과 자동 생성된 CSRF 필드가 포함됨
+		mockMvc.perform(get("/settings").session(session))
 			.andExpect(status().isOk())
 			.andExpect(content().string(allOf(
 				containsString("action=\"/logout\""),

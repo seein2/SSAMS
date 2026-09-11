@@ -223,6 +223,7 @@ class LanguagePreferenceWebIntegrationTest {
     @ParameterizedTest(name = "[{index}] 안전한 복귀 경로 {0}")
     @ValueSource(strings = {
             "/login",
+            "/settings",
             "/parent/children/42",
             "/parent/children/42?stroke=FREESTYLE&distanceM=50",
             "/parent/children/42?stroke=BUTTERFLY&distanceM=200",
