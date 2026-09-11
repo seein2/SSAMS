@@ -1,10 +1,12 @@
 package com.ssams.auth.config;
 
+import com.ssams.auth.security.SsamsPrincipal;
 import com.ssams.auth.web.RoleBasedAuthenticationSuccessHandler;
 import com.ssams.auth.web.SafeAccessDeniedHandler;
 import com.ssams.auth.web.SafeAuthenticationEntryPoint;
 import com.ssams.auth.web.SafeAuthenticationFailureHandler;
 import com.ssams.global.web.SensitiveResponseHeaders;
+import com.ssams.notification.application.PushSubscriptionService;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -14,6 +16,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.server.Cookie;
 import org.springframework.boot.web.server.autoconfigure.ServerProperties;
@@ -39,6 +42,7 @@ import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
 import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.WebUtils;
 
 import java.io.IOException;
 import java.net.URLDecoder;
@@ -75,14 +79,16 @@ public class SecurityConfig {
 		SafeAuthenticationFailureHandler failureHandler,
 		SafeAuthenticationEntryPoint authenticationEntryPoint,
 		SafeAccessDeniedHandler accessDeniedHandler,
+		ObjectProvider<PushSubscriptionService> pushSubscriptions,
 		ServerProperties serverProperties
 	) throws Exception {
 		return http
 			.authenticationManager(authenticationManager)
 			.csrf(csrf -> csrf.csrfTokenRequestHandler(new NoticeMultipartCsrfHandler()))
 			.authorizeHttpRequests(authorize -> authorize
-				.requestMatchers(HttpMethod.GET, "/manifest.webmanifest").permitAll()
-				.requestMatchers(HttpMethod.HEAD, "/manifest.webmanifest").permitAll()
+				.requestMatchers(HttpMethod.GET, "/manifest.webmanifest", "/service-worker.js").permitAll()
+				.requestMatchers(HttpMethod.HEAD, "/manifest.webmanifest", "/service-worker.js").permitAll()
+				.requestMatchers(HttpMethod.GET, "/settings").authenticated()
 				.requestMatchers(HttpMethod.POST, "/language").permitAll()
 				.requestMatchers(HttpMethod.GET, "/not-found").permitAll()
 				.requestMatchers(HttpMethod.HEAD, "/not-found").permitAll()
@@ -120,13 +126,32 @@ public class SecurityConfig {
 				.loginProcessingUrl("/login")
 				.usernameParameter("loginId")
 				.passwordParameter("password")
-				.successHandler(successHandler)
+				.successHandler((request, response, authentication) -> {
+					String deviceToken = pushDeviceToken(request);
+					if (deviceToken != null && authentication.getPrincipal() instanceof SsamsPrincipal principal
+							&& pushSubscriptions.getObject().disconnectOtherAccount(deviceToken, principal.getUserId())) {
+						clearPushDeviceCookie(request, response);
+					}
+					successHandler.onAuthenticationSuccess(request, response, authentication);
+				})
 				.failureHandler(failureHandler)
 				.permitAll()
 			)
 			.logout(logout -> logout
 				.logoutUrl("/logout")
 				.logoutSuccessUrl("/login?logout")
+				.addLogoutHandler((request, response, authentication) -> {
+					String deviceToken = pushDeviceToken(request);
+					if (deviceToken != null) {
+						try {
+							pushSubscriptions.getObject().disconnectDevice(deviceToken);
+							clearPushDeviceCookie(request, response);
+						} catch (RuntimeException exception) {
+							// 기기 정리 실패가 세션 종료를 막지 않으며 다시 해제할 쿠키는 보존한다.
+							log.warn("notice_push outcome=logout_cleanup_failed");
+						}
+					}
+				})
 				.invalidateHttpSession(true)
 				.clearAuthentication(true)
 				.deleteCookies("JSESSIONID")
@@ -156,6 +181,16 @@ public class SecurityConfig {
 			.build();
 	}
 
+	private static String pushDeviceToken(HttpServletRequest request) {
+		jakarta.servlet.http.Cookie cookie = WebUtils.getCookie(request, "SSAMS_PUSH_DEVICE");
+		return cookie == null ? null : cookie.getValue();
+	}
+
+	private static void clearPushDeviceCookie(HttpServletRequest request, HttpServletResponse response) {
+		response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from("SSAMS_PUSH_DEVICE", "")
+			.path("/").httpOnly(true).secure(request.isSecure()).sameSite("Lax").maxAge(0).build().toString());
+	}
+
 	private static final class SessionCookieRenewalFilter extends OncePerRequestFilter {
 
 		private final Cookie cookie;
@@ -172,7 +207,7 @@ public class SecurityConfig {
 			// 정적 파일·상태 확인에서는 갱신하지 않아 캐시 응답에 세션 쿠키를 넣지 않는다.
 			String path = request.getServletPath();
 			return path.startsWith("/css/") || path.startsWith("/js/") || path.startsWith("/images/")
-				|| path.equals("/favicon.ico") || path.equals("/manifest.webmanifest")
+				|| path.equals("/favicon.ico") || path.equals("/manifest.webmanifest") || path.equals("/service-worker.js")
 				|| path.equals("/actuator") || path.startsWith("/actuator/");
 		}
 

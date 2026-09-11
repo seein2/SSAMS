@@ -1,0 +1,114 @@
+package com.ssams.account.web;
+
+import com.ssams.TestcontainersConfiguration;
+import com.ssams.account.domain.AppUser;
+import com.ssams.account.domain.UserRole;
+import com.ssams.account.repository.AppUserRepository;
+import com.ssams.auth.security.SsamsPrincipal;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.servlet.i18n.SessionLocaleResolver;
+
+import java.util.Locale;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+@Import(TestcontainersConfiguration.class)
+@AutoConfigureMockMvc
+@SpringBootTest
+@Transactional
+@DisplayName("내 설정 화면 통합 테스트")
+class SettingsWebIntegrationTest {
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    AppUserRepository repository;
+
+    @ParameterizedTest
+    @EnumSource(UserRole.class)
+    @DisplayName("각 역할은 본인 정보와 CSRF 로그아웃을 보며 학부모만 기기 알림 스위치를 본다")
+    void eachRoleSeesOwnAccountAndParentsAloneSeeDeviceNotifications(UserRole role) throws Exception {
+        // given: 활성 계정과 요청으로 가장하려는 다른 계정 번호
+        AppUser account = saveAccount(role);
+
+        // when: 다른 계정 번호를 포함해도 현재 인증된 사용자의 설정을 조회
+        var result = mockMvc.perform(get("/settings").param("userId", "999999")
+                        .with(user(SsamsPrincipal.from(account))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("account/settings"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andReturn();
+
+        // then: 본인 정보와 설정 아이콘·로그아웃 CSRF를 제공하며 알림은 학부모에게만 표시
+        String html = result.getResponse().getContentAsString();
+        assertThat(html).contains(account.getName(), account.getLoginId(), "href=\"/settings\"", "aria-label=\"내 설정\"");
+        assertThat(html).doesNotContain(account.getPasswordHash(), "#{");
+        assertThat(html.contains("id=\"notice-push-toggle\"")).isEqualTo(role == UserRole.PARENT);
+        String logoutForm = html.substring(html.indexOf("<form action=\"/logout\""));
+        logoutForm = logoutForm.substring(0, logoutForm.indexOf("</form>"));
+        assertThat(logoutForm).contains("method=\"post\"", "name=\"_csrf\"", "type=\"hidden\"");
+        assertThat(html.substring(html.indexOf("<header"), html.indexOf("</header>")))
+                .doesNotContain("action=\"/logout\"");
+    }
+
+    @Test
+    @DisplayName("익명 사용자는 설정 화면 대신 로그인 화면으로 이동한다")
+    void anonymousAccountIsRedirectedToLogin() throws Exception {
+        // given: 인증 정보가 없는 방문자
+
+        // when: 개인정보를 표시하는 설정 화면을 조회
+        var result = mockMvc.perform(get("/settings")).andReturn();
+
+        // then: 설정을 노출하지 않고 로그인으로 이동
+        status().is3xxRedirection().match(result);
+        redirectedUrl("/login").match(result);
+    }
+
+    @Test
+    @DisplayName("영어로 설정한 학부모에게 영어 알림 안내와 로그아웃 문구를 표시한다")
+    void englishSettingsUseEnglishNotificationMessages() throws Exception {
+        // given: 현재 세션에서 영어를 선택한 활성 학부모
+        AppUser account = saveAccount(UserRole.PARENT);
+
+        // when: 영어 언어 세션으로 설정을 조회
+        var result = mockMvc.perform(get("/settings").with(user(SsamsPrincipal.from(account)))
+                        .sessionAttr(SessionLocaleResolver.LOCALE_SESSION_ATTRIBUTE_NAME, Locale.ENGLISH))
+                .andExpect(status().isOk()).andReturn();
+
+        // then: 설정 제목·권한 안내·로그아웃을 영어로 렌더링
+        assertThat(result.getResponse().getContentAsString()).contains(
+                "<html lang=\"en\"", "My settings", "Receive new notice alerts on this device",
+                "Allow notifications", "Log out").doesNotContain("#{");
+    }
+
+    private AppUser saveAccount(UserRole role) {
+        AppUser account = switch (role) {
+            case ADMIN -> AppUser.createAdmin("settings.admin", "settings-secret-hash", "설정 관리자");
+            case COACH -> AppUser.createCoach("settings.coach", "settings-secret-hash", "설정 강사");
+            case PARENT -> {
+                AppUser parent = AppUser.createInvitedParent("설정 학부모", null, null);
+                parent.completeInvitation("settings.parent", "settings-secret-hash");
+                yield parent;
+            }
+        };
+        return repository.saveAndFlush(account);
+    }
+}

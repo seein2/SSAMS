@@ -22,6 +22,7 @@ public class LanguageController {
     private static final Set<String> SAFE_RETURN_PATHS = Set.of(
             "/",
             "/login",
+            "/settings",
             "/invitations/complete",
             "/invitations/complete/account",
             "/admin",

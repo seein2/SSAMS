@@ -54,6 +54,9 @@ services:
       SSAMS_OCI_BUCKET: ${SSAMS_OCI_BUCKET:?Set SSAMS_OCI_BUCKET to the private photo bucket}
       SSAMS_OCI_REGION: ${SSAMS_OCI_REGION:?Set SSAMS_OCI_REGION to the photo bucket region}
       SSAMS_OFFICIAL_HOLIDAY_SERVICE_KEY: ${SSAMS_OFFICIAL_HOLIDAY_SERVICE_KEY:-}
+      SSAMS_PUSH_PUBLIC_KEY: ${SSAMS_PUSH_PUBLIC_KEY:-}
+      SSAMS_PUSH_PRIVATE_KEY: ${SSAMS_PUSH_PRIVATE_KEY:-}
+      SSAMS_PUSH_SUBJECT: ${SSAMS_PUSH_SUBJECT:-}
       # 이 설정은 호스트의 신뢰할 수 있는 Nginx가 전달 헤더를 덮어쓰는 구성과 함께 사용한다.
       SERVER_FORWARD_HEADERS_STRATEGY: framework
       JAVA_TOOL_OPTIONS: -Xms256m -Xmx768m -XX:+ExitOnOutOfMemoryError

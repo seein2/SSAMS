@@ -1,0 +1,100 @@
+.settings-content {
+    width: min(100%, 620px);
+    margin: 0 auto;
+    overflow-wrap: anywhere;
+}
+
+.settings-content .app-panel + .app-panel {
+    margin-top: 20px;
+}
+
+.settings-content h2 {
+    margin: 0 0 22px;
+    font-size: var(--font-size-section-title);
+}
+
+.settings-account {
+    margin: 0;
+}
+
+.settings-account > div {
+    display: grid;
+    grid-template-columns: 90px minmax(0, 1fr);
+    gap: 16px;
+    margin-top: 18px;
+}
+
+.settings-account dt,
+.settings-help {
+    color: var(--app-muted);
+}
+
+.settings-account dd {
+    margin: 0;
+    font-weight: 600;
+}
+
+.settings-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.settings-switch-row label {
+    cursor: pointer;
+    line-height: 1.5;
+}
+
+.settings-page input.settings-switch {
+    appearance: none;
+    width: 52px;
+    height: 32px;
+    min-height: 32px;
+    flex: 0 0 52px;
+    padding: 3px;
+    margin: 6px 0;
+    border: 1px solid var(--app-muted);
+    border-radius: 20px;
+    background: var(--app-muted);
+    cursor: pointer;
+}
+
+.settings-switch::before {
+    content: "";
+    display: block;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 150ms ease;
+}
+
+.settings-page input.settings-switch:checked {
+    border-color: var(--app-primary);
+    background: var(--app-primary);
+}
+
+.settings-switch:checked::before {
+    transform: translateX(20px);
+}
+
+.settings-page input.settings-switch:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.settings-help {
+    margin: 12px 0 0;
+    font-size: var(--font-size-help);
+    line-height: 1.6;
+}
+
+.settings-logout {
+    margin-top: 24px;
+    text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .settings-switch::before { transition: none; }
+}

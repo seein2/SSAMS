@@ -155,14 +155,14 @@
         <div class="site-header-actions">
             <div th:replace="~{fragments/language-switcher :: languageSwitcher(
                     returnTo=${languageReturnTo}, inPlace=${inPlace})}"></div>
-            <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post"
-                  th:attr="data-confirm-message=#{common.logoutConfirm}"
-                  data-i18n-ko="로그아웃할까요?" data-i18n-en="Would you like to log out?"
-                  data-i18n-attribute="data-confirm-message"
-                  onsubmit="return window.confirm(this.dataset.confirmMessage);">
-                <button class="header-logout" type="submit" th:text="#{common.logout}"
-                        data-i18n-ko="로그아웃" data-i18n-en="Log out">로그아웃</button>
-            </form>
+            <a sec:authorize="isAuthenticated()" class="header-settings" th:href="@{/settings}"
+               th:attr="aria-label=#{settings.title},aria-current=${activeNav == 'settings'} ? 'page' : null"
+               data-i18n-ko="내 설정" data-i18n-en="My settings" data-i18n-attribute="aria-label">
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+                    <circle cx="12" cy="8" r="4"></circle>
+                    <path d="M4 21v-2a8 8 0 0 1 16 0v2"></path>
+                </svg>
+            </a>
         </div>
     </div>
 </header>

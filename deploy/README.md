@@ -102,6 +102,42 @@ SSH 사용자와 다른 프로세스도 인스턴스 권한을 사용할 수 있
 **이관 검증과 복구 계획 확정 전에는 기존 볼륨을 절대 삭제하지 않습니다.** OCI 전환 뒤 추가된 사진은
 이전 로컬 저장 이미지에서 읽을 수 없으므로, 이미지 태그만 되돌리는 방식의 복구도 금지합니다.
 
+### 2.3. 선택: 새 공지 푸시 알림
+
+알림은 신규 공지 저장이 확정된 뒤 대상 학부모의 동의 기기에 한 번씩 전송합니다.
+자동 재시도·발송 대기 테이블·서버 재시작 후 복구는 없으므로 일시 장애 때 알림은 누락될 수 있습니다.
+공지 자체는 정상 저장되며, 공지 수정으로 다시 발송하지 않습니다. 공급자가 만료(404/410)로 응답한 기기는 정리합니다.
+
+다음 명령을 **Node.js가 있는 개발 PC**에서 한 번 실행하면 추가 패키지 없이 VAPID 키를 생성할 수 있습니다.
+출력에는 비밀키가 있으므로 채팅·Git·공유 로그에 붙여 넣지 말고 운영 설정 파일에 보관합니다.
+
+```bash
+node --input-type=module <<'JS'
+import {createECDH} from 'node:crypto';
+const key = createECDH('prime256v1');
+key.generateKeys();
+console.log('SSAMS_PUSH_PUBLIC_KEY=' + key.getPublicKey().toString('base64url'));
+console.log('SSAMS_PUSH_PRIVATE_KEY=' + key.getPrivateKey().toString('base64url'));
+JS
+```
+
+운영 `deploy.env`에 위 두 값과 `SSAMS_PUSH_SUBJECT=mailto:운영자이메일주소`를 함께 추가합니다.
+키는 배포마다 새로 만들지 않습니다. 키를 바꾸면 기존 기기에서 알림을 껐다가 다시 켜야 합니다.
+세 값이 비어 있으면 앱은 정상 실행되며 설정 화면의 알림 기능은 비활성화됩니다.
+키가 일부만 설정되거나 쌍이 맞지 않으면 시작 시 설정 오류로 처리합니다.
+
+운영 HTTPS에서 학부모 계정으로 로그인하고 우측 사용자 아이콘 → 내 설정에서 알림을 켭니다.
+iPhone은 iOS 16.4 이상에서 홈 화면에 추가한 웹 앱으로 실행해야 합니다.
+앱이 시스템 알림 권한을 강제로 변경하지 않으며, 차단 시 기기 설정에서 허용해야 합니다.
+지원 발송 주소는 Android Chrome의 `fcm.googleapis.com`, Apple의 `*.push.apple.com`,
+Firefox의 `updates.push.services.mozilla.com`으로 제한합니다. 서버에서 이 주소로 HTTPS 연결이 가능해야 합니다.
+[Apple Web Push 안내](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+
+실제 iPhone 홈 화면 앱과 Android Chrome에서 새 공지 수신, 해당 공지 이동, 로그인 후 복귀,
+기기별 끄기·로그아웃을 확인합니다. 알림을 꺼도 이미 공급자에게 전달한 알림은 회수되지 않습니다.
+Java 테스트는 `./gradlew build`, 브라우저 로직 테스트는 `node --test src/test/js/push-notifications.test.cjs`로 실행합니다.
+자동 테스트 통과는 실제 휴대폰 수신 검증을 대신하지 않습니다.
+
 ## 3. 설정 검사와 이미지 빌드
 
 ```bash
