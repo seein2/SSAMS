@@ -1,15 +1,20 @@
 (() => {
-    const batch = document.querySelector('[data-record-batch]');
+    let batch = document.querySelector('[data-record-batch]');
     const edit = document.querySelector('form[data-record-edit]');
-    const form = batch || edit;
+    let form = batch || edit;
     if (!form) return;
 
-    const rows = batch ? Array.from(batch.querySelectorAll('[data-record-row]')) : [];
+    const formContainer = batch ? batch.parentElement : form;
+    let rows = batch ? Array.from(batch.querySelectorAll('[data-record-row]')) : [];
     const editInputs = edit ? Array.from(edit.querySelectorAll('input:not([type="hidden"]), select')) : [];
     const editInitial = editInputs.map(input => input.value);
-    const rowActionButtons = batch ? Array.from(batch.querySelectorAll('[data-record-edit], [data-record-delete]')) : [];
+    let rowActionButtons = batch ? Array.from(batch.querySelectorAll('[data-record-edit], [data-record-delete]')) : [];
     const filterForm = document.querySelector('[data-record-filters]');
-    const filterSubmitButtons = filterForm ? Array.from(filterForm.querySelectorAll('button[type="submit"], input[type="submit"]')) : [];
+    const filterInputs = filterForm ? Array.from(filterForm.querySelectorAll('input[name], select[name]')) : [];
+    const loadError = document.querySelector('[data-record-load-error]');
+    let appliedFilters = filterInputs.map(input => input.value);
+    let loading = false;
+    let latestRequest = 0;
     let dirty = false;
     let submitting = false;
     let inlineRow = null;
@@ -30,24 +35,23 @@
 
     const updateControls = () => {
         const pending = inlineRow !== null;
-        if (pending || submitting) form.setAttribute('aria-busy', 'true');
+        form.inert = loading;
+        if (pending || submitting || loading) form.setAttribute('aria-busy', 'true');
         else form.removeAttribute('aria-busy');
         rows.forEach(row => {
             const actions = row.querySelector('[data-record-actions]');
             if (actions) actions.hidden = !hasRecord(row);
         });
         rowActionButtons.forEach(button => {
-            button.disabled = pending || submitting;
+            button.disabled = pending || submitting || loading;
         });
         form.querySelectorAll('button[type="submit"]').forEach(button => {
-            button.disabled = pending;
-            if (pending || submitting) button.setAttribute('aria-disabled', 'true');
+            button.disabled = pending || loading;
+            if (pending || submitting || loading) button.setAttribute('aria-disabled', 'true');
             else button.removeAttribute('aria-disabled');
         });
-        filterSubmitButtons.forEach(button => {
-            button.disabled = pending || submitting;
-            if (pending || submitting) button.setAttribute('aria-disabled', 'true');
-            else button.removeAttribute('aria-disabled');
+        filterInputs.forEach(input => {
+            input.disabled = pending || submitting;
         });
     };
 
@@ -119,7 +123,7 @@
     };
 
     const submitInline = async (button, action) => {
-        if (!batch || inlineRow || submitting) return;
+        if (!batch || inlineRow || submitting || loading) return;
         const row = button.closest('[data-record-row]');
         if (!row || !hasRecord(row)) return;
         if (action === 'delete') {
@@ -214,31 +218,84 @@
         }
     };
 
-    form.addEventListener('input', synchronize);
-    form.addEventListener('change', synchronize);
-    form.addEventListener('submit', event => {
-        if (event.defaultPrevented) return;
+    const restoreFilters = () => {
+        filterInputs.forEach((input, index) => { input.value = appliedFilters[index]; });
+    };
+
+    const reloadRegister = async () => {
         if (inlineRow || submitting) {
+            restoreFilters();
+            return;
+        }
+        const request = ++latestRequest;
+        const values = filterInputs.map(input => input.value);
+        if (!filterForm.checkValidity() || values.every((value, index) => value === appliedFilters[index])) {
+            restoreFilters();
+            loading = false;
+            updateControls();
+            return;
+        }
+        synchronize();
+        if (dirty && !loading && !window.confirm(form.dataset.unsavedMessage)) {
+            restoreFilters();
+            return;
+        }
+        loading = true;
+        loadError.hidden = true;
+        updateControls();
+        try {
+            const url = new URL(filterForm.action, window.location.href);
+            filterInputs.forEach((input, index) => url.searchParams.set(input.name, values[index]));
+            url.searchParams.set('fragment', 'true');
+            const response = await fetch(url, {headers: {'Accept': 'text/html'}, cache: 'no-store'});
+            if (!response.ok || response.redirected) throw new Error('Record lookup failed');
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            if (request !== latestRequest) return;
+            const nextForm = page.querySelector('form[data-record-batch]');
+            if (!nextForm || filterInputs.some((input, index) => nextForm.elements.namedItem(input.name)?.value !== values[index])) {
+                throw new Error('Unexpected record form');
+            }
+            form.replaceWith(nextForm);
+            batch = form = nextForm;
+            rows = Array.from(batch.querySelectorAll('[data-record-row]'));
+            rowActionButtons = Array.from(batch.querySelectorAll('[data-record-edit], [data-record-delete]'));
+            appliedFilters = values;
+            url.searchParams.delete('fragment');
+            document.querySelectorAll('.language-switcher input[name="returnTo"]').forEach(input => {
+                input.value = url.pathname + url.search;
+            });
+        } catch {
+            if (request !== latestRequest) return;
+            restoreFilters();
+            loadError.hidden = false;
+        } finally {
+            if (request === latestRequest) {
+                loading = false;
+                updateControls();
+                synchronize();
+            }
+        }
+    };
+
+    formContainer.addEventListener('input', synchronize);
+    formContainer.addEventListener('change', synchronize);
+    formContainer.addEventListener('submit', event => {
+        if (event.defaultPrevented) return;
+        if (inlineRow || submitting || loading) {
             event.preventDefault();
             return;
         }
         submitting = true;
         updateControls();
     });
-    rowActionButtons.forEach(button => {
-        button.addEventListener('click', () => submitInline(button, button.hasAttribute('data-record-delete') ? 'delete' : 'edit'));
+    formContainer.addEventListener('click', event => {
+        const button = event.target.closest('button[data-record-edit], button[data-record-delete]');
+        if (button) submitInline(button, button.hasAttribute('data-record-delete') ? 'delete' : 'edit');
     });
+    filterForm?.addEventListener('change', reloadRegister);
     filterForm?.addEventListener('submit', event => {
-        if (inlineRow) {
-            event.preventDefault();
-            return;
-        }
-        if (dirty && !window.confirm(form.dataset.unsavedMessage)) {
-            event.preventDefault();
-            return;
-        }
-        submitting = true;
-        updateControls();
+        event.preventDefault();
+        reloadRegister();
     });
     window.addEventListener('beforeunload', event => {
         if ((dirty || inlineRow) && !submitting) {
@@ -247,6 +304,9 @@
         }
     });
     window.addEventListener('pageshow', () => {
+        latestRequest++;
+        loading = false;
+        restoreFilters();
         if (inlineRow) finishInline(inlineRow);
         submitting = false;
         updateControls();
