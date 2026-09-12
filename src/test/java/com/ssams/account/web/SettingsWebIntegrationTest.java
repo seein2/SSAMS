@@ -5,10 +5,14 @@ import com.ssams.account.domain.AppUser;
 import com.ssams.account.domain.UserRole;
 import com.ssams.account.repository.AppUserRepository;
 import com.ssams.auth.security.SsamsPrincipal;
+import com.ssams.child.domain.Child;
+import com.ssams.child.repository.ChildRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -19,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.servlet.i18n.SessionLocaleResolver;
 
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -41,6 +46,9 @@ class SettingsWebIntegrationTest {
 
     @Autowired
     AppUserRepository repository;
+
+    @Autowired
+    ChildRepository children;
 
     @ParameterizedTest
     @EnumSource(UserRole.class)
@@ -97,6 +105,104 @@ class SettingsWebIntegrationTest {
         assertThat(result.getResponse().getContentAsString()).contains(
                 "<html lang=\"en\"", "My settings", "Receive new notice alerts on this device",
                 "Allow notifications", "Log out").doesNotContain("#{");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "'', child/parent/dashboard",
+            "/schedule, schedule/parent/calendar",
+            "/records, swim/parent/records",
+            "/notices, content/parent/list"
+    })
+    @DisplayName("학부모 설정의 각 메뉴는 선택한 자녀의 해당 화면으로 이동한다")
+    void settingsNavigationOpensTheSelectedChildPage(String suffix, String expectedView) throws Exception {
+        // given: 이름순 첫 자녀가 아닌 두 번째 자녀를 선택한 학부모
+        AppUser parent = saveAccount(UserRole.PARENT);
+        children.saveAndFlush(Child.create(parent, "가 첫 자녀"));
+        Child selected = children.saveAndFlush(Child.create(parent, "나 선택 자녀"));
+        String homePath = "/parent/children/" + selected.getId();
+
+        // when: 선택한 자녀 번호로 내 설정 화면을 조회
+        var result = mockMvc.perform(get("/settings").param("childId", selected.getId().toString())
+                        .with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk()).andReturn();
+
+        // then: 각 메뉴와 언어 변경 복귀 경로가 선택 자녀를 유지하며 메뉴의 실제 화면이 열림
+        String html = result.getResponse().getContentAsString();
+        assertParentNavigation(html, homePath);
+        assertThat(html).contains("name=\"returnTo\" value=\"/settings?childId=" + selected.getId() + "\"");
+        mockMvc.perform(get(homePath + suffix).with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk())
+                .andExpect(view().name(expectedView));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "/schedule", "/records", "/notices"})
+    @DisplayName("학부모 각 화면의 설정 링크는 현재 선택한 자녀 번호를 전달한다")
+    void parentPagesPassTheirSelectedChildToSettings(String suffix) throws Exception {
+        // given: 여러 자녀 중 이름순 첫 자녀가 아닌 자녀를 조회하는 학부모
+        AppUser parent = saveAccount(UserRole.PARENT);
+        children.saveAndFlush(Child.create(parent, "가 첫 자녀"));
+        Child selected = children.saveAndFlush(Child.create(parent, "나 선택 자녀"));
+
+        // when: 선택 자녀의 홈·일정·기록·공지 중 한 화면을 조회
+        var result = mockMvc.perform(get("/parent/children/" + selected.getId() + suffix)
+                        .with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk()).andReturn();
+
+        // then: 공통 헤더의 설정 링크가 같은 자녀 번호를 유지함
+        var link = Pattern.compile("<a\\b[^>]*class=\"header-settings\"[^>]*>")
+                .matcher(result.getResponse().getContentAsString());
+        assertThat(link.find()).isTrue();
+        assertThat(link.group()).contains("href=\"/settings?childId=" + selected.getId() + "\"");
+    }
+
+    @Test
+    @DisplayName("학부모가 설정에 직접 들어오면 이름순 첫 본인 자녀의 메뉴를 제공한다")
+    void directSettingsVisitUsesTheFirstOwnChild() throws Exception {
+        // given: 생성 순서와 이름 순서가 다른 본인 자녀들
+        AppUser parent = saveAccount(UserRole.PARENT);
+        children.saveAndFlush(Child.create(parent, "나 둘째"));
+        Child first = children.saveAndFlush(Child.create(parent, "가 첫째"));
+
+        // when: 자녀 번호 없이 설정에 직접 접근
+        var result = mockMvc.perform(get("/settings").with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk()).andReturn();
+
+        // then: 이름순 첫 자녀를 기준으로 각 메뉴 경로를 제공함
+        assertParentNavigation(result.getResponse().getContentAsString(), "/parent/children/" + first.getId());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("다른 학부모의 자녀나 존재하지 않는 번호로 설정에 접근하면 본인 자녀로 대체한다")
+    void inaccessibleChildInSettingsFallsBackToAnOwnChild(boolean foreignChild) throws Exception {
+        // given: 본인 자녀와 접근할 수 없는 다른 학부모의 자녀 또는 존재하지 않는 번호
+        AppUser parent = saveAccount(UserRole.PARENT);
+        Child ownChild = children.saveAndFlush(Child.create(parent, "내 자녀"));
+        AppUser otherParent = repository.saveAndFlush(AppUser.createInvitedParent("다른 학부모", null, null));
+        Child otherChild = children.saveAndFlush(Child.create(otherParent, "다른 자녀"));
+        Long requestedId = foreignChild ? otherChild.getId() : Long.MAX_VALUE;
+
+        // when: 접근할 수 없는 자녀 번호를 설정 요청에 전달
+        var result = mockMvc.perform(get("/settings").param("childId", requestedId.toString())
+                        .with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk()).andReturn();
+
+        // then: 본인 자녀로만 메뉴를 구성하고 접근할 수 없는 자녀 경로는 노출하지 않음
+        String html = result.getResponse().getContentAsString();
+        assertParentNavigation(html, "/parent/children/" + ownChild.getId());
+        assertThat(html).doesNotContain("/parent/children/" + requestedId, "/settings?childId=" + requestedId);
+    }
+
+    private static void assertParentNavigation(String html, String homePath) {
+        var navigation = Pattern.compile("<nav\\b[^>]*class=\"app-navigation\"[^>]*>.*?</nav>", Pattern.DOTALL)
+                .matcher(html);
+        assertThat(navigation.find()).isTrue();
+        assertThat(navigation.group()).contains(
+                "href=\"" + homePath + "\"", "href=\"" + homePath + "/schedule\"",
+                "href=\"" + homePath + "/records\"", "href=\"" + homePath + "/notices\"")
+                .doesNotContain("href=\"/parent\"");
     }
 
     private AppUser saveAccount(UserRole role) {

@@ -4,6 +4,10 @@
     overflow-wrap: anywhere;
 }
 
+.settings-content .app-page-heading {
+    margin-bottom: var(--space-section);
+}
+
 .settings-content .app-panel + .app-panel {
     margin-top: 20px;
 }

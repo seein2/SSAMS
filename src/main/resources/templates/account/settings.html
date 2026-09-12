@@ -10,7 +10,7 @@
 </head>
 <body class="app-layout settings-page"
       th:classappend="${settings.role.name() == 'PARENT'} ? 'parent-app-page' : 'admin-app-page'">
-<div th:replace="~{fragments/app-header :: appHeader('/settings', false, 'settings', null)}"></div>
+<div th:replace="~{fragments/app-header :: appHeader(${settingsReturnTo}, false, 'settings', ${parentHomePath})}"></div>
 <main class="page-shell">
     <div class="settings-content">
         <header class="app-page-heading"><h1 th:text="#{settings.heading}">내 설정</h1></header>

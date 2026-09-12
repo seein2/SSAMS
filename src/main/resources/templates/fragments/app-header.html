@@ -155,7 +155,10 @@
         <div class="site-header-actions">
             <div th:replace="~{fragments/language-switcher :: languageSwitcher(
                     returnTo=${languageReturnTo}, inPlace=${inPlace})}"></div>
-            <a sec:authorize="isAuthenticated()" class="header-settings" th:href="@{/settings}"
+            <a sec:authorize="isAuthenticated()" class="header-settings"
+               th:href="${parentHomePath != null and parentHomePath.startsWith('/parent/children/')}
+                   ? @{/settings(childId=${#strings.substringAfter(parentHomePath, '/parent/children/')})}
+                   : @{/settings}"
                th:attr="aria-label=#{settings.title},aria-current=${activeNav == 'settings'} ? 'page' : null"
                data-i18n-ko="내 설정" data-i18n-en="My settings" data-i18n-attribute="aria-label">
                 <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">

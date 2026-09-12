@@ -46,6 +46,9 @@ public class LanguageController {
             "/parent/children",
             "/access-denied"
     );
+    private static final Pattern SETTINGS_PATH = Pattern.compile(
+            "/settings\\?childId=[1-9][0-9]{0,18}"
+    );
     private static final Pattern CHILD_DASHBOARD_PATH = Pattern.compile(
             "/parent/children/[1-9][0-9]{0,18}"
                     + "(?:\\?stroke=(?:FREESTYLE|BACKSTROKE|BREASTSTROKE|BUTTERFLY)"
@@ -172,6 +175,7 @@ public class LanguageController {
             return "/";
         }
         if (SAFE_RETURN_PATHS.contains(returnTo)
+                || SETTINGS_PATH.matcher(returnTo).matches()
                 || CHILD_DASHBOARD_PATH.matcher(returnTo).matches()
                 || PARENT_SCHEDULE_PATH.matcher(returnTo).matches()
                 || PARENT_RECORD_PATH.matcher(returnTo).matches()

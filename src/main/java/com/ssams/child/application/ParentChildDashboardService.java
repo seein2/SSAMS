@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 public class ParentChildDashboardService {
@@ -27,10 +28,22 @@ public class ParentChildDashboardService {
 
     @Transactional(readOnly = true)
     public Long findFirstChildId(Long parentId) {
-        Long requiredParentId = requireActiveParent(parentId);
-        return childRepository.findFirstByParent_IdOrderByNameAscIdAsc(requiredParentId)
-                .map(child -> child.getId())
+        return findSelectedChildId(parentId, null)
                 .orElseThrow(ChildDashboardNotFoundException::new);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Long> findSelectedChildId(Long parentId, Long preferredChildId) {
+        Long requiredParentId = requireActiveParent(parentId);
+        if (preferredChildId != null) {
+            Optional<Long> selectedChildId = childRepository.findByIdAndParent_Id(preferredChildId, requiredParentId)
+                    .map(Child::getId);
+            if (selectedChildId.isPresent()) {
+                return selectedChildId;
+            }
+        }
+        return childRepository.findFirstByParent_IdOrderByNameAscIdAsc(requiredParentId)
+                .map(Child::getId);
     }
 
     @Transactional(readOnly = true)
