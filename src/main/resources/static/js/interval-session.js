@@ -20,16 +20,8 @@
     let selected = [];
     let session = null;
     let view = 'setup';
-    let storageFailed = false;
-    let messageTimeout;
     const lastAction = new Map();
 
-    const notify = message => {
-        clearTimeout(messageTimeout);
-        $('session-message').textContent = message + (storageFailed ? ' 이 브라우저에서 임시 보관이 불가능합니다. 새로고침 전 CSV를 내려받으세요.' : '');
-        $('session-message').hidden = false;
-        if (!storageFailed) messageTimeout = setTimeout(() => { $('session-message').hidden = true; }, 5000);
-    };
     const config = () => ({distance: number('distance'), stroke: $('stroke').value,
         interval: (number('interval-minutes') * 60 + number('interval-seconds')) * 1000,
         repetitions: number('repetitions')});
@@ -41,13 +33,18 @@
     const records = () => session.students.flatMap(student => student.records);
     const started = () => session && records().some(record => record.start !== null || labels[record.status]);
     const persist = () => {
+        let stored = true;
         try {
             if (session) sessionStorage.setItem(storageKey, JSON.stringify({version: 1, session, view}));
             else sessionStorage.removeItem(storageKey);
-            storageFailed = false;
         } catch {
-            storageFailed = true;
+            stored = false;
         }
+        $('session-storage-label').textContent = stored ? '탭에 임시 보관' : '임시 보관 불가';
+        $('results-storage-label').textContent = $('session-storage-label').textContent;
+        $('session-storage-description').textContent = stored
+            ? '인터넷에 연결된 상태에서 이 탭을 새로고침하면 이어서 진행할 수 있습니다. 기록은 서버에 저장되지 않습니다.'
+            : '새로고침하면 기록이 사라집니다. 결과 화면에서 CSV를 내려받아 주세요. 기록은 서버에 저장되지 않습니다.';
     };
     const setView = next => {
         const stageChanged = $(`${next}-view`).hidden;
@@ -126,13 +123,12 @@
             const round = current(student);
             const swimming = round >= 0 && student.records[round].status === 'swimming';
             const done = round < 0;
-            const latest = student.records.slice().reverse().find(record => record.status === 'complete');
             return `<article class="session-student-card ${done ? 'is-complete' : swimming ? 'is-swimming' : 'is-waiting'}">
                 <div class="session-card-heading"><span class="session-avatar" data-color="${profile.color}">${escape(profile.name.slice(-2))}</span><div><h3>${name}</h3><small>${String(index + 1).padStart(2, '0')}번째 출발</small></div><span class="session-state-badge">${done ? '완료' : swimming ? '수영 중' : '출발 대기'}</span></div>
                 <p class="session-current-label">${done ? `${value.repetitions}회차 종료` : `${round + 1}회차`} <span>/ ${value.repetitions}회</span></p><div class="session-clock" data-elapsed="${student.id}" aria-label="${name} 현재 회차 경과 시간">00:00.0</div>
                 <div class="session-card-actions">
                 ${done ? '<button type="button" class="session-main-action is-finished" disabled>기록 완료 ✓</button>' : `<button type="button" class="session-main-action ${swimming ? 'is-arrive' : 'is-start'}" data-action="${swimming ? 'arrive' : 'start'}" data-student="${student.id}" aria-label="${name} ${round + 1}회차 ${swimming ? '도착' : '출발'}">${swimming ? '도착' : '출발'}<span>${swimming ? '기록하기' : '타이머 시작'}</span></button><button type="button" class="session-skip-action" data-action="${swimming ? 'dnf' : 'dns'}" data-student="${student.id}" aria-label="${name} ${round + 1}회차 ${swimming ? '미완주' : '미출발'} 처리">${swimming ? '미완주 처리' : '이번 회차 미출발'}</button>`}
-                </div><p class="session-card-last">직전 완주 기록 <strong>${latest ? timer(latest.finish - latest.start) : '—'}</strong></p></article>`;
+                </div></article>`;
         }).join('');
         $('live-records').innerHTML = table();
         $('back-to-setup').disabled = Boolean(started());
@@ -146,12 +142,11 @@
             replacement?.focus({preventScroll: true});
         }
     };
-    const mutate = (change, message) => {
+    const mutate = change => {
         change();
         if (records().every(record => labels[record.status])) view = 'results';
         persist();
         renderSession();
-        notify(message + (view === 'results' ? ' 모든 회차가 종료되었습니다. 결과는 이 탭에 임시 보관됩니다.' : ''));
     };
     const createSession = () => {
         const value = config();
@@ -188,14 +183,18 @@
     $('student-search').addEventListener('keydown', event => {
         if (event.key === 'Enter') event.preventDefault();
     });
+    ['interval-minutes', 'interval-seconds'].forEach(id => $(id).addEventListener('input', () => {
+        $('interval-seconds').setCustomValidity('');
+    }));
     form.addEventListener('submit', event => {
         event.preventDefault();
-        if (view !== 'setup' || !form.reportValidity() || !selected.length) return;
-        if (!validConfig(config())) return notify('설정을 확인해 주세요. 인터벌은 1초~59분 59초, 반복은 1~20회까지 가능합니다.');
+        if (view !== 'setup') return;
+        const value = config();
+        $('interval-seconds').setCustomValidity(value.interval === 0 ? '목표 인터벌은 1초 이상으로 입력해 주세요.' : '');
+        if (!form.reportValidity() || !selected.length || !validConfig(value)) return;
         createSession();
         persist();
         renderSession();
-        notify('준비되었습니다. 학생별 출발 버튼을 누르면 해당 학생의 측정이 시작됩니다.');
     });
     const handleRecordAction = event => {
         const button = event.target.closest('button[data-action]');
@@ -215,7 +214,7 @@
             if (action === 'start') { record.start = timestamp; record.status = 'swimming'; }
             else if (action === 'arrive') { record.finish = Math.max(timestamp, record.start); record.status = 'complete'; }
             else record.status = action;
-        }, `${students.get(student.id).name} ${round + 1}회차 ${action === 'start' ? '출발' : action === 'arrive' ? '도착 기록 완료' : labels[action] + ' 처리'}.`);
+        });
     };
     $('live-cards').addEventListener('click', handleRecordAction);
     $('back-to-setup').addEventListener('click', () => {
@@ -236,7 +235,7 @@
         mutate(() => records().forEach(record => {
             if (record.status === 'pending') record.status = 'dns';
             else if (record.status === 'swimming') record.status = 'dnf';
-        }), '세션을 종료했습니다.');
+        }));
     });
     $('new-session').addEventListener('click', () => {
         if (view === 'results') $('new-session-dialog').showModal();
@@ -246,7 +245,6 @@
         if (view !== 'results') return;
         $('new-session-dialog').close();
         session = null; persist(); setView('setup'); roster();
-        notify('새 세션을 설정해 주세요.');
     });
     $('export-results').addEventListener('click', () => {
         if (view !== 'results' || !session) return;
@@ -262,7 +260,6 @@
         const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8;'}));
         const link = document.createElement('a'); link.href = url; link.download = `SSAMS-인터벌-${new Date().toISOString().slice(0, 10)}.csv`;
         document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-        notify('CSV 다운로드를 요청했습니다. 학생별 회차 경과 시간과 완주 상태가 포함됩니다.');
     });
 
     const validSnapshot = value => {
@@ -308,14 +305,13 @@
             $('distance').value = value.distance; $('stroke').value = value.stroke;
             $('interval-minutes').value = Math.floor(value.interval / 60000); $('interval-seconds').value = value.interval / 1000 % 60;
             $('repetitions').value = value.repetitions;
-            persist(); roster(); renderSession(); notify('이 탭에 임시 보관된 세션을 복원했습니다.');
+            persist(); roster(); renderSession();
         }
     } catch {
         session = null;
         persist();
         setView('setup');
         roster();
-        notify('이전 세션을 복원하지 못했습니다. 새 세션을 설정해 주세요.');
     }
     setInterval(tick, 100);
 })();

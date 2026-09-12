@@ -25,7 +25,13 @@ function browser({students = roster, owner = '42', memory = new Map(),
             value: defaults[id] || '', textContent: '', innerHTML: '', dataset: {}, options: [],
             hidden: id === 'live-view' || id === 'results-view', listeners: {},
             classList: {toggle() {}}, addEventListener(type, listener) {this.listeners[type] = listener;},
-            setAttribute() {}, removeAttribute() {}, reportValidity() {return true;},
+            setAttribute() {}, removeAttribute() {}, validationMessage: '',
+            setCustomValidity(message) {this.validationMessage = message;},
+            reportValidity() {
+                this.reportedValidity = id === 'session-setup-form'
+                    ? Array.from(elements.values()).every(value => !value.validationMessage) : !this.validationMessage;
+                return this.reportedValidity;
+            },
             showModal() {this.open = true;}, close() {this.open = false;},
             focus(options) {context.document.activeElement = this; this.focusOptions = options;}
         });
@@ -86,6 +92,7 @@ function browser({students = roster, owner = '42', memory = new Map(),
     const emit = (id, type, event = {}) => element(id).listeners[type]({preventDefault() {}, ...event});
     return {
         element, memory, clock, downloads, context,
+        setStorageUnavailable(value) {storageUnavailable = value;},
         key: () => reads[0], saved: () => JSON.parse(memory.get(reads[0]) || 'null'),
         ids: group => [...element(`${group}-roster`).innerHTML.matchAll(/data-student-select="(\d+)"/g)].map(([, id]) => id),
         click: id => emit(id, 'click'),
@@ -94,6 +101,7 @@ function browser({students = roster, owner = '42', memory = new Map(),
         },
         move(id, action) {emit('setup-roster', 'click', {target: {closest: () => ({dataset: {student: id, action}})}});},
         search(value) {element('student-search').value = value; element('student-search').focus(); emit('student-search', 'input');},
+        input(id, value) {element(id).value = value; emit(id, 'input');},
         enterSearch() {
             let prevented = false;
             emit('student-search', 'keydown', {key: 'Enter', preventDefault() {prevented = true;}});
@@ -178,7 +186,7 @@ test('참여할 학생이 없으면 진행 세션을 생성하지 않는다', ()
     assert.equal(page.element('live-view').hidden, true);
 });
 
-test('목표 인터벌이 0초이면 진행 세션을 생성하지 않는다', () => {
+test('목표 인터벌이 0초이면 입력 오류를 표시하고 진행 세션을 생성하지 않는다', () => {
     // given: 학생을 선택했지만 인터벌이 0초인 설정 화면
     const page = browser();
     page.select(ids[0]);
@@ -187,10 +195,32 @@ test('목표 인터벌이 0초이면 진행 세션을 생성하지 않는다', (
     // when: 잘못된 설정으로 세션 시작 시도
     page.prepare();
 
-    // then: 잘못된 설정은 기록이나 타이머를 만들지 않음
+    // then: 1초 이상 입력하도록 안내하고 기록이나 타이머를 만들지 않음
     assert.equal(page.saved(), null);
     assert.equal(page.element('live-view').hidden, true);
+    assert.equal(page.element('session-setup-form').reportedValidity, false);
+    assert.match(page.element('interval-seconds').validationMessage, /1초 이상/);
 });
+
+for (const id of ['interval-minutes', 'interval-seconds']) {
+    test(`0초 인터벌 오류 후 ${id} 입력을 수정하면 다시 시작할 수 있다`, () => {
+        // given: 0초 인터벌로 제출해 입력 오류가 표시된 설정 화면
+        const page = browser();
+        page.select(ids[0]);
+        page.element('interval-minutes').value = '0'; page.element('interval-seconds').value = '0';
+        page.prepare();
+
+        // when: 분 또는 초를 1로 수정하고 세션 시작
+        page.input(id, '1');
+        assert.equal(page.element('interval-seconds').validationMessage, '');
+        page.prepare();
+
+        // then: 이전 입력 오류가 해제되고 수정한 인터벌로 세션을 생성
+        assert.equal(page.element('session-setup-form').reportedValidity, true);
+        assert.equal(page.element('live-view').hidden, false);
+        assert.equal(page.saved().session.config.interval, id === 'interval-minutes' ? 60000 : 1000);
+    });
+}
 
 test('학생별 출발 버튼을 누른 시점부터 독립적으로 측정하고 목표 인터벌이 지나도 자동 출발하지 않는다', () => {
     // given: 두 학생이 대기 중인 진행 화면
@@ -386,7 +416,25 @@ test('브라우저 임시 저장소가 차단되어도 타이머와 최종 결�
     // then: 저장 실패가 측정을 중단하지 않고 결과와 임시 보관 불가 안내를 표시
     assert.equal(page.element('results-view').hidden, false);
     assert.match(page.element('results-table').innerHTML, /00:10\.0/);
-    assert.match(page.element('session-message').textContent, /임시 보관.*불가능|임시 저장.*불가/);
+    assert.equal(page.element('session-storage-label').textContent, '임시 보관 불가');
+    assert.match(page.element('session-storage-description').textContent, /새로고침하면 기록이 사라집니다/);
+    assert.equal(page.element('results-storage-label').textContent, '임시 보관 불가');
+});
+
+test('브라우저 임시 저장이 다시 가능해지면 다음 기록부터 보관 안내를 복구한다', () => {
+    // given: 임시 저장이 차단된 상태에서 진행 중인 세션
+    const page = browser({storageUnavailable: true});
+    page.select(ids[0]); page.prepare(1); page.act(ids[0], 'start');
+
+    // when: 브라우저 저장이 다시 가능해진 뒤 도착 기록
+    page.setStorageUnavailable(false);
+    page.advance(10000); page.act(ids[0], 'arrive');
+
+    // then: 최종 결과를 실제로 임시 보관하고 현재 저장 상태에 맞는 안내를 표시
+    assert.equal(page.saved().view, 'results');
+    assert.equal(page.element('session-storage-label').textContent, '탭에 임시 보관');
+    assert.match(page.element('session-storage-description').textContent, /인터넷에 연결된 상태에서 이 탭을 새로고침하면 이어서 진행/);
+    assert.equal(page.element('results-storage-label').textContent, '탭에 임시 보관');
 });
 
 test('학생 이름의 HTML 특수문자는 선택 목록과 타이머·결과에서 텍스트로 표시한다', () => {
