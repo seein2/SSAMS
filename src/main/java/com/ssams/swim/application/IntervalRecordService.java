@@ -8,6 +8,7 @@ import com.ssams.child.application.ChildRecordSelectionService.Option;
 import com.ssams.child.domain.Child;
 import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.repository.ChildRepository;
+import com.ssams.schedule.application.ChildLessonQueryService;
 import com.ssams.swim.domain.IntervalRecord;
 import com.ssams.swim.domain.IntervalStroke;
 import com.ssams.swim.repository.IntervalRecordRepository;
@@ -28,6 +29,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
@@ -51,6 +53,7 @@ public class IntervalRecordService {
     private final IntervalRecordRepository recordRepository;
     private final IntervalRecordSubmissionRepository submissionRepository;
     private final ChildRecordSelectionService childSelectionService;
+    private final ChildLessonQueryService childLessonQueryService;
     private final ChildRepository childRepository;
     private final AppUserRepository userRepository;
     private final Clock clock;
@@ -58,11 +61,13 @@ public class IntervalRecordService {
     public IntervalRecordService(IntervalRecordRepository recordRepository,
                                  IntervalRecordSubmissionRepository submissionRepository,
                                  ChildRecordSelectionService childSelectionService,
+                                 ChildLessonQueryService childLessonQueryService,
                                  ChildRepository childRepository, AppUserRepository userRepository,
                                  Clock clock) {
         this.recordRepository = recordRepository;
         this.submissionRepository = submissionRepository;
         this.childSelectionService = childSelectionService;
+        this.childLessonQueryService = childLessonQueryService;
         this.childRepository = childRepository;
         this.userRepository = userRepository;
         this.clock = clock;
@@ -70,6 +75,19 @@ public class IntervalRecordService {
 
     public LocalDate today() {
         return LocalDate.now(clock.withZone(BUSINESS_ZONE));
+    }
+
+    public List<Option> findStudents(LocalDate performedOn) {
+        if (performedOn == null || performedOn.isBefore(MIN_DATE) || performedOn.isAfter(MAX_DATE)) {
+            throw new SwimRecordValidationException(INVALID_INPUT);
+        }
+        if (performedOn.isAfter(today())) {
+            throw new SwimRecordValidationException(FUTURE_DATE);
+        }
+        Set<Long> lessonChildIds = childLessonQueryService.findChildIdsWithEffectiveLessonOn(performedOn);
+        return childSelectionService.findActiveChildren().stream()
+                .sorted(Comparator.comparing(child -> !lessonChildIds.contains(child.id())))
+                .toList();
     }
 
     public Page<RecordDetail> findHistory(int page, LocalDate performedOn, String childName,

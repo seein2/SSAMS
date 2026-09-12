@@ -17,6 +17,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -91,6 +93,14 @@ public class IntervalRecordController {
         badRequestUnlessConflict(response);
         addRegisterModel(model, form);
         return "swim/interval/manage";
+    }
+
+    @GetMapping("/students")
+    @ResponseBody
+    List<String> students(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate performedOn,
+                          HttpServletResponse response) {
+        SensitiveResponseHeaders.preventCaching(response);
+        return records.findStudents(performedOn).stream().map(child -> Long.toString(child.id())).toList();
     }
 
     @GetMapping("/history")
@@ -187,7 +197,7 @@ public class IntervalRecordController {
     }
 
     @ExceptionHandler({SwimRecordValidationException.class, MethodArgumentTypeMismatchException.class,
-            InvalidPropertyException.class})
+            MissingServletRequestParameterException.class, InvalidPropertyException.class})
     void badRequest(HttpServletResponse response) throws IOException {
         SensitiveResponseHeaders.preventCaching(response);
         response.sendError(HttpStatus.BAD_REQUEST.value());
@@ -244,7 +254,13 @@ public class IntervalRecordController {
 
     private void addRegisterModel(Model model, IntervalRecordForm.Batch form) {
         Map<Long, ChildRecordSelectionService.Option> students = new LinkedHashMap<>();
-        children.findActiveChildren().forEach(child -> students.put(child.id(), child));
+        List<ChildRecordSelectionService.Option> activeStudents;
+        try {
+            activeStudents = records.findStudents(form.getPerformedOn());
+        } catch (SwimRecordValidationException exception) {
+            activeStudents = records.findStudents(records.today());
+        }
+        activeStudents.forEach(child -> students.put(child.id(), child));
         List<Long> selected = form.getChildIds() == null ? List.of()
                 : form.getChildIds().stream().filter(Objects::nonNull).distinct().toList();
         children.findChildrenById(selected.stream().filter(id -> id > 0).toList())

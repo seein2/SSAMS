@@ -31,15 +31,16 @@
                     <option th:each="distance : ${recordDistances}" th:value="${distance}"
                             th:selected="${distance == recordRegister.distanceM}" th:text="${distance + ' m'}">50 m</option>
                 </select></div>
-            <button class="button secondary" type="submit" th:text="#{swim.filter.apply}">불러오기</button>
+            <noscript><button class="button secondary" type="submit" th:text="#{swim.filter.apply}">불러오기</button></noscript>
         </form>
+        <p class="field-error" role="alert" data-record-load-error hidden th:text="#{swim.filter.loadError}">기록 목록을 불러오지 못했습니다. 다시 선택해 주세요.</p>
 
         <section class="swim-panel" aria-labelledby="swim-roster-heading">
             <header class="swim-section-heading">
                 <h2 id="swim-roster-heading" th:text="#{swim.roster.heading}">기록 입력</h2>
             </header>
 
-            <form th:action="@{/records/main}" th:object="${recordBatchForm}" method="post"
+            <form th:fragment="recordBatch" th:action="@{/records/main}" th:object="${recordBatchForm}" method="post"
                   data-record-batch novalidate autocomplete="off"
                   th:attr="data-unsaved-message=#{swim.unsaved.confirm},data-submit-failed=${#fields.hasAnyErrors()},
                            data-inline-processing-message=#{swim.inline.processing},

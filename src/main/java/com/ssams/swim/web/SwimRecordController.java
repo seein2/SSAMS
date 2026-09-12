@@ -70,13 +70,14 @@ public class SwimRecordController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate measuredOn,
             @RequestParam(defaultValue = "FREESTYLE") SwimStroke stroke,
             @RequestParam(defaultValue = "50") int distanceM,
+            @RequestParam(defaultValue = "false") boolean fragment,
             Model model, HttpServletResponse response
     ) {
         SensitiveResponseHeaders.preventCaching(response);
         var register = records.findRegister(measuredOn == null ? records.today() : measuredOn, stroke, distanceM);
         model.addAttribute(BATCH_FORM, SwimRecordBatchForm.from(register));
         addRegisterModel(model, register);
-        return "swim/manage";
+        return fragment ? "swim/manage :: recordBatch" : "swim/manage";
     }
 
     @PostMapping

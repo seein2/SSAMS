@@ -40,6 +40,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
@@ -124,6 +125,50 @@ class SwimRecordWebTest {
                 .andExpect(content().string(containsString("/records/main/history")));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"ADMIN", "COACH"})
+    void staffFragmentReturnsOnlyTheFormWithTheSelectedConditionsRecordAndPb(String role) throws Exception {
+        // given: 전날 개인혼영 200m 조건에 저장된 기록과 전체기간 PB
+        LocalDate measuredOn = DATE.minusDays(1);
+        when(records.findRegister(measuredOn, SwimStroke.IM, 200)).thenReturn(
+                new SwimRecordService.Register(measuredOn, SwimStroke.IM, 200, List.of(
+                        new SwimRecordService.StudentRow(11, "김활성", ChildStatus.ACTIVE, 191L, 7L, 81230, 70000))));
+
+        // when: 직원이 바꾼 날짜·영법·거리의 기록 입력 부분만 요청
+        String html = mvc.perform(get(PATH).with(user(principal(role))).locale(Locale.KOREAN)
+                        .param("fragment", "true").param("measuredOn", measuredOn.toString())
+                        .param("stroke", "IM").param("distanceM", "200"))
+                .andExpect(status().isOk()).andExpect(view().name("swim/manage :: recordBatch"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andReturn().getResponse().getContentAsString();
+
+        // then: 조건·기록 ID·버전·시간·PB·CSRF가 일치하는 폼만 반환하고 전체 화면 요소는 제외
+        assertThat(html.strip()).startsWith("<form").endsWith("</form>");
+        assertThat(html).contains("data-record-batch", "김활성", "PB: 1:10.00", "name=\"_csrf\"",
+                        "/records/main/191/edit?inline=true", "/records/main/191/delete?inline=true")
+                .doesNotContain("<html", "<head", "<nav", "data-record-filters", "1:20.12", "PB: 1:19.00");
+        Map.of("measuredOn", "2026-09-02", "stroke", "IM", "distanceM", "200",
+                "entries[0].childId", "11", "entries[0].recordId", "191",
+                "entries[0].expectedVersion", "7", "entries[0].time", "1:21.23")
+                .forEach((name, value) -> assertThat(html).containsPattern("<input(?=[^>]*name=\""
+                        + Pattern.quote(name) + "\")(?=[^>]*value=\"" + Pattern.quote(value) + "\")[^>]*>"));
+        verify(records).findRegister(measuredOn, SwimStroke.IM, 200);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"measuredOn, not-a-date", "stroke, UNKNOWN", "distanceM, not-a-number"})
+    void malformedFragmentFiltersReturnNoStore400WithoutLookingUpRecords(String field, String value) throws Exception {
+        // given: 날짜·영법·거리 중 하나가 형식에 맞지 않는 부분 조회 조건
+
+        // when: 강사가 잘못된 조건으로 기록 입력 폼만 요청
+        mvc.perform(get(PATH).with(user(principal("COACH"))).param("fragment", "true").param(field, value))
+                // then: 학생 정보를 조회하거나 폼을 렌더링하지 않고 캐시 금지 400 응답을 반환
+                .andExpect(status().isBadRequest())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().string(not(containsString("data-record-batch"))));
+        verifyNoInteractions(records);
+    }
+
     @Test
     void englishRosterUsesEnglishMessages() throws Exception {
         // given: 영어로 기록 관리를 사용하는 강사
@@ -195,14 +240,16 @@ class SwimRecordWebTest {
                         + "[^>]*type=\"submit\"[^>]*data-record-submit[^>]*>저장</button>\\s*$");
     }
 
-    @Test
-    void emptyRosterDoesNotShowSaveButton() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void emptyRosterDoesNotShowSaveButtonInFullPageOrFragment(boolean fragment) throws Exception {
         // given: 기록을 입력할 학생이 없는 명단
         when(records.findRegister(DATE, SwimStroke.FREESTYLE, 50))
                 .thenReturn(new SwimRecordService.Register(DATE, SwimStroke.FREESTYLE, 50, List.of()));
 
-        // when: 관리자가 빈 기록 입력 화면을 조회
-        mvc.perform(get(PATH).with(user(principal("ADMIN"))).locale(Locale.KOREAN))
+        // when: 관리자가 빈 기록 입력 화면 전체 또는 폼만 조회
+        mvc.perform(get(PATH).with(user(principal("ADMIN"))).locale(Locale.KOREAN)
+                        .param("fragment", Boolean.toString(fragment)))
                 // then: 빈 명단 안내만 표시하며 저장 버튼과 별도 저장 바는 노출하지 않음
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("기록을 입력할 활성 학생이 없습니다.")))
@@ -394,23 +441,24 @@ class SwimRecordWebTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "/history", "/91/edit", "/91/delete"})
+    @ValueSource(strings = {"", "?fragment=true", "/history", "/91/edit", "/91/delete"})
     void parentCannotAccessAnyManagementPage(String suffix) throws Exception {
         // given: 운영 기록 화면 URL을 알고 있는 학부모
 
-        // when: 학부모 권한으로 기록 관리 화면을 조회
+        // when: 학부모 권한으로 기록 관리 화면이나 입력 폼을 조회
         mvc.perform(get(PATH + suffix).with(user("parent").roles("PARENT")))
                 // then: 서비스에 접근하기 전에 403으로 차단
                 .andExpect(status().isForbidden());
         verifyNoInteractions(records);
     }
 
-    @Test
-    void anonymousUserIsRedirectedToLogin() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"", "?fragment=true"})
+    void anonymousUserIsRedirectedToLoginForFullPageAndFragment(String suffix) throws Exception {
         // given: 로그인하지 않은 방문자
 
-        // when: 기록 입력 화면 조회
-        mvc.perform(get(PATH))
+        // when: 기록 입력 화면 전체 또는 폼만 조회
+        mvc.perform(get(PATH + suffix))
                 // then: 학생·기록 정보 없이 로그인 화면으로 이동
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login"));
         verifyNoInteractions(records);

@@ -7,6 +7,11 @@ import com.ssams.child.domain.Child;
 import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.repository.ChildRepository;
+import com.ssams.child.application.ChildRecordSelectionService.Option;
+import com.ssams.schedule.domain.RecurringLesson;
+import com.ssams.schedule.domain.RecurringLessonParticipation;
+import com.ssams.schedule.repository.RecurringLessonRepository;
+import com.ssams.schedule.repository.RecurringLessonParticipationRepository;
 import com.ssams.swim.application.IntervalRecordService.BatchCommand;
 import com.ssams.swim.application.IntervalRecordService.RecordDetail;
 import com.ssams.swim.application.IntervalRecordService.UpdateCommand;
@@ -29,14 +34,17 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -72,6 +80,8 @@ class IntervalRecordServiceIntegrationTest {
     @Autowired AppUserRepository users;
     @Autowired JdbcTemplate jdbc;
     @Autowired TransactionTemplate transactions;
+    @Autowired RecurringLessonRepository lessons;
+    @Autowired RecurringLessonParticipationRepository participations;
 
     private AppUser admin;
     private AppUser coach;
@@ -99,6 +109,57 @@ class IntervalRecordServiceIntegrationTest {
 
         // then: UTC 날짜가 아닌 한국 업무 날짜를 반환
         assertThat(today).isEqualTo(TODAY);
+    }
+
+    @Test
+    @Transactional
+    void studentsWithLessonsComeFirstWhileNameAndIdOrderAndActiveEligibilityRemain() {
+        // given: 이름순으로 앞선 비수강생과 동명이인 수강생 두 명, 비활성 수강생
+        Child other = child("가학생", ChildStatus.ACTIVE);
+        Child first = child("나학생", ChildStatus.ACTIVE);
+        Child second = child("나학생", ChildStatus.ACTIVE);
+        Child inactive = child("비활성", ChildStatus.INACTIVE);
+        RecurringLesson lesson = lessons.saveAndFlush(RecurringLesson.create(TODAY.minusMonths(1),
+                LocalTime.of(16, 0), Set.of(TODAY.getDayOfWeek())));
+        for (Child student : List.of(second, first, inactive)) {
+            participations.saveAndFlush(RecurringLessonParticipation.create(lesson, student.getId(), TODAY, null));
+        }
+
+        // when: 해당 수업일의 인터벌 입력 학생을 조회
+        List<Option> students = service.findStudents(TODAY);
+
+        // then: 수강생을 이름·ID 순으로 먼저 표시하고 비수강생도 유지하되 비활성 학생은 제외
+        assertThat(students).extracting(Option::id).containsExactly(first.getId(), second.getId(), other.getId());
+    }
+
+    @Test
+    @Transactional
+    void changingToADateWithoutLessonsRestoresTheExistingNameOrder() {
+        // given: 오늘만 수강 중인 이름순 두 번째 학생과 비수강생
+        Child other = child("가학생", ChildStatus.ACTIVE);
+        Child enrolled = child("나학생", ChildStatus.ACTIVE);
+        RecurringLesson lesson = lessons.saveAndFlush(RecurringLesson.create(TODAY.minusMonths(1),
+                LocalTime.of(16, 0), Set.of(TODAY.getDayOfWeek())));
+        participations.saveAndFlush(RecurringLessonParticipation.create(lesson, enrolled.getId(), TODAY, null));
+
+        // when: 수업일과 수업 없는 전날의 인터벌 입력 학생을 조회
+        List<Option> onLessonDate = service.findStudents(TODAY);
+        List<Option> withoutLessons = service.findStudents(TODAY.minusDays(1));
+
+        // then: 요청 날짜에 맞춰 우선순위가 바뀌며 수업 없는 날에는 기존 이름순 명단을 반환
+        assertThat(onLessonDate).extracting(Option::id).containsExactly(enrolled.getId(), other.getId());
+        assertThat(withoutLessons).extracting(Option::id).containsExactly(other.getId(), enrolled.getId());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0999-12-31", "+10000-01-01", "2026-09-04"})
+    void studentLookupRejectsDatesOutsideTheRecordInputRange(String date) {
+        // given: 저장 가능한 범위를 벗어나거나 오늘보다 미래인 수행일
+        LocalDate performedOn = LocalDate.parse(date);
+
+        // when: 잘못된 수행일의 학생 우선순위를 조회
+        // then: 날짜 범위 또는 미래 날짜 오류로 조회를 거부
+        assertReason(() -> service.findStudents(performedOn), performedOn.getYear() == 2026 ? FUTURE_DATE : INVALID_INPUT);
     }
 
     @Test

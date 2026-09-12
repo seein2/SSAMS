@@ -7,6 +7,10 @@ import com.ssams.child.domain.Child;
 import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.repository.ChildRepository;
+import com.ssams.schedule.domain.RecurringLesson;
+import com.ssams.schedule.domain.RecurringLessonParticipation;
+import com.ssams.schedule.repository.RecurringLessonParticipationRepository;
+import com.ssams.schedule.repository.RecurringLessonRepository;
 import com.ssams.swim.application.SwimRecordService.BatchCommand;
 import com.ssams.swim.application.SwimRecordService.Entry;
 import com.ssams.swim.application.SwimRecordService.RecordDetail;
@@ -33,9 +37,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -73,6 +79,12 @@ class SwimRecordServiceIntegrationTest {
     AppUserRepository userRepository;
 
     @Autowired
+    RecurringLessonRepository lessonRepository;
+
+    @Autowired
+    RecurringLessonParticipationRepository participationRepository;
+
+    @Autowired
     JdbcTemplate jdbcTemplate;
 
     @Autowired
@@ -84,6 +96,9 @@ class SwimRecordServiceIntegrationTest {
 
     @BeforeEach
     void cleanDatabase() {
+        participationRepository.deleteAllInBatch();
+        jdbcTemplate.update("DELETE FROM recurring_lesson_weekday");
+        lessonRepository.deleteAllInBatch();
         jdbcTemplate.update("DELETE FROM swim_record");
         jdbcTemplate.update("DELETE FROM account_invitation");
         childRepository.deleteAllInBatch();
@@ -167,6 +182,48 @@ class SwimRecordServiceIntegrationTest {
                     assertThat(row.elapsedMs()).isEqualTo(80_120);
                     assertThat(row.childStatus()).isEqualTo(ChildStatus.INACTIVE);
                 });
+    }
+
+    @Test
+    void registerPlacesLessonStudentsFirstWithStableNamesAndIdsAndKeepsInactiveRecordsLast() {
+        // given: 수업 없는 활성 학생, 동명이인 수강생, 중복 수강생과 기록이 있는 비활성 수강생
+        Child withoutLesson = child("가수영", ChildStatus.ACTIVE);
+        Child first = child("나수영", ChildStatus.ACTIVE);
+        Child sameName = child("나수영", ChildStatus.ACTIVE);
+        Child multipleLessons = child("다수영", ChildStatus.ACTIVE);
+        Child inactiveWithoutLesson = child("가비활성", ChildStatus.INACTIVE);
+        Child inactive = child("나비활성", ChildStatus.INACTIVE);
+        stored(inactiveWithoutLesson, TODAY, FREESTYLE, 50, 81_120);
+        stored(inactive, TODAY, FREESTYLE, 50, 80_120);
+        enrollOn(TODAY, first, sameName, multipleLessons, inactive);
+        enrollOn(TODAY, multipleLessons);
+
+        // when: 수업일의 메인 기록 입력 명단을 조회
+        var students = recordService.findRegister(TODAY, FREESTYLE, 50).students();
+
+        // then: 수강생은 이름·ID 순으로 중복 없이 먼저 표시하고 나머지 활성·기존 비활성 기록을 유지
+        assertThat(students).extracting(SwimRecordService.StudentRow::childId)
+                .containsExactly(first.getId(), sameName.getId(), multipleLessons.getId(),
+                        withoutLesson.getId(), inactiveWithoutLesson.getId(), inactive.getId());
+    }
+
+    @Test
+    void registerUsesSelectedMeasurementDateForLessonPriority() {
+        // given: 오늘 수업 학생과 어제 수업 학생이 서로 다른 요일의 수업에 참여
+        Child todayStudent = child("가오늘", ChildStatus.ACTIVE);
+        Child yesterdayStudent = child("나어제", ChildStatus.ACTIVE);
+        enrollOn(TODAY, todayStudent);
+        enrollOn(TODAY.minusDays(1), yesterdayStudent);
+
+        // when: 측정일을 오늘에서 어제로 바꾸어 입력 명단을 다시 조회
+        var todayStudents = recordService.findRegister(TODAY, FREESTYLE, 50).students();
+        var yesterdayStudents = recordService.findRegister(TODAY.minusDays(1), FREESTYLE, 50).students();
+
+        // then: 각 측정일의 수강생이 먼저 표시되며 수업 없는 학생도 남아 있음
+        assertThat(todayStudents).extracting(SwimRecordService.StudentRow::childId)
+                .containsExactly(todayStudent.getId(), yesterdayStudent.getId());
+        assertThat(yesterdayStudents).extracting(SwimRecordService.StudentRow::childId)
+                .containsExactly(yesterdayStudent.getId(), todayStudent.getId());
     }
 
     @Test
@@ -908,6 +965,15 @@ class SwimRecordServiceIntegrationTest {
         assertThat(recordRepository.count()).isZero();
         assertThat(childRepository.findById(child.getId()).orElseThrow().getStatus())
                 .isEqualTo(ChildStatus.INACTIVE);
+    }
+
+    private void enrollOn(LocalDate date, Child... children) {
+        RecurringLesson lesson = lessonRepository.saveAndFlush(RecurringLesson.create(
+                TODAY.minusMonths(1), LocalTime.of(17, 0), Set.of(date.getDayOfWeek())));
+        for (Child child : children) {
+            participationRepository.saveAndFlush(RecurringLessonParticipation.create(
+                    lesson, child.getId(), TODAY.minusMonths(1), null));
+        }
     }
 
     private Child child(String name, ChildStatus status) {

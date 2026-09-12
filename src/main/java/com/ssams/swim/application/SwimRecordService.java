@@ -8,6 +8,7 @@ import com.ssams.child.application.ChildRecordSelectionService.Option;
 import com.ssams.child.domain.Child;
 import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.repository.ChildRepository;
+import com.ssams.schedule.application.ChildLessonQueryService;
 import com.ssams.swim.domain.SwimRecord;
 import com.ssams.swim.domain.SwimStroke;
 import com.ssams.swim.repository.SwimRecordRepository;
@@ -47,16 +48,19 @@ public class SwimRecordService {
 
     private final SwimRecordRepository recordRepository;
     private final ChildRecordSelectionService childSelectionService;
+    private final ChildLessonQueryService childLessonQueryService;
     private final ChildRepository childRepository;
     private final AppUserRepository userRepository;
     private final Clock clock;
 
     public SwimRecordService(SwimRecordRepository recordRepository,
                              ChildRecordSelectionService childSelectionService,
+                             ChildLessonQueryService childLessonQueryService,
                              ChildRepository childRepository,
                              AppUserRepository userRepository, Clock clock) {
         this.recordRepository = recordRepository;
         this.childSelectionService = childSelectionService;
+        this.childLessonQueryService = childLessonQueryService;
         this.childRepository = childRepository;
         this.userRepository = userRepository;
         this.clock = clock;
@@ -79,8 +83,11 @@ public class SwimRecordService {
             recordRepository.findPersonalBests(children.keySet(), stroke, distanceM)
                     .forEach(pb -> personalBests.put(pb.getChildId(), pb.getElapsedMs()));
         }
+        Set<Long> lessonChildIds = childLessonQueryService.findChildIdsWithEffectiveLessonOn(measuredOn);
         List<StudentRow> students = children.values().stream()
                 .sorted(Comparator.comparing((Option child) -> child.status() != ChildStatus.ACTIVE)
+                        .thenComparing(child -> child.status() == ChildStatus.ACTIVE
+                                && !lessonChildIds.contains(child.id()))
                         .thenComparing(Option::name).thenComparingLong(Option::id))
                 .map(child -> {
                     SwimRecord record = records.get(child.id());
