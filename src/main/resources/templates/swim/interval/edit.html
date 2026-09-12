@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{interval.edit.title}">인터벌 기록 수정</title>
@@ -32,7 +33,7 @@
             <a class="button secondary" th:href="@{/records/interval/history}" th:text="#{common.cancel}">취소</a>
         </div>
     </form>
-    <div class="swim-delete-link"><a class="button danger" th:href="@{/records/interval/{id}/delete(id=${intervalRecord.id})}"
+    <div class="swim-delete-link" sec:authorize="hasRole('ADMIN')"><a class="button danger" th:href="@{/records/interval/{id}/delete(id=${intervalRecord.id})}"
                                      th:text="#{interval.delete.link}">인터벌 기록 삭제</a></div>
 </section></main>
 </body></html>

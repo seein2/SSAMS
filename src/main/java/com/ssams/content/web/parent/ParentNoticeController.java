@@ -27,8 +27,8 @@ import java.io.IOException;
 public class ParentNoticeController {
 
     private static final Logger log = LoggerFactory.getLogger(ParentNoticeController.class);
-    private static final String LIST_VIEW = "content/parent/list";
-    private static final String DETAIL_VIEW = "content/parent/detail";
+    private static final String LIST_VIEW = "content/list";
+    private static final String DETAIL_VIEW = "content/detail";
 
     private final ParentNoticeService noticeService;
 
@@ -121,7 +121,9 @@ public class ParentNoticeController {
     private static void addNavigationModel(Model model, long childId, int page) {
         String homePath = "/parent/children/" + childId;
         model.addAttribute("parentHomePath", homePath);
-        model.addAttribute("parentNoticeReturnTo", noticeListPath(childId, page));
+        model.addAttribute("noticeListPath", homePath + "/notices");
+        model.addAttribute("noticeReturnTo", noticeListPath(childId, page));
+        model.addAttribute("noticeActiveNav", "parent-notices");
         model.addAttribute("parentNoticeSectionSuffix", "/notices?page=0");
     }
 

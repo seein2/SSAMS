@@ -37,6 +37,8 @@ public class LanguageController {
             "/admin/schedule/events",
             "/admin/schedule/events/new",
             "/coach",
+            "/coach/schedule",
+            "/coach/notices",
             "/attendance",
             "/records/main",
             "/records/main/history",
@@ -48,6 +50,12 @@ public class LanguageController {
     );
     private static final Pattern SETTINGS_PATH = Pattern.compile(
             "/settings\\?childId=[1-9][0-9]{0,18}"
+    );
+    private static final Pattern COACH_SCHEDULE_PATH = Pattern.compile(
+            "/coach/schedule\\?date=\\d{4}-\\d{2}-\\d{2}"
+    );
+    private static final Pattern COACH_NOTICE_PATH = Pattern.compile(
+            "/coach/notices(?:\\?page=(?:0|[1-9][0-9]{0,9})|/[1-9][0-9]{0,18})"
     );
     private static final Pattern CHILD_DASHBOARD_PATH = Pattern.compile(
             "/parent/children/[1-9][0-9]{0,18}"
@@ -175,6 +183,8 @@ public class LanguageController {
             return "/";
         }
         if (SAFE_RETURN_PATHS.contains(returnTo)
+                || COACH_SCHEDULE_PATH.matcher(returnTo).matches()
+                || COACH_NOTICE_PATH.matcher(returnTo).matches()
                 || SETTINGS_PATH.matcher(returnTo).matches()
                 || CHILD_DASHBOARD_PATH.matcher(returnTo).matches()
                 || PARENT_SCHEDULE_PATH.matcher(returnTo).matches()

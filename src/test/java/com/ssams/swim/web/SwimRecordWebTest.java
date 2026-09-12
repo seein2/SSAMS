@@ -122,7 +122,9 @@ class SwimRecordWebTest {
                 .andExpect(content().string(not(containsString("swim-format-hint"))))
                 .andExpect(content().string(containsString("name=\"_csrf\"")))
                 .andExpect(content().string(not(containsString("대표 학부모"))))
-                .andExpect(content().string(containsString("/records/main/history")));
+                .andExpect(content().string(containsString("/records/main/history")))
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString()
+                        .contains("data-record-delete")).isEqualTo(role.equals("ADMIN")));
     }
 
     @ParameterizedTest
@@ -145,13 +147,14 @@ class SwimRecordWebTest {
         // then: 조건·기록 ID·버전·시간·PB·CSRF가 일치하는 폼만 반환하고 전체 화면 요소는 제외
         assertThat(html.strip()).startsWith("<form").endsWith("</form>");
         assertThat(html).contains("data-record-batch", "김활성", "PB: 1:10.00", "name=\"_csrf\"",
-                        "/records/main/191/edit?inline=true", "/records/main/191/delete?inline=true")
+                        "/records/main/191/edit?inline=true")
                 .doesNotContain("<html", "<head", "<nav", "data-record-filters", "1:20.12", "PB: 1:19.00");
         Map.of("measuredOn", "2026-09-02", "stroke", "IM", "distanceM", "200",
                 "entries[0].childId", "11", "entries[0].recordId", "191",
                 "entries[0].expectedVersion", "7", "entries[0].time", "1:21.23")
                 .forEach((name, value) -> assertThat(html).containsPattern("<input(?=[^>]*name=\""
                         + Pattern.quote(name) + "\")(?=[^>]*value=\"" + Pattern.quote(value) + "\")[^>]*>"));
+        assertThat(html.contains("/records/main/191/delete?inline=true")).isEqualTo(role.equals("ADMIN"));
         verify(records).findRegister(measuredOn, SwimStroke.IM, 200);
     }
 
@@ -207,8 +210,8 @@ class SwimRecordWebTest {
             when(records.findHistory(0, null, "", null, null)).thenReturn(new PageImpl<>(List.of(detail(3))));
         }
 
-        // when: 강사가 지정한 언어로 해당 기록 화면을 조회
-        String html = mvc.perform(get(PATH + suffix).with(user(principal("COACH")))
+        // when: 관리자가 지정한 언어로 해당 기록 화면을 조회
+        String html = mvc.perform(get(PATH + suffix).with(user(principal("ADMIN")))
                         .locale(Locale.forLanguageTag(language)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
@@ -283,14 +286,14 @@ class SwimRecordWebTest {
                 "class=\"swim-row-meta\"", "PB: 1:19.00");
         assertThat(rows.getFirst())
                 .contains("data-record-id", "data-record-version", "data-record-actions",
-                        "data-record-edit", "data-record-delete", "data-record-feedback", "aria-live=\"polite\"",
+                        "data-record-edit", "data-record-feedback", "aria-live=\"polite\"",
                         "data-record-pb")
-                .doesNotContain("기존 기록", "swim-roster-time-help");
+                .doesNotContain("기존 기록", "swim-roster-time-help", "data-record-delete");
         assertThat(rows.get(1)).doesNotContain("swim-row-meta", "data-record-actions",
                 "data-record-edit", "data-record-delete");
         assertThat(rows.get(2)).containsSubsequence("id=\"entries2.time\"",
                 "class=\"swim-row-meta\"", "비활성");
-        assertThat(rows.get(2)).contains("data-record-actions", "data-record-edit", "data-record-delete");
+        assertThat(rows.get(2)).contains("data-record-actions", "data-record-edit").doesNotContain("data-record-delete");
     }
 
     @ParameterizedTest
@@ -467,10 +470,10 @@ class SwimRecordWebTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "/91/edit", "/91/delete", "/91/edit?inline=true", "/91/delete?inline=true"})
     void writesRequireCsrf(String suffix) throws Exception {
-        // given: CSRF 토큰을 포함하지 않은 강사 쓰기 요청
+        // given: CSRF 토큰을 포함하지 않은 관리자 쓰기 요청
 
         // when: 배치·개별 수정·삭제 중 해당 경로로 POST
-        mvc.perform(post(PATH + suffix).with(user(principal("COACH"))))
+        mvc.perform(post(PATH + suffix).with(user(principal("ADMIN"))))
                 // then: 보안 계층이 403으로 차단하고 서비스 미호출
                 .andExpect(status().isForbidden());
         verifyNoInteractions(records);
@@ -622,14 +625,13 @@ class SwimRecordWebTest {
         verify(records, never()).saveBatch(anyLong(), any());
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"ADMIN", "COACH"})
-    void inlineDeleteReturnsEmptyRecordSnapshotWithoutSavingOtherRows(String role) throws Exception {
+    @Test
+    void adminInlineDeleteReturnsEmptyRecordSnapshotWithoutSavingOtherRows() throws Exception {
         // given: 삭제할 기존 기록과 함께 전송된 다른 학생의 아직 저장하지 않은 입력
         when(records.findPersonalBest(11L, SwimStroke.FREESTYLE, 50)).thenReturn(null);
 
-        // when: ADMIN 또는 COACH가 확인을 마친 대상 행만 인라인 삭제
-        mvc.perform(inlineDelete(role)
+        // when: 관리자가 확인을 마친 대상 행만 인라인 삭제
+        mvc.perform(inlineDelete("ADMIN")
                         .param("entries[1].childId", "12")
                         .param("entries[1].time", "2:10.55"))
                 // then: 삭제된 값·버전은 비우고 PB가 없음을 빈 문자열로 알리는 캐시 금지 JSON을 반환
@@ -691,8 +693,8 @@ class SwimRecordWebTest {
         doThrow(new SwimRecordValidationException(SwimRecordValidationException.Reason.STALE_RECORD))
                 .when(records).delete(42L, 91L, 11L, 3L);
 
-        // when: 강사가 이전 버전으로 인라인 삭제를 제출
-        mvc.perform(inlineDelete("COACH"))
+        // when: 관리자가 이전 버전으로 인라인 삭제를 제출
+        mvc.perform(inlineDelete("ADMIN"))
                 // then: 삭제 후 조회나 자동 재시도 없이 충돌 안내와 null 스냅샷을 반환
                 .andExpect(status().isConflict())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
@@ -769,10 +771,10 @@ class SwimRecordWebTest {
 
         // when: 강사가 기록 수정 화면을 조회
         mvc.perform(get(PATH + "/91/edit").with(user(principal("COACH"))).locale(Locale.KOREAN))
-                // then: 비활성 안내와 수정·삭제 동작을 제공하며 학부모 연락처는 노출하지 않음
+                // then: 비활성 안내와 수정 폼을 제공하며 삭제 링크와 학부모 연락처는 노출하지 않음
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("비활성 학생입니다")))
-                .andExpect(content().string(containsString("/records/main/91/delete")))
+                .andExpect(content().string(not(containsString("/records/main/91/delete"))))
                 .andExpect(content().string(not(containsString("swim-edit-time-help"))))
                 .andExpect(content().string(not(containsString("aria-describedby=\"time-error\""))))
                 .andExpect(content().string(not(containsString("m:ss.SS 형식"))))
@@ -800,11 +802,50 @@ class SwimRecordWebTest {
     }
 
     @Test
+    void adminEditPageExposesDeleteConfirmationLink() throws Exception {
+        // given: 삭제 권한이 있는 관리자와 기존 수영 기록
+
+        // when: 기록 수정 화면을 조회
+        mvc.perform(get(PATH + "/91/edit").with(user(principal("ADMIN"))))
+                // then: 별도 삭제 확인 화면으로 이동할 링크를 제공
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/records/main/91/delete")));
+    }
+
+    @Test
+    void coachCannotOpenDeleteConfirmation() throws Exception {
+        // given: 수영 기록을 수정할 수 있지만 삭제 권한은 없는 강사
+
+        // when: 삭제 확인 화면 URL로 직접 접근
+        mvc.perform(get(PATH + "/91/delete").with(user(principal("COACH"))))
+                // then: 기록을 조회하기 전에 요청을 거부
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(records);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void coachCannotDeleteEvenWithCsrfAndCurrentVersion(boolean inline) throws Exception {
+        // given: 강사 계정과 올바른 CSRF·기록 ID·학생 ID·버전
+        var request = post(PATH + "/91/delete").with(user(principal("COACH"))).with(csrf())
+                .param("childId", "11").param("expectedVersion", "3");
+        if (inline) {
+            request.queryParam("inline", "true").accept(MediaType.APPLICATION_JSON);
+        }
+
+        // when: 일반 확인 또는 인라인 삭제 요청을 직접 전송
+        mvc.perform(request)
+                // then: 삭제 서비스를 호출하지 않고 403으로 거부
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(records);
+    }
+
+    @Test
     void deleteGetOnlyShowsExplicitConfirmation() throws Exception {
-        // given: 삭제 여부를 확인하려는 강사와 기존 기록
+        // given: 삭제 여부를 확인하려는 관리자와 기존 기록
 
         // when: 삭제 확인 GET 화면 조회
-        mvc.perform(get(PATH + "/91/delete").with(user(principal("COACH"))).locale(Locale.KOREAN))
+        mvc.perform(get(PATH + "/91/delete").with(user(principal("ADMIN"))).locale(Locale.KOREAN))
                 // then: 영구 삭제 경고·기록 시간·CSRF 폼만 표시하고 삭제하지 않음
                 .andExpect(status().isOk()).andExpect(view().name("swim/delete"))
                 .andExpect(content().string(containsString("이 기록 영구 삭제")))
@@ -813,13 +854,12 @@ class SwimRecordWebTest {
         verify(records, never()).delete(anyLong(), anyLong(), anyLong(), any());
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"ADMIN", "COACH"})
-    void eitherStaffRoleCanConfirmDeletion(String role) throws Exception {
+    @Test
+    void adminCanConfirmDeletion() throws Exception {
         // given: 삭제할 기록 ID·학생 ID·확인 시점 버전
 
         // when: 명시적 확인 폼을 POST로 제출
-        mvc.perform(post(PATH + "/91/delete").with(user(principal(role))).with(csrf()).locale(Locale.KOREAN)
+        mvc.perform(post(PATH + "/91/delete").with(user(principal("ADMIN"))).with(csrf()).locale(Locale.KOREAN)
                         .param("childId", "11").param("expectedVersion", "3"))
                 // then: 세션 작성자로 삭제하고 이력 화면으로 복귀
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl(PATH + "/history"))
@@ -835,7 +875,7 @@ class SwimRecordWebTest {
         when(records.find(91L)).thenReturn(detail(4));
 
         // when: 버전 3으로 삭제 요청
-        mvc.perform(post(PATH + "/91/delete").with(user(principal("COACH"))).with(csrf()).locale(Locale.KOREAN)
+        mvc.perform(post(PATH + "/91/delete").with(user(principal("ADMIN"))).with(csrf()).locale(Locale.KOREAN)
                         .param("childId", "11").param("expectedVersion", "3"))
                 // then: 409에서 기존 버전을 유지하고 최신 내용 재확인을 요구하며 삭제 버튼은 비활성
                 .andExpect(status().isConflict())
@@ -872,7 +912,7 @@ class SwimRecordWebTest {
         when(records.find(91L)).thenThrow(new SwimRecordNotFoundException());
 
         // when: 이전 삭제 확인 폼으로 다시 삭제 요청
-        mvc.perform(post(PATH + "/91/delete").with(user(principal("COACH"))).with(csrf()).locale(Locale.KOREAN)
+        mvc.perform(post(PATH + "/91/delete").with(user(principal("ADMIN"))).with(csrf()).locale(Locale.KOREAN)
                         .param("childId", "11").param("expectedVersion", "3"))
                 // then: 409 안내로 충돌을 알려주고 전체 이력 재조회 경로 제공
                 .andExpect(status().isConflict()).andExpect(view().name("swim/missing"))

@@ -106,11 +106,12 @@ class NoticeImageWebIntegrationTest {
 
     @Test
     void childContextAndActiveAccountsAreRecheckedForEachImageRequest() throws Exception {
-        // given: 같은 학부모의 형제 중 첫째에게만 공개한 사진과 다른 학부모·코치
+        // given: 같은 학부모의 형제 중 첫째에게만 공개한 사진과 다른 학부모·정지된 강사
         AppUser admin = admin();
         AppUser parent = parent();
         AppUser outsider = parent();
         AppUser coach = userRepository.saveAndFlush(AppUser.createCoach(unique(), "{noop}password", "코치"));
+        jdbc.update("UPDATE app_user SET status = 'SUSPENDED' WHERE id = ?", coach.getId());
         Child target = childRepository.saveAndFlush(Child.create(parent, "대상 자녀"));
         Child sibling = childRepository.saveAndFlush(Child.create(parent, "미대상 형제"));
         long noticeId = noticeService.create(admin.getId(), new NoticeCommand("선택 사진", null,
@@ -118,7 +119,7 @@ class NoticeImageWebIntegrationTest {
                 new NoticeImageCommand(List.of(png()), null));
         String path = imagePath(noticeId);
 
-        // when: 허용된 자녀 컨텍스트와 익명·코치·타인·형제·잘못된 공지 소속으로 사진을 요청
+        // when: 허용된 자녀 컨텍스트와 익명·정지된 강사·타인·형제·잘못된 공지 소속으로 사진을 요청
         mvc.perform(get(path).param("childId", target.getId().toString()).with(user(SsamsPrincipal.from(parent))))
                 .andExpect(status().isOk());
         MvcResult anonymous = deny(get(path));
@@ -143,6 +144,33 @@ class NoticeImageWebIntegrationTest {
         deny(get(path).param("childId", target.getId().toString()).with(user(SsamsPrincipal.from(parent))));
         jdbc.update("UPDATE app_user SET status = 'SUSPENDED' WHERE id = ?", admin.getId());
         deny(get(path).with(user(SsamsPrincipal.from(admin))));
+    }
+
+    @Test
+    void activeCoachReadsEveryNoticeImageWithoutChildContext() throws Exception {
+        // given: 전체 공개 사진 공지와 개별 학생에게만 공개한 사진 공지 및 활성 강사
+        AppUser admin = admin();
+        AppUser coach = userRepository.saveAndFlush(AppUser.createCoach(unique(), "{noop}password", "강사"));
+        Child target = childRepository.saveAndFlush(Child.create(parent(), "개별 공지 학생"));
+        long allNoticeId = createWithImages(admin, 1);
+        long selectedNoticeId = noticeService.create(admin.getId(),
+                new NoticeCommand("개별 사진 공지", "개별 본문", Notice.Audience.SELECTED_CHILDREN,
+                        List.of(target.getId()), false), new NoticeImageCommand(List.of(png()), null));
+
+        // when: 강사가 두 공지의 상세와 사진을 자녀 식별자 없이 요청
+        // then: 공용 상세에 사진이 표시되고 GET·HEAD가 허용되며 저장 키·관리 동작은 노출되지 않음
+        for (long noticeId : List.of(allNoticeId, selectedNoticeId)) {
+            String path = imagePath(noticeId);
+            String html = mvc.perform(get("/coach/notices/" + noticeId).with(user(SsamsPrincipal.from(coach))))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(html).contains("src=\"" + path + "\"")
+                    .doesNotContain(storageKey(noticeId), "/admin/notices", "childId=");
+            mvc.perform(get(path).with(user(SsamsPrincipal.from(coach))))
+                    .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
+                    .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "private, no-store, max-age=0"));
+            mvc.perform(head(path).with(user(SsamsPrincipal.from(coach))))
+                    .andExpect(status().isOk()).andExpect(content().bytes(new byte[0]));
+        }
     }
 
     @Test

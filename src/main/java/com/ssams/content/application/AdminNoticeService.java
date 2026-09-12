@@ -69,6 +69,7 @@ public class AdminNoticeService {
         return notices.map(notice -> new AdminSummary(
                 notice.getId(),
                 notice.getTitle(),
+                notice.getBody(),
                 notice.getAudience(),
                 targetCounts.getOrDefault(notice.getId(), 0L),
                 notice.getCreatedAt(),
@@ -352,6 +353,7 @@ public class AdminNoticeService {
     public record AdminSummary(
             long id,
             String title,
+            String body,
             Notice.Audience audience,
             long targetCount,
             Instant createdAt,

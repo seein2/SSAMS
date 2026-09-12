@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{swim.manage.title}">기록 관리</title>
@@ -84,7 +85,7 @@
                                         th:attr="data-action-url=@{/records/main/{id}/edit(id=${row.recordId},inline=true)},
                                                  aria-label=#{swim.inline.edit.label(${student.childName})}"
                                         th:text="#{swim.inline.edit}">수정</button>
-                                <button class="button danger" type="button" data-record-delete
+                                <button sec:authorize="hasRole('ADMIN')" class="button danger" type="button" data-record-delete
                                         th:attr="data-action-url=@{/records/main/{id}/delete(id=${row.recordId},inline=true)},
                                                  data-confirm-message=#{swim.inline.delete.confirm(${student.childName})},
                                                  aria-label=#{swim.inline.delete.label(${student.childName})}"

@@ -391,7 +391,7 @@
     text-decoration: none;
 }
 
-.admin-calendar-entry-link:hover {
+.admin-calendar-entry-link[href]:hover {
     text-decoration: underline;
 }
 
@@ -448,6 +448,11 @@
     max-width: 100%;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.admin-calendar-entry-link:not([href]) .calendar-entry-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .calendar-entry-state {

@@ -103,12 +103,12 @@ class ParentNoticeWebIntegrationTest {
         }
         mockMvc.perform(get(listPath).with(parent(parent)))
                 .andExpect(status().isOk())
-                .andExpect(view().name("content/parent/list"))
+                .andExpect(view().name("content/list"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"))
                 .andExpect(content().string(containsString("권한 공지")));
         mockMvc.perform(get(listPath + "/{noticeId}", notice.getId()).with(parent(parent)))
                 .andExpect(status().isOk())
-                .andExpect(view().name("content/parent/detail"))
+                .andExpect(view().name("content/detail"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"));
     }
 
@@ -138,8 +138,8 @@ class ParentNoticeWebIntegrationTest {
                 .doesNotContain(
                         "class=\"child-selector",
                         "aria-label=\"자녀 선택\"",
-                        "class=\"parent-notice-eyebrow\"",
-                        "class=\"parent-notice-body\"",
+                        "class=\"notice-reader-eyebrow\"",
+                        "class=\"notice-reader-body\"",
                         "추가 내용이 없습니다."
                 );
     }
@@ -324,11 +324,11 @@ class ParentNoticeWebIntegrationTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"));
         assertThat(occurrences(
                 firstPage.getResponse().getContentAsString(),
-                "<a class=\"parent-notice-link\""
+                "<a class=\"notice-reader-link\""
         )).isEqualTo(10);
         assertThat(occurrences(
                 secondPage.getResponse().getContentAsString(),
-                "<a class=\"parent-notice-link\""
+                "<a class=\"notice-reader-link\""
         )).isEqualTo(1);
         assertThat(secondPage.getResponse().getContentAsString())
                 .contains("href=\"" + noticeListPath(sibling) + "?page=0\"")

@@ -381,7 +381,7 @@ class IntervalRecordWebTest {
             String action, String field, String value, String language) throws Exception {
         // given: 숫자 형식·Long 범위·학생 양수 및 버전 비음수 계약을 위반한 숨은 학생 또는 버전 값
         var request = action.equals("edit") ? edit("COACH")
-                : post(PATH + "/91/delete").with(user(principal("COACH"))).with(csrf())
+                : post(PATH + "/91/delete").with(user(principal("ADMIN"))).with(csrf())
                     .param("childId", "11").param("expectedVersion", "3");
         request.locale(Locale.forLanguageTag(language)).with(httpRequest -> {
             httpRequest.setParameter(field, value);
@@ -493,11 +493,12 @@ class IntervalRecordWebTest {
 
         // when: 해당 기록의 수정 화면을 조회
         mvc.perform(get(PATH + "/91/edit").with(user(principal(role))).locale(Locale.KOREAN))
-                // then: 비활성 안내와 수정/삭제 경로, 버전, m:ss 원래 값을 제공
+                // then: 비활성 안내와 수정 폼, 버전, m:ss 원래 값을 제공하고 삭제 링크는 관리자에게만 노출
                 .andExpect(status().isOk()).andExpect(view().name("swim/interval/edit"))
                 .andExpect(content().string(containsString("비활성 학생입니다.")))
                 .andExpect(content().string(containsString("value=\"1:20\"")))
-                .andExpect(content().string(containsString("/records/interval/91/delete")));
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString()
+                        .contains("/records/interval/91/delete")).isEqualTo(role.equals("ADMIN")));
     }
 
     @ParameterizedTest
@@ -533,11 +534,34 @@ class IntervalRecordWebTest {
     }
 
     @Test
+    void coachCannotOpenIntervalDeleteConfirmation() throws Exception {
+        // given: 인터벌 기록을 수정할 수 있지만 삭제 권한은 없는 강사
+
+        // when: 삭제 확인 화면 URL로 직접 접근
+        mvc.perform(get(PATH + "/91/delete").with(user(principal("COACH"))))
+                // then: 기록을 조회하기 전에 403으로 차단
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(records, children);
+    }
+
+    @Test
+    void coachCannotDeleteIntervalRecordEvenWithCsrfAndCurrentVersion() throws Exception {
+        // given: 강사 계정과 올바른 CSRF·기록 ID·학생 ID·버전
+
+        // when: 삭제 확인 요청을 직접 전송
+        mvc.perform(post(PATH + "/91/delete").with(user(principal("COACH"))).with(csrf())
+                        .param("childId", "11").param("expectedVersion", "3"))
+                // then: 삭제 서비스를 호출하지 않고 403으로 차단
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(records, children);
+    }
+
+    @Test
     void deletionRequiresASeparateConfirmationAndDescribesItsOneRecordScope() throws Exception {
         // given: 같은 일괄 등록의 다른 학생에게 영향 없이 삭제할 한 기록
 
         // when: 삭제 확인 화면을 조회
-        mvc.perform(get(PATH + "/91/delete").with(user(principal("COACH"))).locale(Locale.KOREAN))
+        mvc.perform(get(PATH + "/91/delete").with(user(principal("ADMIN"))).locale(Locale.KOREAN))
                 // then: 기록 식별자·목표·횟수·복구 불가·한 행 범위와 CSRF 확인 폼을 제공하고 아직 삭제하지 않음
                 .andExpect(status().isOk()).andExpect(view().name("swim/interval/delete"))
                 .andExpect(content().string(containsString("기록 #91")))
@@ -546,13 +570,12 @@ class IntervalRecordWebTest {
         verify(records, never()).delete(anyLong(), anyLong(), anyLong(), any());
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"ADMIN", "COACH"})
-    void confirmedDeletionDelegatesExactlyOneStudentRecord(String role) throws Exception {
-        // given: 직원이 버전 3인 학생 11의 기록 91 삭제를 확인
+    @Test
+    void adminConfirmedDeletionDelegatesExactlyOneStudentRecord() throws Exception {
+        // given: 관리자가 버전 3인 학생 11의 기록 91 삭제를 확인
 
         // when: CSRF가 포함된 삭제 확인 POST
-        mvc.perform(post(PATH + "/91/delete").with(user(principal(role))).with(csrf())
+        mvc.perform(post(PATH + "/91/delete").with(user(principal("ADMIN"))).with(csrf())
                         .param("childId", "11").param("expectedVersion", "3"))
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl(PATH + "/history"));
 
@@ -572,7 +595,7 @@ class IntervalRecordWebTest {
             request = edit("COACH");
         } else {
             doThrow(stale).when(records).delete(42L, 91L, 11L, 3L);
-            request = post(PATH + "/91/delete").with(user(principal("COACH"))).with(csrf())
+            request = post(PATH + "/91/delete").with(user(principal("ADMIN"))).with(csrf())
                     .param("childId", "11").param("expectedVersion", "3");
         }
 
@@ -611,10 +634,10 @@ class IntervalRecordWebTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "/91/edit", "/91/delete"})
     void staffWritesWithoutCsrfAreRejected(String suffix) throws Exception {
-        // given: 인증되었지만 CSRF 토큰이 없는 강사
+        // given: 인증되었지만 CSRF 토큰이 없는 관리자
 
         // when: 관리 쓰기 요청
-        mvc.perform(post(PATH + suffix).with(user(principal("COACH"))))
+        mvc.perform(post(PATH + suffix).with(user(principal("ADMIN"))))
                 // then: 요청을 거부하며 저장 로직에 도달하지 않음
                 .andExpect(status().isForbidden());
         verifyNoInteractions(records, children);

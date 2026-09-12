@@ -5,42 +5,49 @@
     <meta name="referrer" content="no-referrer">
     <title th:text="#{parentNotice.title}">공지</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
-    <link rel="stylesheet" th:href="@{/css/parent-notice.css}">
+    <th:block th:if="${noticeActiveNav == 'coach-notices'}">
+        <link rel="stylesheet" th:href="@{/css/admin-app.css}">
+        <script defer th:src="@{/js/admin/admin-app-layout.js}"></script>
+    </th:block>
+    <link rel="stylesheet" th:href="@{/css/notice-reader.css}">
 </head>
-<body class="app-layout parent-app-page parent-notice-page">
+<body class="app-layout notice-reader-page"
+      th:classappend="${noticeActiveNav == 'coach-notices'} ? 'admin-app-page' : 'parent-app-page'">
 <div th:replace="~{fragments/app-header :: appHeader(
-        ${parentNoticeReturnTo}, false, 'parent-notices', ${parentHomePath})}"></div>
+        ${noticeReturnTo}, false, ${noticeActiveNav}, ${parentHomePath})}"></div>
 <main class="page-shell">
     <section class="app-page-content">
         <header class="app-page-heading">
             <h1 th:text="#{parentNotice.heading}">공지</h1>
         </header>
-        <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
-                ${dashboard.selectableChildren}, ${selectedChildId}, ${parentNoticeSectionSuffix})}"></div>
+        <th:block th:if="${dashboard != null}">
+            <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
+                    ${dashboard.selectableChildren}, ${selectedChildId}, ${parentNoticeSectionSuffix})}"></div>
+        </th:block>
 
-        <p class="app-panel parent-notice-empty" th:if="${noticePage.empty}"
+        <p class="app-panel notice-reader-empty" th:if="${noticePage.empty}"
            th:text="#{parentNotice.empty}">표시할 공지가 없습니다.</p>
 
-        <ol class="app-panel parent-notice-list" th:unless="${noticePage.empty}">
+        <ol class="app-panel notice-reader-list" th:unless="${noticePage.empty}">
             <li th:each="notice : ${noticePage.content}">
-                <a class="parent-notice-link"
-                   th:href="@{/parent/children/{childId}/notices/{noticeId}(childId=${selectedChildId},noticeId=${notice.id})}">
+                <a class="notice-reader-link"
+                   th:href="${noticeListPath + '/' + notice.id}">
                     <time th:datetime="${notice.createdAt}"
                           th:text="${#temporals.format(notice.createdAt, #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')}">2026-09-04 10:00</time>
                     <h2 th:text="${notice.title}">공지 제목</h2>
-                    <p class="parent-notice-preview"
+                    <p class="notice-reader-preview"
                        th:if="${notice.body != null and !#strings.isEmpty(notice.body)}"
                        th:text="${notice.body}">공지 본문 미리보기</p>
-                    <span class="parent-notice-updated" th:if="${notice.modified}"
+                    <span class="notice-reader-updated" th:if="${notice.createdAt != notice.updatedAt}"
                           th:text="#{parentNotice.updated}">수정됨</span>
-                    <span class="parent-notice-image-count" th:if="${notice.imageCount > 0}"
+                    <span class="notice-reader-image-count" th:if="${notice.imageCount > 0}"
                           th:text="#{notice.images.count(${notice.imageCount})}">사진 2장</span>
-                    <span class="parent-notice-open" aria-hidden="true">→</span>
+                    <span class="notice-reader-open" aria-hidden="true">→</span>
                 </a>
             </li>
         </ol>
 
-        <nav class="parent-notice-pagination" th:if="${noticePage.totalPages > 1}"
+        <nav class="notice-reader-pagination" th:if="${noticePage.totalPages > 1}"
              th:attr="aria-label=#{notice.pagination}">
             <a class="button secondary" th:if="${noticePage.hasPrevious()}"
                th:href="${noticePreviousPath}" th:text="#{notice.previous}">이전</a>
