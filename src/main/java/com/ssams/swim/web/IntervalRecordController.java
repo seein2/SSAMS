@@ -74,6 +74,15 @@ public class IntervalRecordController {
         return "swim/interval/manage";
     }
 
+    @GetMapping("/session")
+    String session(@AuthenticationPrincipal SsamsPrincipal principal, Model model, HttpServletResponse response) {
+        SensitiveResponseHeaders.preventCaching(response);
+        model.addAttribute("sessionStudents", children.findActiveChildren());
+        model.addAttribute("sessionOwnerId", principal.getUserId());
+        model.addAttribute("recordReturnTo", "/records/interval/session");
+        return "swim/interval/session";
+    }
+
     @PostMapping
     String saveBatch(@AuthenticationPrincipal SsamsPrincipal principal,
                      @Valid @ModelAttribute("intervalBatchForm") IntervalRecordForm.Batch form, BindingResult errors,

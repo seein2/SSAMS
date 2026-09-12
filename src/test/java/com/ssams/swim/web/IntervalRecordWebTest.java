@@ -94,6 +94,69 @@ class IntervalRecordWebTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"ADMIN", "COACH"})
+    void bothStaffRolesSeeActiveStudentsAndAccountScopeWithoutLoadingRecords(String role) throws Exception {
+        // given: 타이머를 사용할 관리자 또는 강사와 활성 학생 두 명
+        var students = List.of(
+                new ChildRecordSelectionService.Option(11, "김활성", ChildStatus.ACTIVE),
+                new ChildRecordSelectionService.Option(9_007_199_254_740_993L, "이활성", ChildStatus.ACTIVE));
+        when(children.findActiveChildren()).thenReturn(students);
+
+        // when: 레인 인터벌 진행 화면을 조회
+        var result = mvc.perform(get(PATH + "/session").with(user(principal(role))).locale(Locale.KOREAN));
+
+        // then: 활성 학생 ID·이름과 계정 구분값을 제공하고 기록 조회 없이 캐시를 금지
+        result.andExpect(status().isOk())
+                .andExpect(view().name("swim/interval/session"))
+                .andExpect(model().attribute("sessionStudents", students))
+                .andExpect(model().attribute("sessionOwnerId", 42L))
+                .andExpect(model().attribute("recordReturnTo", PATH + "/session"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().string(containsString("레인 인터벌")))
+                .andExpect(content().string(containsString("data-session-owner=\"42\"")))
+                .andExpect(content().string(containsString("<option value=\"11\">김활성</option>")))
+                .andExpect(content().string(containsString("<option value=\"9007199254740993\">이활성</option>")))
+                .andExpect(content().string(containsString("/js/interval-session.js")));
+        verify(children).findActiveChildren();
+        verifyNoInteractions(records);
+    }
+
+    @Test
+    void sessionEscapesStudentNamesBeforePassingThemToTheBrowser() throws Exception {
+        // given: HTML 태그와 특수문자가 포함된 활성 학생 이름
+        when(children.findActiveChildren()).thenReturn(List.of(
+                new ChildRecordSelectionService.Option(11, "<script>학생</script> & 친구", ChildStatus.ACTIVE)));
+
+        // when: 강사가 인터벌 진행 화면을 조회
+        String html = mvc.perform(get(PATH + "/session").with(user(principal("COACH"))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        // then: 학생 이름을 실행 가능한 태그 없이 이스케이프한 선택지로 전달
+        assertThat(html).contains("<option value=\"11\">&lt;script&gt;학생&lt;/script&gt; &amp; 친구</option>")
+                .doesNotContain("<script>학생</script>");
+        verifyNoInteractions(records);
+    }
+
+    @Test
+    void sessionRendersAnEmptyRosterWhenThereAreNoActiveStudents() throws Exception {
+        // given: 활성 학생이 없는 상태
+        when(children.findActiveChildren()).thenReturn(List.of());
+
+        // when: 관리자가 인터벌 진행 화면을 조회
+        var result = mvc.perform(get(PATH + "/session").with(user(principal("ADMIN"))))
+                .andExpect(status().isOk()).andReturn();
+
+        // then: 예시 학생으로 대체하지 않고 빈 학생 목록을 화면에 전달
+        assertThat(result.getModelAndView().getModel().get("sessionStudents")).isEqualTo(List.of());
+        var roster = Pattern.compile("<select[^>]*id=\"session-students\"[^>]*>([\\s\\S]*?)</select>")
+                .matcher(result.getResponse().getContentAsString());
+        assertThat(roster.find()).isTrue();
+        assertThat(roster.group(1)).doesNotContain("<option");
+        verify(children).findActiveChildren();
+        verifyNoInteractions(records);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ADMIN", "COACH"})
     void bothStaffRolesSeeEightStrokesFourDistancesAndActiveStudentSelection(String role) throws Exception {
         // given: 공통 기록 영역을 이용할 수 있는 관리자 또는 강사와 활성 학생 두 명
 
@@ -608,7 +671,7 @@ class IntervalRecordWebTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "/students?performedOn=2026-09-03", "/history", "/91/edit", "/91/delete"})
+    @ValueSource(strings = {"", "/session", "/students?performedOn=2026-09-03", "/history", "/91/edit", "/91/delete"})
     void parentCannotAccessAnyIntervalManagementScreen(String suffix) throws Exception {
         // given: 기록 관리 권한이 없는 학부모
 
@@ -644,7 +707,7 @@ class IntervalRecordWebTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "/students?performedOn=2026-09-03", "/history", "/91/edit", "/91/delete"})
+    @ValueSource(strings = {"", "/session", "/students?performedOn=2026-09-03", "/history", "/91/edit", "/91/delete"})
     void anonymousRequestsAreRedirectedToLogin(String suffix) throws Exception {
         // given: 로그인하지 않은 방문자
 
