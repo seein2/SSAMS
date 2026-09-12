@@ -84,9 +84,10 @@ class IntervalRecordWebTest {
     @BeforeEach
     void prepareRecords() {
         when(records.today()).thenReturn(DATE);
-        when(children.findActiveChildren()).thenReturn(List.of(
+        when(records.findStudents(DATE)).thenReturn(List.of(
                 new ChildRecordSelectionService.Option(11, "김활성", ChildStatus.ACTIVE),
                 new ChildRecordSelectionService.Option(12, "이활성", ChildStatus.ACTIVE)));
+        when(records.findStudents(null)).thenThrow(new SwimRecordValidationException(SwimRecordValidationException.Reason.INVALID_INPUT));
         when(records.find(91L)).thenReturn(detail(91, ChildStatus.ACTIVE));
         when(records.findHistory(0, null, "", null, null)).thenReturn(new PageImpl<>(List.of(detail(91, ChildStatus.ACTIVE))));
     }
@@ -117,6 +118,107 @@ class IntervalRecordWebTest {
         assertThat(form.getSubmissionToken()).isEqualTo(UUID.fromString(form.getSubmissionToken()).toString());
         assertThat(form.getTargetInterval()).isNull();
         assertThat(form.getPlannedRepetitions()).isNull();
+    }
+
+    @Test
+    void initialFormDisplaysStudentsInTodaysLessonOrder() throws Exception {
+        // given: 오늘 수업에 참여하는 이활성 학생을 먼저 반환하는 학생 명단
+        when(records.findStudents(DATE)).thenReturn(List.of(
+                new ChildRecordSelectionService.Option(12, "이활성", ChildStatus.ACTIVE),
+                new ChildRecordSelectionService.Option(11, "김활성", ChildStatus.ACTIVE)));
+
+        // when: 강사가 인터벌 신규 등록 화면을 조회
+        String html = mvc.perform(get(PATH).with(user(principal("COACH"))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        // then: 오늘 날짜의 수강 우선순위와 날짜 변경용 주소를 화면에 제공
+        assertThat(html.indexOf("이활성")).isLessThan(html.indexOf("김활성"));
+        assertThat(html).contains("data-students-url=\"/records/interval/students\"");
+        verify(records).findStudents(DATE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ADMIN", "COACH"})
+    void dateLookupReturnsOrderedStringIdsWithoutCaching(String role) throws Exception {
+        // given: 다른 날짜에 수강하는 학생과 자바스크립트 정수 정밀도를 넘는 학생 ID
+        LocalDate performedOn = DATE.minusDays(1);
+        when(records.findStudents(performedOn)).thenReturn(List.of(
+                new ChildRecordSelectionService.Option(9_007_199_254_740_993L, "수강생", ChildStatus.ACTIVE),
+                new ChildRecordSelectionService.Option(11, "비수강생", ChildStatus.ACTIVE)));
+
+        // when: 직원이 변경한 날짜의 학생 표시 순서를 조회
+        var result = mvc.perform(get(PATH + "/students").with(user(principal(role)))
+                .param("performedOn", performedOn.toString()));
+
+        // then: 개인정보와 정밀도 손실 없이 순서대로 문자열 ID만 반환하며 캐시를 금지
+        result.andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+                .andExpect(content().string("[\"9007199254740993\",\"11\"]"));
+        verify(records).findStudents(performedOn);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"not-a-date", "2026-02-30", ""})
+    void malformedDateLookupIsRejectedWithoutLookingUpStudents(String date) throws Exception {
+        // given: 날짜 형식이 잘못되었거나 비어 있는 수행일
+
+        // when: 강사가 잘못된 날짜의 학생 순서를 요청
+        var result = mvc.perform(get(PATH + "/students").with(user(principal("COACH"))).param("performedOn", date));
+
+        // then: 학생 조회 없이 400 오류와 캐시 금지를 반환
+        result.andExpect(status().isBadRequest())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
+        verify(records, never()).findStudents(any());
+    }
+
+    @Test
+    void failedSubmissionKeepsInputsAndSelectionInTheSubmittedDatesOrder() throws Exception {
+        // given: 전날에는 이활성 학생이 수강 중이며 페이스 형식만 잘못된 제출
+        LocalDate performedOn = DATE.minusDays(1);
+        when(records.findStudents(performedOn)).thenReturn(List.of(
+                new ChildRecordSelectionService.Option(12, "이활성", ChildStatus.ACTIVE),
+                new ChildRecordSelectionService.Option(11, "김활성", ChildStatus.ACTIVE)));
+        var request = batch("COACH").with(httpRequest -> {
+            httpRequest.setParameter("performedOn", performedOn.toString());
+            httpRequest.setParameter("targetInterval", "1:20.00");
+            return httpRequest;
+        });
+
+        // when: 입력 오류로 제출 화면을 다시 표시
+        String html = mvc.perform(request).andExpect(status().isBadRequest())
+                .andReturn().getResponse().getContentAsString();
+
+        // then: 제출 날짜의 우선순위로 표시하면서 선택·공통 입력·제출 토큰을 보존
+        assertThat(html.indexOf("이활성")).isLessThan(html.indexOf("김활성"));
+        assertThat(html).contains("value=\"2026-09-02\"", "value=\"1:20.00\"", "value=\"" + TOKEN + "\"")
+                .containsPattern("<input(?=[^>]*name=\"childIds\")(?=[^>]*value=\"12\")(?=[^>]*checked=\"checked\")[^>]*>");
+        verify(records).findStudents(performedOn);
+        verify(records, never()).saveBatch(anyLong(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"not-a-date", "0999-12-31", "+10000-01-01", "2026-09-04"})
+    void invalidSubmittedDateKeepsTheFormAndUsesTodaysRoster(String date) throws Exception {
+        // given: 날짜가 잘못되었고 페이스 오류도 있어 저장되지 않는 원래 제출
+        if (!date.equals("not-a-date")) {
+            when(records.findStudents(LocalDate.parse(date)))
+                    .thenThrow(new SwimRecordValidationException(SwimRecordValidationException.Reason.INVALID_INPUT));
+        }
+        var request = batch("COACH").with(httpRequest -> {
+            httpRequest.setParameter("performedOn", date);
+            httpRequest.setParameter("targetInterval", "1:20.00");
+            return httpRequest;
+        });
+
+        // when: 잘못된 날짜가 포함된 제출을 검증
+        String html = mvc.perform(request).andExpect(status().isBadRequest())
+                .andExpect(view().name("swim/interval/manage")).andReturn().getResponse().getContentAsString();
+
+        // then: 오류 화면에서 기존 토큰·페이스·체크 상태를 유지하고 오늘 명단을 제공
+        assertThat(html).contains("김활성", "이활성", "value=\"1:20.00\"", "value=\"" + TOKEN + "\"")
+                .containsPattern("<input(?=[^>]*name=\"childIds\")(?=[^>]*value=\"11\")(?=[^>]*checked=\"checked\")[^>]*>");
+        verify(records).findStudents(DATE);
+        verify(records, never()).saveBatch(anyLong(), any());
     }
 
     @ParameterizedTest
@@ -166,7 +268,7 @@ class IntervalRecordWebTest {
     @CsvSource({"ko,인터벌을 등록할 활성 학생이 없습니다.", "en,There are no active students available for new interval records."})
     void emptyActiveRosterHasLocalizedGuidanceAndDisabledSave(String language, String message) throws Exception {
         // given: 신규 등록 가능한 활성 학생이 없는 상태
-        when(children.findActiveChildren()).thenReturn(List.of());
+        when(records.findStudents(DATE)).thenReturn(List.of());
 
         // when: 지정 언어로 신규 등록 화면을 조회
         String html = mvc.perform(get(PATH).with(user(principal("COACH"))).locale(Locale.forLanguageTag(language)))
@@ -320,7 +422,7 @@ class IntervalRecordWebTest {
     @Test
     void inactiveSelectedStudentRemainsVisibleAndCheckedAfterAtomicRejection() throws Exception {
         // given: 화면 조회 이후 선택 학생이 비활성으로 전환되어 전체 저장이 거부됨
-        when(children.findActiveChildren()).thenReturn(List.of(new ChildRecordSelectionService.Option(12, "이활성", ChildStatus.ACTIVE)));
+        when(records.findStudents(DATE)).thenReturn(List.of(new ChildRecordSelectionService.Option(12, "이활성", ChildStatus.ACTIVE)));
         when(children.findChildrenById(any())).thenReturn(Map.of(11L,
                 new ChildRecordSelectionService.Option(11, "김비활성", ChildStatus.INACTIVE)));
         when(records.saveBatch(eq(42L), any())).thenThrow(new SwimRecordValidationException(SwimRecordValidationException.Reason.INACTIVE_CHILD));
@@ -483,7 +585,7 @@ class IntervalRecordWebTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "/history", "/91/edit", "/91/delete"})
+    @ValueSource(strings = {"", "/students?performedOn=2026-09-03", "/history", "/91/edit", "/91/delete"})
     void parentCannotAccessAnyIntervalManagementScreen(String suffix) throws Exception {
         // given: 기록 관리 권한이 없는 학부모
 
@@ -519,7 +621,7 @@ class IntervalRecordWebTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "/history", "/91/edit", "/91/delete"})
+    @ValueSource(strings = {"", "/students?performedOn=2026-09-03", "/history", "/91/edit", "/91/delete"})
     void anonymousRequestsAreRedirectedToLogin(String suffix) throws Exception {
         // given: 로그인하지 않은 방문자
 

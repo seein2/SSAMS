@@ -7,8 +7,12 @@ import com.ssams.child.domain.Child;
 import com.ssams.child.repository.ChildRepository;
 import com.ssams.schedule.application.ChildLessonQueryService.LessonParticipation;
 import com.ssams.schedule.application.ChildLessonQueryService.LessonManagement;
+import com.ssams.schedule.domain.FacilityClosure;
 import com.ssams.schedule.domain.RecurringLesson;
+import com.ssams.schedule.domain.RecurringLessonOccurrence;
 import com.ssams.schedule.domain.RecurringLessonParticipation;
+import com.ssams.schedule.repository.FacilityClosureRepository;
+import com.ssams.schedule.repository.RecurringLessonOccurrenceRepository;
 import com.ssams.schedule.repository.RecurringLessonParticipationRepository;
 import com.ssams.schedule.repository.RecurringLessonRepository;
 import jakarta.persistence.EntityManagerFactory;
@@ -17,6 +21,8 @@ import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -61,6 +67,12 @@ class ChildLessonQueryServiceIntegrationTest {
     RecurringLessonParticipationRepository participationRepository;
 
     @Autowired
+    RecurringLessonOccurrenceRepository occurrenceRepository;
+
+    @Autowired
+    FacilityClosureRepository closureRepository;
+
+    @Autowired
     ChildRepository childRepository;
 
     @Autowired
@@ -74,11 +86,196 @@ class ChildLessonQueryServiceIntegrationTest {
 
     @AfterEach
     void cleanDatabase() {
+        occurrenceRepository.deleteAllInBatch();
         participationRepository.deleteAllInBatch();
         jdbcTemplate.update("DELETE FROM recurring_lesson_weekday");
         lessonRepository.deleteAllInBatch();
         childRepository.deleteAllInBatch();
         appUserRepository.deleteAllInBatch();
+        closureRepository.deleteAllInBatch();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(nullValues = "-", value = {
+            "운영 시작일은 포함, 0, -, 0, -, THURSDAY, true",
+            "운영 종료일은 포함, -14, 0, -14, -, THURSDAY, true",
+            "참여 시작일은 포함, -14, -, 0, -, THURSDAY, true",
+            "참여 종료일은 포함, -14, -, -14, 0, THURSDAY, true",
+            "운영 시작 전은 제외, 1, -, 1, -, THURSDAY, false",
+            "운영 종료 후는 제외, -14, -1, -14, -, THURSDAY, false",
+            "참여 시작 전은 제외, -14, -, 1, -, THURSDAY, false",
+            "참여 종료 후는 제외, -14, -, -14, -1, THURSDAY, false",
+            "요일이 다르면 제외, -14, -, -14, -, FRIDAY, false"
+    })
+    @DisplayName("선택 날짜의 운영·참여 기간과 요일에 유효한 학생만 조회한다")
+    void findEffectiveLessonChildrenUsesSelectedDateAndInclusivePeriods(
+            String scenario,
+            int lessonStartOffset,
+            Integer lessonEndOffset,
+            int participationStartOffset,
+            Integer participationEndOffset,
+            DayOfWeek weekday,
+            boolean expected
+    ) {
+        // given: 오늘과 다른 선택 날짜를 기준으로 운영·참여 경계와 요일이 정해진 수업
+        LocalDate selectedDate = TODAY.minusWeeks(1);
+        Child child = saveChild("기간 경계 학생");
+        RecurringLesson lesson = saveLesson(
+                Set.of(weekday), LocalTime.of(17, 0),
+                selectedDate.plusDays(lessonStartOffset),
+                lessonEndOffset == null ? null : selectedDate.plusDays(lessonEndOffset)
+        );
+        saveParticipation(
+                lesson, child, selectedDate.plusDays(participationStartOffset),
+                participationEndOffset == null ? null : selectedDate.plusDays(participationEndOffset)
+        );
+
+        // when: 선택 날짜에 유효한 수업이 있는 학생 ID를 조회
+        Set<Long> result = childLessonQueryService.findChildIdsWithEffectiveLessonOn(selectedDate);
+
+        // then: 시작·종료일을 포함한 두 기간과 요일이 모두 맞을 때만 학생이 포함됨
+        assertThat(result).isEqualTo(expected ? Set.of(child.getId()) : Set.of());
+    }
+
+    @ParameterizedTest(name = "{0} 회차의 학생 포함 여부는 {1}")
+    @CsvSource({"NORMAL, true", "TIME_CHANGED, true", "CANCELLED, false"})
+    @DisplayName("회차 시간 변경은 수업을 유지하고 휴강은 학생을 제외한다")
+    void findEffectiveLessonChildrenAppliesOccurrenceExceptions(
+            RecurringLessonOccurrence.Status status,
+            boolean expected
+    ) {
+        // given: 오늘 참여 중인 학생과 정상·시간변경·휴강 중 하나인 수업 회차
+        Child child = saveChild("회차 예외 학생");
+        RecurringLesson lesson = saveLesson(
+                Set.of(TODAY.getDayOfWeek()), LocalTime.of(17, 0), TODAY, null
+        );
+        saveParticipation(lesson, child, TODAY, null);
+        RecurringLessonOccurrence occurrence = RecurringLessonOccurrence.create(lesson, TODAY);
+        if (status == RecurringLessonOccurrence.Status.CANCELLED) {
+            occurrence.cancel();
+        } else if (status == RecurringLessonOccurrence.Status.TIME_CHANGED) {
+            occurrence.changeStartTime(LocalTime.of(18, 30));
+        }
+        occurrenceRepository.saveAndFlush(occurrence);
+
+        // when: 선택 날짜에 유효한 수업이 있는 학생 ID를 조회
+        Set<Long> result = childLessonQueryService.findChildIdsWithEffectiveLessonOn(TODAY);
+
+        // then: 휴강만 제외하고 정상 또는 시간이 변경된 수업의 학생은 포함함
+        assertThat(result).isEqualTo(expected ? Set.of(child.getId()) : Set.of());
+    }
+
+    @ParameterizedTest(name = "{0} 휴관 활성 상태가 {1}이면 학생 포함 여부는 {2}")
+    @CsvSource({
+            "CUSTOM, true, false", "OFFICIAL, true, false",
+            "CUSTOM, false, true", "OFFICIAL, false, true"
+    })
+    @DisplayName("공식·자체 휴관이 활성 상태인 날짜만 수업 학생을 제외한다")
+    void findEffectiveLessonChildrenAppliesActiveClosures(
+            FacilityClosure.Source source,
+            boolean active,
+            boolean expected
+    ) {
+        // given: 정상 수업 참여 학생과 활성 또는 해제된 공식·자체 휴관
+        Child child = saveChild("휴관 학생");
+        RecurringLesson lesson = saveLesson(
+                Set.of(TODAY.getDayOfWeek()), LocalTime.of(17, 0), TODAY, null
+        );
+        saveParticipation(lesson, child, TODAY, null);
+        FacilityClosure closure = source == FacilityClosure.Source.CUSTOM
+                ? FacilityClosure.createCustom(TODAY, "시설 점검")
+                : FacilityClosure.createOfficial(TODAY, "공식 휴관", Instant.EPOCH);
+        if (!active) {
+            if (source == FacilityClosure.Source.CUSTOM) {
+                closure.deactivateCustom();
+            } else {
+                closure.markOfficialMissing(Instant.EPOCH.plusSeconds(1));
+            }
+        }
+        closureRepository.saveAndFlush(closure);
+
+        // when: 선택 날짜에 유효한 수업이 있는 학생 ID를 조회
+        Set<Long> result = childLessonQueryService.findChildIdsWithEffectiveLessonOn(TODAY);
+
+        // then: 휴관 출처와 관계없이 활성 휴관만 학생을 제외함
+        assertThat(result).isEqualTo(expected ? Set.of(child.getId()) : Set.of());
+    }
+
+    @Test
+    @DisplayName("재참여 이력과 여러 수업이 있는 학생은 유효 수업이 있으면 한 번만 반환한다")
+    void findEffectiveLessonChildrenDeduplicatesMultipleLessonsAndHistory() {
+        // given: 종료 후 재참여한 수업과 다른 정상 수업 및 휴강 수업에 참여 중인 같은 학생
+        Child child = saveChild("여러 수업 학생");
+        RecurringLesson first = saveLesson(
+                Set.of(TODAY.getDayOfWeek()), LocalTime.of(17, 0), TODAY.minusMonths(1), null
+        );
+        RecurringLesson second = saveLesson(
+                Set.of(TODAY.getDayOfWeek()), LocalTime.of(18, 0), TODAY, null
+        );
+        RecurringLesson cancelled = saveLesson(
+                Set.of(TODAY.getDayOfWeek()), LocalTime.of(19, 0), TODAY, null
+        );
+        saveParticipation(first, child, TODAY.minusMonths(1), TODAY.minusWeeks(1));
+        saveParticipation(first, child, TODAY, null);
+        saveParticipation(second, child, TODAY, null);
+        saveParticipation(cancelled, child, TODAY, null);
+        RecurringLessonOccurrence occurrence = RecurringLessonOccurrence.create(cancelled, TODAY);
+        occurrence.cancel();
+        occurrenceRepository.saveAndFlush(occurrence);
+
+        // when: 선택 날짜에 유효한 수업이 있는 학생 ID를 조회
+        Set<Long> result = childLessonQueryService.findChildIdsWithEffectiveLessonOn(TODAY);
+
+        // then: 일부 수업이 휴강이어도 다른 유효 수업이 있는 학생은 중복 없이 포함함
+        assertThat(result).containsExactly(child.getId());
+    }
+
+    @Test
+    @DisplayName("등록된 수업이 없으면 우선 표시할 학생도 없다")
+    void findEffectiveLessonChildrenReturnsEmptyWithoutLessons() {
+        // given: 별도 사전 조건 없음 — 등록된 수업과 참여가 없음
+
+        // when: 선택 날짜에 유효한 수업이 있는 학생 ID를 조회
+        Set<Long> result = childLessonQueryService.findChildIdsWithEffectiveLessonOn(TODAY);
+
+        // then: 수업이 없는 날짜에는 빈 학생 집합을 반환함
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    @DisplayName("수업과 학생 수가 늘어도 날짜별 수업 학생 조회 쿼리 수는 일정하다")
+    void findEffectiveLessonChildrenUsesBoundedQueriesAsStudentsAndLessonsGrow() {
+        // given: 선택 날짜에 유효한 수업 하나와 참여 학생 한 명
+        Child firstChild = saveChild("쿼리 학생 0");
+        RecurringLesson firstLesson = saveLesson(
+                Set.of(TODAY.getDayOfWeek()), LocalTime.of(8, 0), TODAY, null
+        );
+        saveParticipation(firstLesson, firstChild, TODAY, null);
+        Statistics statistics = statistics();
+
+        // when: 학생 한 명을 조회한 뒤 수업과 학생을 열 배로 늘려 각 조회의 SQL 수를 측정
+        statistics.clear();
+        Set<Long> single = childLessonQueryService.findChildIdsWithEffectiveLessonOn(TODAY);
+        long singleQueryCount = statistics.getPrepareStatementCount();
+        IntStream.range(1, 10).forEach(index -> {
+            Child child = saveChild("쿼리 학생 " + index);
+            RecurringLesson lesson = saveLesson(
+                    Set.of(TODAY.getDayOfWeek()), LocalTime.of(8 + index, 0), TODAY, null
+            );
+            saveParticipation(lesson, child, TODAY, null);
+        });
+        statistics.clear();
+        Set<Long> expanded = childLessonQueryService.findChildIdsWithEffectiveLessonOn(TODAY);
+        long expandedQueryCount = statistics.getPrepareStatementCount();
+
+        // then: 학생 수에 따른 추가 쿼리나 쓰기 없이 휴관·수업·회차·참여를 일괄 조회함
+        assertThat(single).containsExactly(firstChild.getId());
+        assertThat(expanded).hasSize(10).contains(firstChild.getId());
+        assertThat(singleQueryCount).isBetween(1L, 4L);
+        assertThat(expandedQueryCount).isEqualTo(singleQueryCount);
+        assertThat(statistics.getEntityInsertCount()).isZero();
+        assertThat(statistics.getEntityUpdateCount()).isZero();
+        assertThat(statistics.getEntityDeleteCount()).isZero();
     }
 
     @Test

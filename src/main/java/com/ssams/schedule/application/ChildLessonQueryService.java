@@ -24,16 +24,32 @@ public class ChildLessonQueryService {
 
     private final RecurringLessonParticipationRepository participationRepository;
     private final RecurringLessonRepository lessonRepository;
+    private final RecurringLessonOccurrenceService occurrenceService;
     private final Clock clock;
 
     public ChildLessonQueryService(
             RecurringLessonParticipationRepository participationRepository,
             RecurringLessonRepository lessonRepository,
+            RecurringLessonOccurrenceService occurrenceService,
             Clock clock
     ) {
         this.participationRepository = participationRepository;
         this.lessonRepository = lessonRepository;
+        this.occurrenceService = occurrenceService;
         this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Long> findChildIdsWithEffectiveLessonOn(LocalDate date) {
+        List<Long> lessonIds = occurrenceService.findAll(date, date).stream()
+                .map(RecurringLessonOccurrenceService.LessonOccurrence::lessonId)
+                .toList();
+        if (lessonIds.isEmpty()) {
+            return Set.of();
+        }
+        return participationRepository.findAllForLessonsOnDate(lessonIds, date).stream()
+                .map(RecurringLessonParticipation::getChildId)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Transactional(readOnly = true)
