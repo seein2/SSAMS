@@ -33,18 +33,12 @@
     const records = () => session.students.flatMap(student => student.records);
     const started = () => session && records().some(record => record.start !== null || labels[record.status]);
     const persist = () => {
-        let stored = true;
         try {
             if (session) sessionStorage.setItem(storageKey, JSON.stringify({version: 1, session, view}));
             else sessionStorage.removeItem(storageKey);
         } catch {
-            stored = false;
+            // 브라우저 저장소를 사용할 수 없어도 현재 세션의 측정은 계속한다.
         }
-        $('session-storage-label').textContent = stored ? '탭에 임시 보관' : '임시 보관 불가';
-        $('results-storage-label').textContent = $('session-storage-label').textContent;
-        $('session-storage-description').textContent = stored
-            ? '인터넷에 연결된 상태에서 이 탭을 새로고침하면 이어서 진행할 수 있습니다. 기록은 서버에 저장되지 않습니다.'
-            : '새로고침하면 기록이 사라집니다. 결과 화면에서 CSV를 내려받아 주세요. 기록은 서버에 저장되지 않습니다.';
     };
     const setView = next => {
         const stageChanged = $(`${next}-view`).hidden;
@@ -246,22 +240,6 @@
         $('new-session-dialog').close();
         session = null; persist(); setView('setup'); roster();
     });
-    $('export-results').addEventListener('click', () => {
-        if (view !== 'results' || !session) return;
-        const lines = [['학생', '회차', '거리(m)', '영법', '목표 인터벌(ms)', '상태', '경과 시간(ms)']];
-        session.students.forEach(student => student.records.forEach((record, round) => lines.push([students.get(student.id).name, round + 1,
-            session.config.distance, session.config.stroke, session.config.interval, labels[record.status] || record.status,
-            record.status === 'complete' ? record.finish - record.start : ''])));
-        const csv = '\uFEFF' + lines.map(line => line.map(value => {
-            const text = String(value);
-            const safe = /^\s*[=+\-@]/.test(text) || /^[\t\r\n]/.test(text) ? `'${text}` : text;
-            return `"${safe.replace(/"/g, '""')}"`;
-        }).join(',')).join('\r\n');
-        const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8;'}));
-        const link = document.createElement('a'); link.href = url; link.download = `SSAMS-인터벌-${new Date().toISOString().slice(0, 10)}.csv`;
-        document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
-
     const validSnapshot = value => {
         if (!value || !['live', 'results'].includes(value.view) || !validConfig(value.session?.config)) return false;
         const list = value.session.students;

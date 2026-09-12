@@ -28,7 +28,6 @@
             <button type="button" data-step="results" disabled><span>03</span> 결과 확인</button>
         </nav>
 
-        <div class="session-storage-note"><span id="session-storage-label">탭에 임시 보관</span><span id="session-storage-description">인터넷에 연결된 상태에서 이 탭을 새로고침하면 이어서 진행할 수 있습니다. 기록은 서버에 저장되지 않습니다.</span></div>
         <noscript><p class="alert error">인터벌 타이머를 사용하려면 JavaScript를 활성화해 주세요.</p></noscript>
 
         <section id="setup-view" aria-label="세션 설정">
@@ -82,9 +81,9 @@
 
         <section id="results-view" aria-label="세션 결과" hidden>
             <section class="session-panel">
-                <div class="session-panel-heading"><h2>학생별 전체 기록</h2><span class="session-count-badge" id="results-storage-label">탭에 임시 보관</span></div>
+                <div class="session-panel-heading"><h2>학생별 전체 기록</h2></div>
                 <div id="results-table" class="session-table-scroll" tabindex="0" role="region" aria-label="세션 전체 회차 기록"></div>
-                <div class="session-result-actions"><button type="button" class="session-secondary" id="new-session">새 세션 설정</button><button type="button" class="session-prepare" id="export-results">CSV 다운로드 <span aria-hidden="true">↓</span></button></div>
+                <div class="session-result-actions"><button type="button" class="session-secondary" id="new-session">새 세션 설정</button></div>
             </section>
         </section>
     </div>
@@ -97,7 +96,7 @@
 </dialog>
 <dialog id="new-session-dialog" class="session-dialog" aria-labelledby="new-session-title">
     <span class="session-dialog-eyebrow">새 세션</span><h2 id="new-session-title">새 세션을 준비할까요?</h2>
-    <p class="session-dialog-description">이 탭의 이전 임시 기록은 지워집니다. 기록이 필요하면 돌아가서 CSV를 먼저 다운로드해 주세요.</p>
+    <p class="session-dialog-description">새 세션을 시작하면 현재 결과가 초기화됩니다.</p>
     <div class="session-dialog-actions"><button type="button" class="session-secondary" id="cancel-new-session">결과로 돌아가기</button><button type="button" class="session-prepare" id="confirm-new-session">새 세션 설정</button></div>
 </dialog>
 </body>

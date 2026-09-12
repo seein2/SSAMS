@@ -13,11 +13,10 @@ const roster = [
 const ids = roster.map(student => student.id);
 
 function browser({students = roster, owner = '42', memory = new Map(),
-    clock = {time: Date.parse('2026-09-12T11:22:33.137Z'), wallShift: 0}, stroke = '자유형', storageUnavailable = false} = {}) {
+    clock = {time: Date.parse('2026-09-12T11:22:33.137Z'), wallShift: 0}, storageUnavailable = false} = {}) {
     const elements = new Map();
-    const defaults = {distance: '50', stroke, 'interval-minutes': '1', 'interval-seconds': '30', repetitions: '2'};
+    const defaults = {distance: '50', stroke: '자유형', 'interval-minutes': '1', 'interval-seconds': '30', repetitions: '2'};
     const reads = [];
-    const downloads = [];
     let tick;
     let context;
     const element = id => {
@@ -39,7 +38,7 @@ function browser({students = roster, owner = '42', memory = new Map(),
     };
     element('session-setup-form').dataset.sessionOwner = owner;
     element('session-students').options = students.map(student => ({value: student.id, textContent: student.name}));
-    element('stroke').options = [{value: stroke}];
+    element('stroke').options = [{value: defaults.stroke}];
     const markup = () => element('selected-roster').innerHTML + element('available-roster').innerHTML;
     const buttons = () => [...element('live-cards').innerHTML.matchAll(/<button\b[^>]*>/g)].map(match => match[0]);
     const button = (student, action) => {
@@ -54,11 +53,10 @@ function browser({students = roster, owner = '42', memory = new Map(),
         static now() {return clock.time + clock.wallShift;}
     }
     context = {
-        Date: ClockDate, performance: {timeOrigin: origin, now: () => clock.time - origin}, Blob,
-        setInterval(callback) {tick = callback;}, clearTimeout() {}, setTimeout() {},
+        Date: ClockDate, performance: {now: () => clock.time - origin},
+        setInterval(callback) {tick = callback;},
         window: {scrollTo() {}},
         fetch() {assert.fail('인터벌 진행은 서버 저장 요청을 보내면 안 됨');},
-        URL: {createObjectURL(blob) {downloads.push({blob}); return 'blob:interval-test';}, revokeObjectURL() {}},
         sessionStorage: {
             getItem(key) {reads.push(key); if (storageUnavailable) throw new Error('Storage disabled'); return memory.get(key) || null;},
             setItem(key, value) {if (storageUnavailable) throw new Error('Storage disabled'); memory.set(key, value);},
@@ -66,12 +64,6 @@ function browser({students = roster, owner = '42', memory = new Map(),
         },
         document: {
             activeElement: null, getElementById: element,
-            body: {append() {}},
-            createElement() {
-                const anchor = {click() {this.clicked = true;}, remove() {this.removed = true;}};
-                downloads.at(-1).anchor = anchor;
-                return anchor;
-            },
             querySelector(selector) {
                 if (selector === '.session-available-scroll') return element('available-scroll');
                 const checkbox = selector.match(/^\[data-student-select="(\d+)"\]$/);
@@ -91,7 +83,7 @@ function browser({students = roster, owner = '42', memory = new Map(),
     vm.runInNewContext(source, context);
     const emit = (id, type, event = {}) => element(id).listeners[type]({preventDefault() {}, ...event});
     return {
-        element, memory, clock, downloads, context,
+        element, memory, clock, context,
         setStorageUnavailable(value) {storageUnavailable = value;},
         key: () => reads[0], saved: () => JSON.parse(memory.get(reads[0]) || 'null'),
         ids: group => [...element(`${group}-roster`).innerHTML.matchAll(/data-student-select="(\d+)"/g)].map(([, id]) => id),
@@ -111,24 +103,6 @@ function browser({students = roster, owner = '42', memory = new Map(),
         act(id, action) {emit('live-cards', 'click', {target: {closest: () => button(id, action)}});},
         advance(milliseconds) {clock.time += milliseconds; tick();}
     };
-}
-
-function parseCsv(csv) {
-    const rows = [];
-    let row = [], field = '', quoted = false;
-    for (let index = 0; index < csv.length; index++) {
-        const character = csv[index];
-        if (character === '"') {
-            if (quoted && csv[index + 1] === '"') {field += '"'; index++;}
-            else quoted = !quoted;
-        } else if (character === ',' && !quoted) {row.push(field); field = '';}
-        else if (character === '\r' && csv[index + 1] === '\n' && !quoted) {
-            row.push(field); rows.push(row); row = []; field = ''; index++;
-        } else field += character;
-    }
-    assert.equal(quoted, false);
-    row.push(field); rows.push(row);
-    return rows;
 }
 
 test('학생 선택·해제·재선택과 순서 이동은 Long 식별자를 그대로 유지한다', () => {
@@ -413,15 +387,13 @@ test('브라우저 임시 저장소가 차단되어도 타이머와 최종 결�
     // when: 학생을 출발시키고 10초 뒤 도착 기록
     page.act(ids[0], 'start'); page.advance(10000); page.act(ids[0], 'arrive');
 
-    // then: 저장 실패가 측정을 중단하지 않고 결과와 임시 보관 불가 안내를 표시
+    // then: 임시 저장 없이도 측정을 중단하지 않고 최종 결과를 표시
     assert.equal(page.element('results-view').hidden, false);
     assert.match(page.element('results-table').innerHTML, /00:10\.0/);
-    assert.equal(page.element('session-storage-label').textContent, '임시 보관 불가');
-    assert.match(page.element('session-storage-description').textContent, /새로고침하면 기록이 사라집니다/);
-    assert.equal(page.element('results-storage-label').textContent, '임시 보관 불가');
+    assert.equal(page.saved(), null);
 });
 
-test('브라우저 임시 저장이 다시 가능해지면 다음 기록부터 보관 안내를 복구한다', () => {
+test('브라우저 임시 저장이 다시 가능해지면 다음 기록부터 결과를 보관한다', () => {
     // given: 임시 저장이 차단된 상태에서 진행 중인 세션
     const page = browser({storageUnavailable: true});
     page.select(ids[0]); page.prepare(1); page.act(ids[0], 'start');
@@ -430,11 +402,13 @@ test('브라우저 임시 저장이 다시 가능해지면 다음 기록부터 �
     page.setStorageUnavailable(false);
     page.advance(10000); page.act(ids[0], 'arrive');
 
-    // then: 최종 결과를 실제로 임시 보관하고 현재 저장 상태에 맞는 안내를 표시
+    // then: 측정 결과를 실제로 임시 보관하고 결과 화면에 표시
     assert.equal(page.saved().view, 'results');
-    assert.equal(page.element('session-storage-label').textContent, '탭에 임시 보관');
-    assert.match(page.element('session-storage-description').textContent, /인터넷에 연결된 상태에서 이 탭을 새로고침하면 이어서 진행/);
-    assert.equal(page.element('results-storage-label').textContent, '탭에 임시 보관');
+    const record = page.saved().session.students[0].records[0];
+    assert.equal(record.status, 'complete');
+    assert.equal(record.finish - record.start, 10000);
+    assert.equal(page.element('results-view').hidden, false);
+    assert.match(page.element('results-table').innerHTML, /00:10\.0/);
 });
 
 test('학생 이름의 HTML 특수문자는 선택 목록과 타이머·결과에서 텍스트로 표시한다', () => {
@@ -449,37 +423,4 @@ test('학생 이름의 HTML 특수문자는 선택 목록과 타이머·결과�
         assert.doesNotMatch(page.element(id).innerHTML, /<img\b/);
         assert.match(page.element(id).innerHTML, /&lt;img/);
     }
-});
-
-test('CSV는 회차별 경과 시간과 상태를 내보내고 쉼표·따옴표·개행과 수식 시작 문자를 안전하게 처리한다', async () => {
-    // given: CSV 수식과 특수문자를 포함한 학생 이름·영법 및 완주·미출발 결과
-    const students = [{id: '37', name: '=SUM(1,2)\n"학생"'}, {id: '38', name: '\t홍길동'}, {id: '39', name: '  +홍길동'}];
-    const stroke = '자유형,"특별"\n두 번째 줄';
-    const page = browser({students, stroke});
-    students.forEach(student => page.select(student.id)); page.prepare(1);
-    page.act('37', 'start'); page.advance(42500); page.act('37', 'arrive');
-    page.act('38', 'dns'); page.act('39', 'dns');
-
-    // when: 결과 CSV 다운로드
-    page.click('export-results');
-    const download = page.downloads[0];
-    const bytes = Buffer.from(await download.blob.arrayBuffer());
-    const rows = parseCsv(bytes.subarray(3).toString('utf8'));
-    const column = name => rows[0].indexOf(name);
-
-    // then: CSV 구조와 기록은 보존하면서 수식이 실행되지 않도록 이름을 텍스트로 내보냄
-    assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
-    assert.equal(download.anchor.clicked, true);
-    assert.equal(download.anchor.removed, true);
-    assert.equal(rows.length, 4);
-    assert.ok(rows.every(row => row.length === rows[0].length));
-    assert.ok(rows.slice(1).every(row => row[column('영법')] === stroke));
-    assert.equal(rows[1][column('학생')], "'" + students[0].name);
-    assert.equal(rows[2][column('학생')], "'" + students[1].name);
-    assert.equal(rows[3][column('학생')], "'" + students[2].name);
-    assert.equal(rows[1][column('상태')], '완주');
-    assert.equal(rows[1][column('경과 시간(ms)')], '42500');
-    assert.equal(rows[2][column('상태')], '미출발');
-    assert.equal(rows[2][column('경과 시간(ms)')], '');
-    assert.ok(!rows[0].some(header => /실제 출발|실제 도착/.test(header)));
 });
