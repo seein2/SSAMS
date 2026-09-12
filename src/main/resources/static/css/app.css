@@ -953,7 +953,7 @@ textarea:focus-visible {
     min-height: 0;
 }
 
-.parent-app-page .app-page-content {
+:is(.admin-app-page, .parent-app-page) .app-page-content {
     min-width: 0;
     width: min(100%, 1060px);
     margin: 0 auto;

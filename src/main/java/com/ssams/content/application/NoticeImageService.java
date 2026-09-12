@@ -107,7 +107,8 @@ public class NoticeImageService {
             throw new NoticeNotFoundException();
         }
         Notice notice;
-        if (userRepository.existsByIdAndRoleAndStatus(actorId, UserRole.ADMIN, UserStatus.ACTIVE)) {
+        if (userRepository.existsByIdAndRoleAndStatus(actorId, UserRole.ADMIN, UserStatus.ACTIVE)
+                || userRepository.existsByIdAndRoleAndStatus(actorId, UserRole.COACH, UserStatus.ACTIVE)) {
             notice = noticeRepository.findById(noticeId).orElseThrow(NoticeNotFoundException::new);
         } else {
             if (childId == null || childId <= 0) throw new NoticeNotFoundException();

@@ -282,11 +282,10 @@ class ParentRecordHttpIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void eitherStaffRoleDeletesTheOtherRolesBestAndParentSeesTheNextBest(boolean adminCreates)
+    void adminDeletesEitherStaffRolesBestAndParentSeesTheNextBest(boolean adminCreates)
             throws Exception {
-        // given: 한 역할이 두 날짜에 두 학생을 일괄 등록하고 학부모가 빠른 기록을 PB로 확인
+        // given: 관리자 또는 강사가 두 날짜에 두 학생을 일괄 등록하고 학부모가 빠른 기록을 PB로 확인
         AppUser creator = adminCreates ? admin : coach;
-        AppUser deleter = adminCreates ? coach : admin;
         LocalDate bestDate = TODAY.minusDays(1);
         LocalDate remainingDate = TODAY.minusDays(2);
         login(creator);
@@ -299,8 +298,8 @@ class ParentRecordHttpIntegrationTest {
         login();
         assertThat(mainSection(get(mainPath(activeChild)), "parent-record-pb-heading")).contains("0:35.11");
 
-        // when: 다른 역할이 삭제 확인 화면을 열고 명시적으로 PB 기록을 삭제한 뒤 학부모가 재조회
-        login(deleter);
+        // when: 관리자가 작성자와 관계없이 삭제 확인 화면에서 PB 기록을 삭제한 뒤 학부모가 재조회
+        login(admin);
         String deletePath = "/records/main/" + recordId + "/delete";
         HttpResponse<String> confirmation = get(deletePath);
         assertThat(confirmation.statusCode()).isEqualTo(200);
@@ -324,6 +323,34 @@ class ParentRecordHttpIntegrationTest {
         HttpResponse<String> unaffected = get(mainPath(foreignChild));
         assertThat(mainSection(unaffected, "parent-record-main-history-heading"))
                 .contains("0:41.22", "0:51.44").doesNotContain("0:35.11", "0:45.33");
+    }
+
+    @Test
+    void rejectedCoachDeletionKeepsParentsPersonalBestAndHistory() throws Exception {
+        // given: 학부모가 확인한 자녀의 PB·차순위 기록과 유효한 수정 폼을 조회한 강사
+        SwimRecord best = mainRecords.saveAndFlush(main(activeChild, TODAY.minusDays(1),
+                SwimStroke.BACKSTROKE, 100, 35_110));
+        mainRecords.saveAndFlush(main(activeChild, TODAY.minusDays(2), SwimStroke.BACKSTROKE, 100, 45_330));
+        login();
+        List<String> before = mainSections(get(mainPath(activeChild)));
+        assertThat(before.getFirst()).contains("0:35.11");
+        long storedCount = mainRecords.count();
+        login(coach);
+        HttpResponse<String> editForm = get("/records/main/" + best.getId() + "/edit");
+        assertThat(editForm.statusCode()).isEqualTo(200);
+
+        // when: 강사가 유효한 CSRF·학생·버전으로 삭제를 직접 요청한 뒤 학부모가 재조회
+        HttpResponse<String> rejected = post("/records/main/" + best.getId() + "/delete",
+                identityBody(editForm.body()));
+        login();
+        HttpResponse<String> after = get(mainPath(activeChild));
+
+        // then: 403으로 삭제를 거부하고 저장된 PB 기록과 학부모의 PB·그래프·이력을 그대로 보존
+        assertThat(rejected.statusCode()).isEqualTo(403);
+        assertThat(mainRecords.count()).isEqualTo(storedCount);
+        assertThat(mainRecords.existsById(best.getId())).isTrue();
+        assertThat(mainSections(after)).isEqualTo(before);
+        assertSensitiveHeaders(after);
     }
 
     @Test

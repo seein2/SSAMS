@@ -344,17 +344,48 @@ class SwimRecordServiceIntegrationTest {
     }
 
     @Test
-    void inactiveExistingRecordCanBePhysicallyDeletedByCoach() {
+    void inactiveExistingRecordCanBePhysicallyDeletedByAdmin() {
         // given: 관리자가 입력한 후 학생이 INACTIVE가 된 기존 기록
         Child child = child("비활성 기존 삭제", ChildStatus.ACTIVE);
         SwimRecord stored = stored(child, TODAY, FREESTYLE, 50, 80_120);
         setStatus(child, ChildStatus.INACTIVE);
 
-        // when: 강사가 버전을 확인한 별도 삭제 동작을 실행
-        recordService.delete(coach.getId(), stored.getId(), child.getId(), stored.getVersion());
+        // when: 관리자가 버전을 확인한 별도 삭제 동작을 실행
+        recordService.delete(admin.getId(), stored.getId(), child.getId(), stored.getVersion());
 
         // then: soft-delete 이력 없이 실제 기록 행을 제거
         assertThat(recordRepository.existsById(stored.getId())).isFalse();
+    }
+
+    @Test
+    void activeCoachCannotDeleteRecordThroughApplicationService() {
+        // given: 활성 강사가 직접 입력한 기존 수영 기록
+        Child child = child("강사 삭제 거부", ChildStatus.ACTIVE);
+        recordService.saveBatch(coach.getId(), batch(TODAY, FREESTYLE, 50, entry(child, 80_120)));
+        SwimRecord stored = recordRepository.findAll().getFirst();
+
+        // when: 해당 강사가 서비스에 직접 삭제를 요청
+        // then: 작성자여도 삭제 권한을 거부하고 기존 기록과 버전을 보존
+        assertThatThrownBy(() -> recordService.delete(coach.getId(), stored.getId(),
+                child.getId(), stored.getVersion())).isInstanceOf(AccessDeniedException.class);
+        RecordDetail detail = recordService.find(stored.getId());
+        assertThat(detail.elapsedMs()).isEqualTo(80_120);
+        assertThat(detail.version()).isEqualTo(stored.getVersion());
+    }
+
+    @Test
+    void suspendedAdminCannotDeleteRecordThroughApplicationService() {
+        // given: 기존 수영 기록을 가진 후 이용이 중지된 관리자
+        Child child = child("중지 관리자 삭제 거부", ChildStatus.ACTIVE);
+        SwimRecord stored = stored(child, TODAY, FREESTYLE, 50, 80_120);
+        admin.suspend();
+        userRepository.saveAndFlush(admin);
+
+        // when: 중지된 관리자가 서비스에 직접 삭제를 요청
+        // then: 현재 계정 상태를 확인해 거부하고 기록을 보존
+        assertThatThrownBy(() -> recordService.delete(admin.getId(), stored.getId(),
+                child.getId(), stored.getVersion())).isInstanceOf(AccessDeniedException.class);
+        assertThat(recordRepository.existsById(stored.getId())).isTrue();
     }
 
     @Test
@@ -586,7 +617,7 @@ class SwimRecordServiceIntegrationTest {
         stored(child, TODAY, FREESTYLE, 50, 80_000);
 
         // when: PB 기록을 물리 삭제
-        recordService.delete(coach.getId(), best.getId(), child.getId(), best.getVersion());
+        recordService.delete(admin.getId(), best.getId(), child.getId(), best.getVersion());
 
         // then: 다음 기록이 지연이나 별도 통계 재생성 없이 즉시 PB
         assertThat(recordService.findPersonalBest(child.getId(), FREESTYLE, 50)).isEqualTo(80_000);

@@ -41,6 +41,9 @@ public class AdminScheduleController {
         SensitiveResponseHeaders.preventCaching(response);
         CalendarMonth calendar = calendarService.findMonth(date);
         model.addAttribute("calendar", calendar);
+        model.addAttribute("scheduleCalendarPath", "/admin/schedule");
+        model.addAttribute("scheduleCalendarActiveNav", "lesson-management");
+        model.addAttribute("scheduleReadOnly", false);
         model.addAttribute("scheduleCalendarReturnTo", calendarReturnTo(calendar.focusDate()));
         return VIEW;
     }

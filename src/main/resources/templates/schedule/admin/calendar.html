@@ -2,20 +2,20 @@
 <html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
-    <title th:text="#{scheduleCalendar.title}">일정 관리</title>
+    <title th:text="${scheduleReadOnly} ? #{coachSchedule.title} : #{scheduleCalendar.title}">일정 관리</title>
     <link rel="stylesheet" th:href="@{/css/schedule-calendar.css}">
     <link rel="stylesheet" th:href="@{/css/admin-schedule.css}">
     <script defer th:src="@{/js/schedule/admin-calendar.js}"></script>
 </head>
 <body class="app-layout admin-app-page admin-schedule-page schedule-calendar-page">
-<div th:replace="~{fragments/app-header :: appHeader(${scheduleCalendarReturnTo}, false, 'lesson-management', null)}"></div>
+<div th:replace="~{fragments/app-header :: appHeader(${scheduleCalendarReturnTo}, false, ${scheduleCalendarActiveNav}, null)}"></div>
 <main class="page-shell">
     <section class="schedule-page-content">
         <div class="admin-page-heading admin-calendar-heading">
             <div>
-                <h1 th:text="#{scheduleCalendar.heading}">일정 관리</h1>
+                <h1 th:text="${scheduleReadOnly} ? #{coachSchedule.heading} : #{scheduleCalendar.heading}">일정 관리</h1>
             </div>
-            <nav class="admin-calendar-primary-actions"
+            <nav th:if="${!scheduleReadOnly}" class="admin-calendar-primary-actions"
                  th:attr="aria-label=#{scheduleCalendar.managementNavigation}">
                 <a class="button secondary" th:href="@{/admin/schedule/lessons}"
                    th:text="#{scheduleCalendar.manageLessons}">수업 관리</a>
@@ -36,12 +36,12 @@
                 <nav class="admin-calendar-month-navigation schedule-calendar-month-navigation"
                      th:attr="aria-label=#{scheduleCalendar.monthNavigation}">
                     <a class="button secondary compact-button admin-calendar-month-button schedule-calendar-month-button"
-                       th:href="@{/admin/schedule(date=${calendar.previousMonthDate})}"
+                       th:href="@{${scheduleCalendarPath}(date=${calendar.previousMonthDate})}"
                        th:attr="aria-label=#{scheduleCalendar.previousMonth}">‹</a>
                     <h2 id="calendar-month-heading"
                         th:text="${#temporals.format(calendar.displayMonth.atDay(1), #messages.msg('scheduleCalendar.monthPattern'))}">2026년 8월</h2>
                     <a class="button secondary compact-button admin-calendar-month-button schedule-calendar-month-button"
-                       th:href="@{/admin/schedule(date=${calendar.nextMonthDate})}"
+                       th:href="@{${scheduleCalendarPath}(date=${calendar.nextMonthDate})}"
                        th:attr="aria-label=#{scheduleCalendar.nextMonth}">›</a>
                 </nav>
             </div>
@@ -62,7 +62,7 @@
                             th:text="${#temporals.format(calendar.focusDate, #messages.msg('scheduleCalendar.focusDatePattern'))}">8월 30일</strong>
                 </p>
                 <a class="button secondary compact-button admin-calendar-today-button"
-                   th:href="@{/admin/schedule(date=${calendar.today})}"
+                   th:href="@{${scheduleCalendarPath}(date=${calendar.today})}"
                    th:text="#{scheduleCalendar.today}">오늘</a>
             </div>
 
@@ -86,13 +86,13 @@
                                  + (day.closureDay ? ' is-closure-day' : '')}"
                              th:attr="aria-label=${#temporals.format(day.date, #messages.msg('scheduleCalendar.dateFullPattern'))},
                                       aria-current=${day.today} ? 'date' : null,
-                                      data-calendar-day-url=@{/admin/schedule(date=${day.date})},
+                                      data-calendar-day-url=@{${scheduleCalendarPath}(date=${day.date})},
                                       data-calendar-day-label=${#temporals.format(day.date, #messages.msg('scheduleCalendar.dateFullPattern'))},
                                       data-calendar-focus-label=${#temporals.format(day.date, #messages.msg('scheduleCalendar.focusDatePattern'))},
-                                      data-calendar-closure-manage-url=@{/admin/schedule/closures(date=${day.date})}">
+                                      data-calendar-closure-manage-url=${!scheduleReadOnly} ? @{/admin/schedule/closures(date=${day.date})} : null">
                         <header class="admin-calendar-day-header schedule-calendar-day-header">
                             <a class="admin-calendar-day-link"
-                               th:href="@{/admin/schedule(date=${day.date})}"
+                               th:href="@{${scheduleCalendarPath}(date=${day.date})}"
                                th:attr="aria-label=#{scheduleCalendar.selectDate(${#temporals.format(day.date, #messages.msg('scheduleCalendar.dateFullPattern'))})}">
                                 <time class="admin-calendar-day-number schedule-calendar-day-number"
                                       th:datetime="${day.date}"

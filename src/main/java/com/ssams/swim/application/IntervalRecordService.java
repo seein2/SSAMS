@@ -1,5 +1,6 @@
 package com.ssams.swim.application;
 
+import com.ssams.account.domain.AppUser;
 import com.ssams.account.domain.UserRole;
 import com.ssams.account.domain.UserStatus;
 import com.ssams.account.repository.AppUserRepository;
@@ -174,7 +175,9 @@ public class IntervalRecordService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void delete(long actorId, long recordId, long childId, Long expectedVersion) {
-        requireStaff(actorId);
+        if (requireStaff(actorId).getRole() != UserRole.ADMIN) {
+            throw new AccessDeniedException("record deletion access denied");
+        }
         if (childId <= 0 || !validVersion(expectedVersion)) {
             throw new SwimRecordValidationException(INVALID_INPUT);
         }
@@ -236,14 +239,14 @@ public class IntervalRecordService {
         }
     }
 
-    private void requireStaff(long actorId) {
-        boolean allowed = actorId > 0 && userRepository.findById(actorId)
-                .filter(user -> user.getStatus() == UserStatus.ACTIVE)
-                .filter(user -> user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.COACH)
-                .isPresent();
-        if (!allowed) {
+    private AppUser requireStaff(long actorId) {
+        if (actorId <= 0) {
             throw new AccessDeniedException("record management access denied");
         }
+        return userRepository.findById(actorId)
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                .filter(user -> user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.COACH)
+                .orElseThrow(() -> new AccessDeniedException("record management access denied"));
     }
 
     private void lockChild(long childId) {

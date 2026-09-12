@@ -130,7 +130,7 @@ class AuthenticationIntegrationTest {
 		// then: 강사 화면에는 접근할 수 있음
 		mockMvc.perform(get("/coach").session(session))
 				.andExpect(status().isOk())
-				.andExpect(content().string(containsString("강사 화면")));
+				.andExpect(content().string(containsString("<h1>홈</h1>")));
 
 		// when: 관리자 화면에 접근
 		// then: ADMIN 권한이 없어 거부됨
@@ -233,7 +233,7 @@ class AuthenticationIntegrationTest {
 		// then: 강사 화면에 접근할 수 있음
 		mockMvc.perform(get("/coach").session(session))
 				.andExpect(status().isOk())
-				.andExpect(content().string(containsString("강사 화면")));
+				.andExpect(content().string(containsString("<h1>홈</h1>")));
 	}
 
 	@Test

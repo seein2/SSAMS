@@ -112,7 +112,7 @@ class SettingsWebIntegrationTest {
             "'', child/parent/dashboard",
             "/schedule, schedule/parent/calendar",
             "/records, swim/parent/records",
-            "/notices, content/parent/list"
+            "/notices, content/list"
     })
     @DisplayName("학부모 설정의 각 메뉴는 선택한 자녀의 해당 화면으로 이동한다")
     void settingsNavigationOpensTheSelectedChildPage(String suffix, String expectedView) throws Exception {

@@ -148,7 +148,7 @@
             if (event.defaultPrevented || event.button !== 0 || !(event.target instanceof Element)) {
                 return;
             }
-            if (event.target.closest('a, button, input, select, textarea, label, form')) {
+            if (event.target.closest('a[href], button, input, select, textarea, label, form')) {
                 return;
             }
             if (window.getSelection()?.toString()) {

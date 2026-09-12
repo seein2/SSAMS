@@ -298,12 +298,12 @@ class IntervalRecordServiceIntegrationTest {
 
     @Test
     void deletingAllBatchRowsDoesNotLetOldSubmissionRecreateThem() {
-        // given: 성공한 제출에서 생성된 유일한 기록을 강사가 물리 삭제
+        // given: 성공한 제출에서 생성된 유일한 기록을 관리자가 물리 삭제
         Child student = child("삭제 후 재전송", ChildStatus.ACTIVE);
         BatchCommand command = batch(token(), student.getId());
         service.saveBatch(admin.getId(), command);
         RecordDetail record = onlyRecord();
-        service.delete(coach.getId(), record.id(), record.childId(), record.version());
+        service.delete(admin.getId(), record.id(), record.childId(), record.version());
 
         // when: 삭제 전에 성공한 원래 제출이 다시 도착
         int created = service.saveBatch(admin.getId(), command);
@@ -456,6 +456,38 @@ class IntervalRecordServiceIntegrationTest {
     }
 
     @Test
+    void activeCoachCannotDeleteOwnIntervalRecordThroughApplicationService() {
+        // given: 활성 강사가 직접 등록한 인터벌 기록
+        Child student = child("강사 삭제 거부", ChildStatus.ACTIVE);
+        service.saveBatch(coach.getId(), batch(token(), student.getId()));
+        RecordDetail record = onlyRecord();
+
+        // when: 작성자인 강사가 서비스에 직접 삭제를 요청
+        // then: 삭제 권한을 거부하고 목표 주기와 버전을 보존
+        assertThatThrownBy(() -> service.delete(coach.getId(), record.id(), student.getId(), record.version()))
+                .isInstanceOf(AccessDeniedException.class);
+        RecordDetail detail = service.find(record.id());
+        assertThat(detail.targetIntervalMs()).isEqualTo(record.targetIntervalMs());
+        assertThat(detail.version()).isEqualTo(record.version());
+    }
+
+    @Test
+    void suspendedAdminCannotDeleteIntervalRecordThroughApplicationService() {
+        // given: 인터벌 기록을 등록한 뒤 이용이 중지된 관리자
+        Child student = child("중지 관리자 삭제 거부", ChildStatus.ACTIVE);
+        service.saveBatch(admin.getId(), batch(token(), student.getId()));
+        RecordDetail record = onlyRecord();
+        admin.suspend();
+        users.saveAndFlush(admin);
+
+        // when: 중지된 관리자가 서비스에 직접 삭제를 요청
+        // then: 현재 계정 상태를 확인해 거부하고 기록을 보존
+        assertThatThrownBy(() -> service.delete(admin.getId(), record.id(), student.getId(), record.version()))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThat(records.existsById(record.id())).isTrue();
+    }
+
+    @Test
     void staleUpdateDoesNotOverwriteAnotherStaffMembersCorrection() {
         // given: 같은 버전을 읽은 뒤 강사가 먼저 주기를 변경
         Child student = child("동시 수정", ChildStatus.ACTIVE);
@@ -489,7 +521,7 @@ class IntervalRecordServiceIntegrationTest {
         Child student = child("삭제된 행", ChildStatus.ACTIVE);
         service.saveBatch(admin.getId(), batch(token(), student.getId()));
         RecordDetail old = onlyRecord();
-        service.delete(coach.getId(), old.id(), old.childId(), old.version());
+        service.delete(admin.getId(), old.id(), old.childId(), old.version());
 
         // when: 오래된 수정 화면을 제출
         // then: 삭제된 행을 새로 만들지 않고 충돌 처리
