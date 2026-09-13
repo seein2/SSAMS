@@ -39,15 +39,15 @@
         <section class="swim-panel" aria-labelledby="swim-roster-heading">
             <header class="swim-section-heading">
                 <h2 id="swim-roster-heading" th:text="#{swim.roster.heading}">기록 입력</h2>
-                <div data-record-student-search hidden>
-                    <label for="recordStudentSearch" th:text="#{swim.roster.search.label}">학생 이름 검색</label>
-                    <input id="recordStudentSearch" type="search" maxlength="100" autocomplete="off"
-                           aria-describedby="recordStudentSearchCount">
-                    <p id="recordStudentSearchCount" class="field-help" role="status" aria-live="polite"
-                       data-record-student-count
-                       th:attr="data-count-message=#{swim.roster.search.count},data-empty-message=#{swim.roster.search.empty}"></p>
-                </div>
             </header>
+            <div class="swim-student-search" data-record-student-search hidden>
+                <label for="recordStudentSearch" th:text="#{swim.roster.search.label}">학생 이름 검색</label>
+                <input id="recordStudentSearch" type="search" maxlength="100" autocomplete="off"
+                       aria-describedby="recordStudentSearchCount">
+                <p id="recordStudentSearchCount" class="field-help" role="status" aria-live="polite"
+                   data-record-student-count
+                   th:attr="data-count-message=#{swim.roster.search.count},data-empty-message=#{swim.roster.search.empty}"></p>
+            </div>
 
             <form th:fragment="recordBatch" th:action="@{/records/main}" th:object="${recordBatchForm}" method="post"
                   data-record-batch novalidate autocomplete="off"
