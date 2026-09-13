@@ -93,11 +93,14 @@ class DatabaseSchemaMigrationTest {
             interval_record|04|stroke|varchar(30)|NO|<NULL>||utf8mb4|utf8mb4_0900_ai_ci
             interval_record|05|distance_m|int|NO|<NULL>||<NULL>|<NULL>
             interval_record|06|target_interval_ms|int|NO|<NULL>||<NULL>|<NULL>
-            interval_record|07|planned_repetitions|int|NO|<NULL>||<NULL>|<NULL>
+            interval_record|07|repetitions|int|NO|<NULL>||<NULL>|<NULL>
             interval_record|08|created_by|bigint|NO|<NULL>||<NULL>|<NULL>
-            interval_record|09|version|bigint|NO|0||<NULL>|<NULL>
-            interval_record|10|created_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
-            interval_record|11|updated_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
+            interval_record|09|created_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
+            interval_record|10|client_session_id|varchar(36)|NO|<NULL>||ascii|ascii_bin
+            interval_record|11|student_order|int|NO|<NULL>||<NULL>|<NULL>
+            interval_record|12|child_name|varchar(100)|NO|<NULL>||utf8mb4|utf8mb4_0900_ai_ci
+            interval_record|13|completed_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
+            interval_record|14|rounds_json|longtext|NO|<NULL>||utf8mb4|utf8mb4_0900_ai_ci
             interval_record_submission|01|token|char(36)|NO|<NULL>||ascii|ascii_bin
             interval_record_submission|02|actor_id|bigint|NO|<NULL>||<NULL>|<NULL>
             interval_record_submission|03|payload_hash|char(64)|NO|<NULL>||ascii|ascii_bin
@@ -200,7 +203,9 @@ class DatabaseSchemaMigrationTest {
             "interval_record:PRIMARY:UNIQUE:id",
             "interval_record:fk_interval_record_creator:NON_UNIQUE:created_by",
             "interval_record:idx_interval_record_child_date_id:NON_UNIQUE:child_id,performed_on,id",
-            "interval_record:idx_interval_record_date_id:NON_UNIQUE:performed_on,id",
+            "interval_record:idx_interval_record_session_date:NON_UNIQUE:student_order,performed_on,completed_at,id",
+            "interval_record:uk_interval_record_session_child:UNIQUE:client_session_id,child_id",
+            "interval_record:uk_interval_record_session_order:UNIQUE:client_session_id,student_order",
             "interval_record_submission:PRIMARY:UNIQUE:token",
             "interval_record_submission:fk_interval_submission_actor:NON_UNIQUE:actor_id",
             "notice:PRIMARY:UNIQUE:id",
@@ -294,12 +299,15 @@ class DatabaseSchemaMigrationTest {
             holiday_sync_state|PRIMARY|PRIMARY KEY|YES
             interval_record|chk_interval_record_distance|CHECK|YES
             interval_record|chk_interval_record_repetitions|CHECK|YES
+            interval_record|chk_interval_record_rounds|CHECK|YES
             interval_record|chk_interval_record_stroke|CHECK|YES
+            interval_record|chk_interval_record_student_order|CHECK|YES
             interval_record|chk_interval_record_target_interval|CHECK|YES
-            interval_record|chk_interval_record_version|CHECK|YES
             interval_record|fk_interval_record_child|FOREIGN KEY|YES
             interval_record|fk_interval_record_creator|FOREIGN KEY|YES
             interval_record|PRIMARY|PRIMARY KEY|YES
+            interval_record|uk_interval_record_session_child|UNIQUE|YES
+            interval_record|uk_interval_record_session_order|UNIQUE|YES
             interval_record_submission|chk_interval_submission_completed|CHECK|YES
             interval_record_submission|fk_interval_submission_actor|FOREIGN KEY|YES
             interval_record_submission|PRIMARY|PRIMARY KEY|YES
@@ -374,10 +382,11 @@ class DatabaseSchemaMigrationTest {
             holiday_sync_state|chk_holiday_sync_state_failure_code|((`last_failure_code` is null) or (`last_failure_code` in (_utf8mb4'CONFIG_MISSING',_utf8mb4'NETWORK_ERROR',_utf8mb4'HTTP_ERROR',_utf8mb4'REMOTE_ERROR',_utf8mb4'INVALID_RESPONSE',_utf8mb4'INCOMPLETE_RESPONSE',_utf8mb4'STORAGE_ERROR',_utf8mb4'UNEXPECTED_ERROR')))
             holiday_sync_state|chk_holiday_sync_state_year|(`sync_year` between 1900 and 9999)
             interval_record|chk_interval_record_distance|(`distance_m` in (25,50,100,200))
-            interval_record|chk_interval_record_repetitions|(`planned_repetitions` > 0)
-            interval_record|chk_interval_record_stroke|(`stroke` in (_utf8mb4'FREESTYLE_KICK',_utf8mb4'BACKSTROKE_KICK',_utf8mb4'BREASTSTROKE_KICK',_utf8mb4'BUTTERFLY_KICK',_utf8mb4'FREESTYLE',_utf8mb4'BACKSTROKE',_utf8mb4'BREASTSTROKE',_utf8mb4'BUTTERFLY'))
-            interval_record|chk_interval_record_target_interval|((`target_interval_ms` > 0) and ((`target_interval_ms` % 1000) = 0))
-            interval_record|chk_interval_record_version|(`version` >= 0)
+            interval_record|chk_interval_record_repetitions|(`repetitions` between 1 and 20)
+            interval_record|chk_interval_record_rounds|json_valid(`rounds_json`)
+            interval_record|chk_interval_record_stroke|(`stroke` in (_utf8mb4'FREESTYLE',_utf8mb4'BACKSTROKE',_utf8mb4'BREASTSTROKE',_utf8mb4'BUTTERFLY',_utf8mb4'IM',_utf8mb4'FREESTYLE_KICK'))
+            interval_record|chk_interval_record_student_order|(`student_order` between 0 and 999)
+            interval_record|chk_interval_record_target_interval|((`target_interval_ms` between 1000 and 3599000) and ((`target_interval_ms` % 1000) = 0))
             interval_record_submission|chk_interval_submission_completed|(`completed` in (false,true))
             notice|chk_notice_audience|(`audience` in (_utf8mb4'ALL',_utf8mb4'SELECTED_CHILDREN'))
             notice|chk_notice_body|((`body` is null) or (char_length(`body`) between 1 and 10000))
@@ -425,16 +434,16 @@ class DatabaseSchemaMigrationTest {
     }
 
     @Test
-    void emptyDatabaseCreatesExactCurrentTablesAndColumnsThroughV12() {
+    void emptyDatabaseCreatesExactCurrentTablesAndColumnsThroughV13() {
         // given: 애플리케이션 테이블이 하나도 없는 빈 MySQL 스키마
         Flyway flyway = latestFlyway();
 
-        // when: 최종 마이그레이션 V1부터 V12까지 실행
+        // when: 최종 마이그레이션 V1부터 V13까지 실행
         flyway.migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
-        // then: 열두 버전과 21개 테이블·140개 컬럼이 최종 계약과 정확히 일치
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
+        // then: 열세 버전과 21개 테이블·143개 컬럼이 최종 계약과 정확히 일치
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("13");
         assertThat(jdbcTemplate.queryForList("""
                 SELECT version
                 FROM flyway_schema_history
@@ -442,18 +451,18 @@ class DatabaseSchemaMigrationTest {
                   AND version IS NOT NULL
                 ORDER BY installed_rank
                 """, String.class)).containsExactly(
-                "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"
+                "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"
         );
         assertThat(readApplicationTables(jdbcTemplate))
                 .containsExactlyElementsOf(EXPECTED_TABLES);
         assertThat(readApplicationColumns(jdbcTemplate))
                 .containsExactlyElementsOf(expectedColumnNames());
-        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(140);
+        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(143);
     }
 
     @Test
     void everyApplicationTableAndColumnHasNonBlankComment() {
-        // given: 빈 MySQL 스키마에 최종 V1부터 V12까지 적용한 데이터베이스
+        // given: 빈 MySQL 스키마에 최종 V1부터 V13까지 적용한 데이터베이스
         latestFlyway().migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
@@ -475,16 +484,16 @@ class DatabaseSchemaMigrationTest {
                 ORDER BY table_name, ordinal_position
                 """, String.class);
 
-        // then: 21개 테이블과 140개 컬럼 모두 비어 있지 않은 설명을 보유
+        // then: 21개 테이블과 143개 컬럼 모두 비어 있지 않은 설명을 보유
         assertThat(readApplicationTables(jdbcTemplate)).hasSize(21);
-        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(140);
+        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(143);
         assertThat(tablesWithoutComment).isEmpty();
         assertThat(columnsWithoutComment).isEmpty();
     }
 
     @Test
     void currentSchemaKeepsExactMetadataAndGuardSeed() {
-        // given: 빈 MySQL 스키마에 최종 V1부터 V12까지 적용한 데이터베이스
+        // given: 빈 MySQL 스키마에 최종 V1부터 V13까지 적용한 데이터베이스
         latestFlyway().migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
@@ -566,7 +575,7 @@ class DatabaseSchemaMigrationTest {
                 .map(value -> value.replace("\\", ""))
                 .toList();
 
-        // then: 140개 컬럼·88개 제약·54개 인덱스·19개 FK와 저장 설정·잠금 행이 유지
+        // then: 143개 컬럼·91개 제약·56개 인덱스·19개 FK와 저장 설정·잠금 행이 유지
         assertThat(storageSummary)
                 .containsExactly("InnoDB:utf8mb4_0900_ai_ci:21");
         assertThat(columnMetadataSnapshot)
@@ -575,7 +584,7 @@ class DatabaseSchemaMigrationTest {
                 .containsExactlyElementsOf(EXPECTED_CONSTRAINT_METADATA);
         assertThat(checkMetadataSnapshot)
                 .containsExactlyElementsOf(EXPECTED_CHECK_METADATA);
-        assertThat(indexes).hasSize(54);
+        assertThat(indexes).hasSize(56);
         assertThat(indexes).containsExactlyInAnyOrderElementsOf(EXPECTED_INDEXES);
         assertThat(foreignKeys).containsExactlyInAnyOrderElementsOf(EXPECTED_FOREIGN_KEYS);
         assertThat(guardIds).containsExactly(1);

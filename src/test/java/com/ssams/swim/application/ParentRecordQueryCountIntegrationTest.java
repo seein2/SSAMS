@@ -9,7 +9,6 @@ import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.repository.ChildRepository;
 import com.ssams.swim.domain.IntervalRecord;
-import com.ssams.swim.domain.IntervalStroke;
 import com.ssams.swim.domain.SwimRecord;
 import com.ssams.swim.domain.SwimStroke;
 import jakarta.persistence.EntityManagerFactory;
@@ -30,8 +29,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.IntStream;
 
 import static com.ssams.swim.domain.SwimStroke.FREESTYLE;
@@ -48,9 +49,11 @@ class ParentRecordQueryCountIntegrationTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 9, 3);
     private static final int PAGE_SIZE = 25;
+    private static final int INTERVAL_DAYS_PER_PAGE = 5;
+    private static final int INTERVAL_SESSIONS_PER_DAY = 10;
     private static final long MAX_MAIN_QUERY_COUNT = 7;
     private static final long MAX_HOME_GRAPH_QUERY_COUNT = 4;
-    private static final long MAX_INTERVAL_QUERY_COUNT = 5;
+    private static final long MAX_INTERVAL_QUERY_COUNT = 6;
 
     @Autowired ParentRecordService service;
     @Autowired AppUserRepository users;
@@ -178,13 +181,13 @@ class ParentRecordQueryCountIntegrationTest {
     }
 
     @Test
-    @DisplayName("인터벌 기록이 천 건으로 늘어도 고정 쿼리 수로 선택 자녀의 25행만 로딩한다")
+    @DisplayName("인터벌 기록이 천 건으로 늘어도 고정 쿼리 수로 선택 자녀의 최근 5일만 로딩한다")
     void intervalRecordGrowthDoesNotIncreaseQueryCountOrLoadOtherChildren() {
-        // given: 30개 인터벌 기록이 있는 활성 자녀와 비활성 형제, 다른 학부모의 자녀
+        // given: 6일에 걸쳐 매일 10개 인터벌 기록이 있는 활성 자녀와 비활성 형제, 다른 학부모의 자녀
         Child selected = saveChild(parent, "선택 활성 학생", ChildStatus.ACTIVE);
         Child sibling = saveChild(parent, "비활성 형제", ChildStatus.INACTIVE);
         Child unrelated = saveChild(otherParent, "다른 집 학생", ChildStatus.ACTIVE);
-        insertIntervals(selected.getId(), 0, 30, 80_000);
+        insertIntervals(selected.getId(), 0, 60, 80_000);
         Statistics statistics = statistics();
         statistics.clear();
 
@@ -192,7 +195,7 @@ class ParentRecordQueryCountIntegrationTest {
         ParentRecordService.IntervalRecords small = service.findIntervals(parent.getId(), selected.getId(), 0);
         long smallQueryCount = statistics.getPrepareStatementCount();
         long smallLoadedIntervals = statistics.getEntityStatistics(IntervalRecord.class.getName()).getLoadCount();
-        insertIntervals(selected.getId(), 30, 970, 80_000);
+        insertIntervals(selected.getId(), 60, 940, 80_000);
         insertIntervals(sibling.getId(), 0, 300, 30_000);
         insertIntervals(unrelated.getId(), 0, 300, 40_000);
         statistics.clear();
@@ -201,24 +204,28 @@ class ParentRecordQueryCountIntegrationTest {
         long largeLoadedIntervals = statistics.getEntityStatistics(IntervalRecord.class.getName()).getLoadCount();
         long loadedEntities = statistics.getEntityLoadCount();
 
-        // then: 다른 자녀 기록은 섞이지 않고 전체 건수와 관계없이 쿼리 수와 25행 로딩 상한을 유지
+        // then: 전체 날짜 수와 관계없이 고정 쿼리로 선택 자녀의 최근 5일·하루 10세션만 일괄 조회
         assertThat(smallQueryCount).isPositive().isLessThanOrEqualTo(MAX_INTERVAL_QUERY_COUNT);
         assertThat(largeQueryCount).isEqualTo(smallQueryCount);
-        assertThat(small.history().getTotalElements()).isEqualTo(30);
-        assertThat(large.history().getTotalElements()).isEqualTo(1_000);
-        assertThat(large.history().getSize()).isEqualTo(PAGE_SIZE);
-        assertThat(large.history().getContent()).hasSize(PAGE_SIZE).isEqualTo(small.history().getContent());
-        assertThat(large.history()).allSatisfy(entry -> {
-            assertThat(entry.stroke()).isEqualTo(IntervalStroke.FREESTYLE_KICK);
-            assertThat(entry.distanceM()).isEqualTo(50);
-            assertThat(entry.targetIntervalMs()).isEqualTo(80_000);
-            assertThat(entry.plannedRepetitions()).isEqualTo(5);
+        assertThat(small.history().getTotalElements()).isEqualTo(6);
+        assertThat(large.history().getTotalElements()).isEqualTo(100);
+        assertThat(large.history().getSize()).isEqualTo(INTERVAL_DAYS_PER_PAGE);
+        assertThat(large.history().getContent()).hasSize(INTERVAL_DAYS_PER_PAGE).isEqualTo(small.history().getContent());
+        assertThat(large.history()).allSatisfy(day -> assertThat(day.sessions()).hasSize(INTERVAL_SESSIONS_PER_DAY));
+        assertThat(large.history().stream().flatMap(day -> day.sessions().stream())).allSatisfy(entry -> {
+            assertThat(entry.config().stroke()).isEqualTo("자유형 발차기");
+            assertThat(entry.config().distance()).isEqualTo(50);
+            assertThat(entry.config().interval()).isEqualTo(80_000);
+            assertThat(entry.config().repetitions()).isEqualTo(1);
+            assertThat(entry.student().id()).isEqualTo(selected.getId().toString());
+            assertThat(entry.student().records()).hasSize(1);
+            assertThat(entry.student().averageMs()).isEqualTo(45_250L);
         });
         assertThat(large.dashboard().selectableChildren()).extracting(MyChildSummary::childId)
                 .containsExactlyInAnyOrder(selected.getId(), sibling.getId());
-        assertThat(smallLoadedIntervals).isPositive().isLessThanOrEqualTo(PAGE_SIZE);
+        assertThat(smallLoadedIntervals).isEqualTo(INTERVAL_DAYS_PER_PAGE * INTERVAL_SESSIONS_PER_DAY);
         assertThat(largeLoadedIntervals).isEqualTo(smallLoadedIntervals);
-        assertThat(loadedEntities).isLessThanOrEqualTo(PAGE_SIZE + 2);
+        assertThat(loadedEntities).isLessThanOrEqualTo(INTERVAL_DAYS_PER_PAGE * INTERVAL_SESSIONS_PER_DAY + 2);
     }
 
     private AppUser saveActiveParent(String loginId, String name) {
@@ -245,15 +252,19 @@ class ParentRecordQueryCountIntegrationTest {
     }
 
     private void insertIntervals(long childId, int firstTrainingOffset, int count, int targetIntervalMs) {
-        List<Object[]> rows = IntStream.range(0, count)
-                .mapToObj(index -> new Object[]{childId, TODAY.minusDays((firstTrainingOffset + index) / 10),
-                        IntervalStroke.FREESTYLE_KICK.name(), targetIntervalMs, admin.getId()})
-                .toList();
+        List<Object[]> rows = IntStream.range(0, count).mapToObj(index -> {
+            LocalDate date = TODAY.minusDays((firstTrainingOffset + index) / 10);
+            Instant start = date.atStartOfDay(ZoneId.of("Asia/Seoul")).toInstant();
+            String rounds = "[{\"status\":\"complete\",\"start\":" + start.toEpochMilli()
+                    + ",\"finish\":" + (start.toEpochMilli() + 45_250) + ",\"elapsedMs\":45250}]";
+            return new Object[]{childId, date, targetIntervalMs, admin.getId(), UUID.randomUUID().toString(),
+                    java.sql.Timestamp.from(start.plusSeconds(60)), rounds};
+        }).toList();
         jdbc.batchUpdate("""
                 INSERT INTO interval_record
-                    (child_id, performed_on, stroke, distance_m, target_interval_ms, planned_repetitions,
-                     created_by, version, created_at, updated_at)
-                VALUES (?, ?, ?, 50, ?, 5, ?, 0, CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6))
+                    (child_id, performed_on, stroke, distance_m, target_interval_ms, repetitions,
+                     created_by, created_at, client_session_id, student_order, child_name, completed_at, rounds_json)
+                VALUES (?, ?, 'FREESTYLE_KICK', 50, ?, 1, ?, CURRENT_TIMESTAMP(6), ?, 0, '측정 학생', ?, ?)
                 """, rows);
     }
 

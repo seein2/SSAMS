@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title>레인 인터벌 · SSAMS</title>
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <link rel="stylesheet" th:href="@{/css/swim-record.css}">
+    <link rel="stylesheet" th:href="@{/css/interval-session.css}">
+    <script defer th:src="@{/js/interval-session.js}"></script>
+</head>
+<body class="app-layout admin-app-page swim-record-page interval-session-page">
+<div th:replace="~{fragments/app-header :: appHeader('/records/interval/session', false, 'record-management', null)}"></div>
+<main class="page-shell">
+    <div class="swim-content session-workspace">
+        <nav th:replace="~{swim/navigation :: areas('session')}"></nav>
+        <header class="admin-page-heading swim-page-heading">
+            <div>
+                <h1 id="session-heading">레인 인터벌</h1>
+            </div>
+        </header>
+
+        <nav class="session-steps" aria-label="세션 진행 단계">
+            <button type="button" data-step="setup" aria-current="step"><span>01</span> 세션 설정</button>
+            <span class="session-step-line" aria-hidden="true"></span>
+            <button type="button" data-step="live" disabled><span>02</span> 인터벌 진행</button>
+            <span class="session-step-line" aria-hidden="true"></span>
+            <button type="button" data-step="results" disabled><span>03</span> 결과 확인</button>
+        </nav>
+
+        <noscript><p class="alert error">인터벌 타이머를 사용하려면 JavaScript를 활성화해 주세요.</p></noscript>
+
+        <section id="setup-view" aria-label="세션 설정">
+            <div id="pending-results" class="session-pending-results" hidden>
+                <p id="pending-results-description" role="status"></p>
+                <button type="button" class="button secondary" id="retry-pending-results">다시 저장</button>
+            </div>
+            <form id="session-setup-form" class="session-setup-form" th:attr="data-session-owner=${sessionOwnerId},data-results-url=@{/records/interval}">
+                <select id="session-students" hidden aria-hidden="true" tabindex="-1">
+                    <option th:each="student : ${sessionStudents}" th:value="${student.id}" th:text="${student.name}"></option>
+                </select>
+                <div class="session-setup-main">
+                    <section class="swim-panel">
+                        <div class="swim-section-heading"><h2>훈련 설정</h2><span class="session-muted">이번 세션의 공통 조건</span></div>
+                        <div class="session-settings-grid">
+                            <div class="session-field"><label for="stroke">영법</label><select id="stroke" name="stroke"><option>자유형</option><option>배영</option><option>평영</option><option>접영</option><option>개인혼영</option><option>자유형 발차기</option></select></div>
+                            <div class="session-field"><label for="distance">거리</label><select id="distance" name="distance"><option value="25">25 m</option><option value="50" selected>50 m</option><option value="100">100 m</option><option value="200">200 m</option></select></div>
+                            <div class="session-field"><label for="interval-minutes">목표 인터벌</label><div class="session-time-input"><input id="interval-minutes" name="interval-minutes" type="number" min="0" max="59" value="1" required aria-label="목표 인터벌 분"><span>분</span><input id="interval-seconds" name="interval-seconds" type="number" min="0" max="59" value="30" required aria-label="목표 인터벌 초"><span>초</span></div></div>
+                            <div class="session-field"><label for="repetitions">반복 횟수</label><div class="session-unit-input"><input id="repetitions" name="repetitions" type="number" min="1" max="20" value="6" required><span>회</span></div></div>
+                        </div>
+                    </section>
+
+                    <section class="swim-panel">
+                        <div class="swim-section-heading"><h2>참여 학생과 출발 순서</h2><span class="session-count-badge" id="selected-count" aria-live="polite" aria-atomic="true">0명 선택</span></div>
+                        <p class="field-hint">선택한 학생은 위쪽에 모입니다. 화살표로 출발 순서를 바꿔 주세요.</p>
+                        <div id="setup-roster" class="session-roster">
+                            <div class="session-roster-group">
+                                <div class="session-roster-label"><h3>선택한 학생</h3><span>출발 순서</span></div>
+                                <div id="selected-roster" class="session-roster-list"></div>
+                                <p id="selected-empty" class="session-roster-empty" hidden>아래 목록에서 참여할 학생을 선택해 주세요.</p>
+                            </div>
+                            <div class="session-roster-group">
+                                <div class="session-roster-label"><h3>학생 목록</h3><span id="available-count">0명</span></div>
+                                <label for="student-search" class="visually-hidden">학생 이름 검색</label>
+                                <div class="session-student-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="student-search" type="search" placeholder="학생 이름 검색" autocomplete="off"></div>
+                                <div class="session-available-scroll" role="region" aria-label="참여할 학생 목록" tabindex="0">
+                                    <div id="available-roster" class="session-roster-list"></div>
+                                    <p id="available-empty" class="session-roster-empty" hidden>검색 결과가 없습니다.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+                <div class="session-setup-actions">
+                    <button type="submit" class="button primary" id="prepare-session" disabled>세션 준비 <span aria-hidden="true">→</span></button>
+                </div>
+            </form>
+        </section>
+
+        <section id="live-view" aria-label="인터벌 진행" hidden>
+            <div class="session-live-toolbar"><h2>학생별 타이머</h2><div class="session-toolbar-actions"><button type="button" class="button secondary" id="back-to-setup">설정으로</button><button type="button" class="button danger" id="finish-session">세션 종료</button></div></div>
+            <div id="live-cards" class="session-live-cards"></div>
+            <section class="swim-panel session-records-panel"><div class="swim-section-heading"><h2>회차별 기록</h2></div><div id="live-records" class="session-table-scroll" tabindex="0" role="region" aria-label="진행 중 회차 기록"></div></section>
+        </section>
+
+        <section id="results-view" aria-label="세션 결과" hidden>
+            <section class="swim-panel">
+                <div class="swim-section-heading"><h2>학생별 전체 기록</h2></div>
+                <div id="results-table" class="session-table-scroll" tabindex="0" role="region" aria-label="세션 전체 회차 기록"></div>
+                <div class="session-result-actions">
+                    <p id="result-save-status" class="session-save-status" role="status" aria-live="polite"></p>
+                    <button type="button" class="button secondary" id="save-result" hidden>다시 저장</button>
+                    <a class="button secondary" id="saved-result-link" hidden>저장된 결과 보기</a>
+                    <button type="button" class="button secondary" id="new-session">새 세션 설정</button>
+                </div>
+            </section>
+        </section>
+    </div>
+</main>
+
+<dialog id="finish-dialog" class="session-dialog" aria-labelledby="finish-title">
+    <h2 id="finish-title">현재 기록으로 종료할까요?</h2>
+    <p id="finish-description" class="session-dialog-description"></p>
+    <div class="session-dialog-actions"><button type="button" class="button secondary" id="cancel-finish">계속 진행</button><button type="button" class="button primary" id="confirm-finish">종료하고 결과 보기</button></div>
+</dialog>
+<dialog id="new-session-dialog" class="session-dialog" aria-labelledby="new-session-title">
+    <h2 id="new-session-title">새 세션을 준비할까요?</h2>
+    <p id="new-session-description" class="session-dialog-description">저장한 결과는 ‘인터벌’에서 다시 볼 수 있습니다.</p>
+    <div class="session-dialog-actions"><button type="button" class="button secondary" id="cancel-new-session">결과로 돌아가기</button><button type="button" class="button primary" id="confirm-new-session">새 세션 설정</button></div>
+</dialog>
+</body>
+</html>

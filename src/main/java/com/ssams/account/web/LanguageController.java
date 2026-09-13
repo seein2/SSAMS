@@ -43,7 +43,7 @@ public class LanguageController {
             "/records/main",
             "/records/main/history",
             "/records/interval",
-            "/records/interval/history",
+            "/records/interval/session",
             "/parent",
             "/parent/children",
             "/access-denied"
@@ -111,10 +111,10 @@ public class LanguageController {
             "/records/main\\?measuredOn=\\d{4}-\\d{2}-\\d{2}&stroke=(?:FREESTYLE|BACKSTROKE|BREASTSTROKE|BUTTERFLY)&distanceM=(?:25|50|100|200)"
     );
     private static final Pattern RECORD_DETAIL_PATH = Pattern.compile(
-            "/records/(?:main|interval)/[1-9][0-9]{0,18}/(?:edit|delete)"
+            "/records/main/[1-9][0-9]{0,18}/(?:edit|delete)"
     );
     private static final Pattern RECORD_HISTORY_PATH = Pattern.compile(
-            "/records/(?:main|interval)/history\\?page=[0-9]{1,10}"
+            "/records/main/history\\?page=[0-9]{1,10}"
     );
     private static final Pattern RECORD_HISTORY_FILTER_PATH = Pattern.compile(
             "/records/main/history\\?page=[0-9]{1,10}"
@@ -124,11 +124,12 @@ public class LanguageController {
                     + "&stroke=(?:FREESTYLE|BACKSTROKE|BREASTSTROKE|BUTTERFLY)?"
     );
     private static final Pattern INTERVAL_HISTORY_FILTER_PATH = Pattern.compile(
-            "/records/interval/history\\?page=[0-9]{1,10}"
+            "/records/interval\\?page=[0-9]{1,10}"
                     + "&performedOn=(?:\\d{4}-\\d{2}-\\d{2})?"
                     + "&childName=(?:[A-Za-z0-9.*_+\\-]|%[0-9A-Fa-f]{2}){0,1200}"
-                    + "&distanceM=(?:25|50|100|200)?"
-                    + "&stroke=(?:(?:FREESTYLE|BACKSTROKE|BREASTSTROKE|BUTTERFLY)(?:_KICK)?)?"
+    );
+    private static final Pattern INTERVAL_DETAIL_PATH = Pattern.compile(
+            "/records/interval/[1-9][0-9]{0,18}"
     );
 
     private final LanguageSession languageSession;
@@ -201,6 +202,7 @@ public class LanguageController {
                 || RECORD_REGISTER_PATH.matcher(returnTo).matches()
                 || RECORD_DETAIL_PATH.matcher(returnTo).matches()
                 || RECORD_HISTORY_PATH.matcher(returnTo).matches()
+                || INTERVAL_DETAIL_PATH.matcher(returnTo).matches()
                 || SCHEDULE_EVENT_CREATE_PATH.matcher(returnTo).matches()
                 || SCHEDULE_EVENT_PATH.matcher(returnTo).matches()) {
             return returnTo;

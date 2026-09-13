@@ -113,7 +113,7 @@ public class SecurityConfig {
 				).permitAll()
 				.requestMatchers("/attendance", "/attendance/**")
 					.hasAnyRole("ADMIN", "COACH")
-				.requestMatchers("/records/main/*/delete", "/records/interval/*/delete")
+				.requestMatchers("/records/main/*/delete")
 					.hasRole("ADMIN")
 				.requestMatchers("/records", "/records/**")
 					.hasAnyRole("ADMIN", "COACH")

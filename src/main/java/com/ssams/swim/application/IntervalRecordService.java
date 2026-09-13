@@ -1,15 +1,9 @@
 package com.ssams.swim.application;
 
-import com.ssams.account.domain.AppUser;
 import com.ssams.account.domain.UserRole;
 import com.ssams.account.domain.UserStatus;
 import com.ssams.account.repository.AppUserRepository;
 import com.ssams.child.application.ChildRecordSelectionService;
-import com.ssams.child.application.ChildRecordSelectionService.Option;
-import com.ssams.child.domain.Child;
-import com.ssams.child.domain.ChildStatus;
-import com.ssams.child.repository.ChildRepository;
-import com.ssams.schedule.application.ChildLessonQueryService;
 import com.ssams.swim.domain.IntervalRecord;
 import com.ssams.swim.domain.IntervalStroke;
 import com.ssams.swim.repository.IntervalRecordRepository;
@@ -21,292 +15,294 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import static com.ssams.swim.application.SwimRecordValidationException.Reason.*;
+import static com.ssams.swim.application.SwimRecordValidationException.Reason.INVALID_INPUT;
+import static com.ssams.swim.application.SwimRecordValidationException.Reason.INVALID_STUDENT;
+import static com.ssams.swim.application.SwimRecordValidationException.Reason.SUBMISSION_CONFLICT;
 
 @Service
 @Transactional(readOnly = true)
 public class IntervalRecordService {
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Seoul");
-    private static final LocalDate MIN_DATE = LocalDate.of(1000, 1, 1);
-    private static final LocalDate MAX_DATE = LocalDate.of(9999, 12, 31);
-    private static final int HISTORY_PAGE_SIZE = 25;
+    private static final long MIN_TIMESTAMP = Instant.parse("2000-01-01T00:00:00Z").toEpochMilli();
+    private static final Map<IntervalStroke, String> STROKES = Map.of(IntervalStroke.FREESTYLE, "자유형", IntervalStroke.BACKSTROKE, "배영",
+            IntervalStroke.BREASTSTROKE, "평영", IntervalStroke.BUTTERFLY, "접영", IntervalStroke.IM, "개인혼영", IntervalStroke.FREESTYLE_KICK, "자유형 발차기");
+    private static final TypeReference<List<RoundResult>> ROUND_RESULTS = new TypeReference<>() {};
+    private static final int HISTORY_PAGE_SIZE = 20;
+    private static final int CHILD_TRAINING_DAYS_PER_PAGE = 5;
 
-    private final IntervalRecordRepository recordRepository;
-    private final IntervalRecordSubmissionRepository submissionRepository;
-    private final ChildRecordSelectionService childSelectionService;
-    private final ChildLessonQueryService childLessonQueryService;
-    private final ChildRepository childRepository;
-    private final AppUserRepository userRepository;
+    private final IntervalRecordRepository results;
+    private final IntervalRecordSubmissionRepository submissions;
+    private final ChildRecordSelectionService children;
+    private final AppUserRepository users;
+    private final JsonMapper jsonMapper;
     private final Clock clock;
 
-    public IntervalRecordService(IntervalRecordRepository recordRepository,
-                                 IntervalRecordSubmissionRepository submissionRepository,
-                                 ChildRecordSelectionService childSelectionService,
-                                 ChildLessonQueryService childLessonQueryService,
-                                 ChildRepository childRepository, AppUserRepository userRepository,
-                                 Clock clock) {
-        this.recordRepository = recordRepository;
-        this.submissionRepository = submissionRepository;
-        this.childSelectionService = childSelectionService;
-        this.childLessonQueryService = childLessonQueryService;
-        this.childRepository = childRepository;
-        this.userRepository = userRepository;
+    public IntervalRecordService(IntervalRecordRepository results,
+                                 IntervalRecordSubmissionRepository submissions,
+                                 ChildRecordSelectionService children, AppUserRepository users,
+                                 JsonMapper jsonMapper, Clock clock) {
+        this.results = results;
+        this.submissions = submissions;
+        this.children = children;
+        this.users = users;
+        this.jsonMapper = jsonMapper;
         this.clock = clock;
     }
 
-    public LocalDate today() {
-        return LocalDate.now(clock.withZone(BUSINESS_ZONE));
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public long save(long actorId, SaveCommand command) {
+        requireStaff(actorId);
+        LocalDate performedOn = validate(command);
+        String hash = payloadHash(command);
+        var receipt = submissions.claim(command.clientSessionId(), actorId, hash, clock.instant());
+        if (receipt.actorId() != actorId || !receipt.payloadHash().equals(hash)) {
+            throw new SwimRecordValidationException(SUBMISSION_CONFLICT);
+        }
+        if (receipt.completed()) {
+            return results.findByClientSessionIdAndStudentOrder(command.clientSessionId(), 0)
+                    .orElseThrow().getId();
+        }
+
+        // Offline uploads may arrive after a student is made inactive. Keep the
+        // server's name snapshot; no active-only lookup or client-supplied name.
+        var selectedChildren = children.findChildrenById(command.students().stream()
+                .map(student -> Long.parseLong(student.id())).toList());
+        Config config = command.config();
+        List<IntervalRecord> records = new ArrayList<>();
+        for (StudentCommand student : command.students()) {
+            var child = selectedChildren.get(Long.parseLong(student.id()));
+            if (child == null) {
+                throw new SwimRecordValidationException(INVALID_STUDENT);
+            }
+            List<RoundResult> rounds = student.records().stream().map(record -> new RoundResult(
+                    record.status(), record.start(), record.finish(),
+                    "complete".equals(record.status()) ? record.finish() - record.start() : null)).toList();
+            records.add(IntervalRecord.create(command.clientSessionId(), records.size(), child.id(), child.name(),
+                    performedOn, Instant.ofEpochMilli(command.completedAt()), strokeCode(config.stroke()),
+                    config.distance(), config.interval(), config.repetitions(), jsonMapper.writeValueAsString(rounds),
+                    actorId, clock.instant()));
+        }
+        results.saveAllAndFlush(records);
+        submissions.complete(command.clientSessionId());
+        return records.getFirst().getId();
     }
 
-    public List<Option> findStudents(LocalDate performedOn) {
-        if (performedOn == null || performedOn.isBefore(MIN_DATE) || performedOn.isAfter(MAX_DATE)) {
-            throw new SwimRecordValidationException(INVALID_INPUT);
-        }
-        if (performedOn.isAfter(today())) {
-            throw new SwimRecordValidationException(FUTURE_DATE);
-        }
-        Set<Long> lessonChildIds = childLessonQueryService.findChildIdsWithEffectiveLessonOn(performedOn);
-        return childSelectionService.findActiveChildren().stream()
-                .sorted(Comparator.comparing(child -> !lessonChildIds.contains(child.id())))
-                .toList();
-    }
-
-    public Page<RecordDetail> findHistory(int page, LocalDate performedOn, String childName,
-                                          Integer distanceM, IntervalStroke stroke) {
+    public Page<Summary> findHistory(long actorId, int page, LocalDate performedOn, String childName) {
+        requireStaff(actorId);
+        requirePage(page, HISTORY_PAGE_SIZE);
         String name = childName == null ? "" : childName.strip();
-        if (page < 0 || name.length() > 100
-                || performedOn != null && (performedOn.isBefore(MIN_DATE) || performedOn.isAfter(MAX_DATE))
-                || distanceM != null && !IntervalRecord.supportsDistance(distanceM)) {
+        if (name.length() > 100
+                || performedOn != null && (performedOn.getYear() < 1000 || performedOn.getYear() > 9999)) {
             throw new SwimRecordValidationException(INVALID_INPUT);
         }
         String namePattern = name.isEmpty() ? null
                 : "%" + name.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
-        Page<IntervalRecord> records = recordRepository.findHistory(performedOn, namePattern, distanceM, stroke,
-                PageRequest.of(page, HISTORY_PAGE_SIZE,
-                        Sort.by(Sort.Order.desc("performedOn"), Sort.Order.desc("id"))));
-        Map<Long, Option> children = childSelectionService.findChildrenById(records.stream()
-                .map(IntervalRecord::getChildId).collect(Collectors.toSet()));
-        return records.map(record -> detail(record, children.get(record.getChildId())));
+        return results.findHistory(performedOn, namePattern, historyPage(page))
+                .map(result -> new Summary(result.getId(), result.getPerformedOn(), result.getCompletedAt(),
+                        new Config(result.getDistanceM(), STROKES.get(result.getStroke()), result.getTargetIntervalMs(),
+                                result.getRepetitions()), result.getStudentCount()));
     }
 
-    public RecordDetail find(long recordId) {
-        IntervalRecord record = recordRepository.findById(recordId)
+    public Detail find(long actorId, long id) {
+        requireStaff(actorId);
+        IntervalRecord result = results.findByIdAndStudentOrder(id, 0)
                 .orElseThrow(SwimRecordNotFoundException::new);
-        Option child = childSelectionService.findChildrenById(Set.of(record.getChildId()))
-                .get(record.getChildId());
-        return detail(record, child);
+        return new Detail(result.getId(), result.getPerformedOn(), result.getCompletedAt(), config(result),
+                results.findByClientSessionIdOrderByStudentOrder(result.getClientSessionId()).stream()
+                        .map(this::studentResult).toList());
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public int saveBatch(long actorId, BatchCommand command) {
-        requireStaff(actorId);
-        if (command == null) {
-            throw new SwimRecordValidationException(INVALID_INPUT);
-        }
-        requireToken(command.submissionToken());
-        requireValues(command.performedOn(), command.stroke(), command.distanceM(),
-                command.targetIntervalMs(), command.plannedRepetitions());
-        List<Long> childIds = requireChildren(command.childIds());
-        String payloadHash = payloadHash(command, childIds);
-        var receipt = submissionRepository.claim(command.submissionToken(), actorId, payloadHash, clock.instant());
-        if (receipt.actorId() != actorId || !receipt.payloadHash().equals(payloadHash)) {
-            throw new SwimRecordValidationException(SUBMISSION_CONFLICT);
-        }
-        if (receipt.completed()) {
-            return 0;
-        }
-
-        // Status changes use the same ordered child locks. The request receipt is
-        // locked first; only this submission is serialized, not every staff write.
-        Map<Long, Child> children = childRepository.findAllByIdInForUpdate(childIds).stream()
-                .collect(Collectors.toMap(Child::getId, Function.identity()));
-        for (long childId : childIds) {
-            Child child = children.get(childId);
-            if (child == null) {
-                throw new SwimRecordValidationException(INVALID_STUDENT);
-            }
-            if (child.getStatus() != ChildStatus.ACTIVE) {
-                throw new SwimRecordValidationException(INACTIVE_CHILD);
-            }
-        }
-        for (long childId : childIds) {
-            recordRepository.save(IntervalRecord.create(childId, command.performedOn(), command.stroke(),
-                    command.distanceM(), command.targetIntervalMs(), command.plannedRepetitions(), actorId));
-        }
-        recordRepository.flush();
-        submissionRepository.complete(command.submissionToken());
-        return childIds.size();
+    /** The caller must verify the parent's relationship before passing the child ID. */
+    public Page<ChildTrainingDay> findChildHistory(long childId, int page) {
+        requirePage(page, CHILD_TRAINING_DAYS_PER_PAGE);
+        if (childId <= 0) throw new SwimRecordValidationException(INVALID_INPUT);
+        Page<LocalDate> dates = results.findChildTrainingDates(childId,
+                PageRequest.of(page, CHILD_TRAINING_DAYS_PER_PAGE));
+        Map<LocalDate, List<ChildResult>> sessions = dates.isEmpty() ? Map.of()
+                : results.findChildResultsOnDates(childId, dates.getContent()).stream()
+                        .map(record -> new ChildResult(record.getId(), record.getPerformedOn(), record.getCompletedAt(),
+                                config(record), studentResult(record)))
+                        .collect(Collectors.groupingBy(ChildResult::performedOn));
+        return dates.map(date -> new ChildTrainingDay(date, sessions.getOrDefault(date, List.of())));
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void update(long actorId, long recordId, UpdateCommand command) {
-        requireStaff(actorId);
-        if (command == null || command.childId() <= 0 || !validVersion(command.expectedVersion())) {
+    private static void requirePage(int page, int pageSize) {
+        if (page < 0 || page > Integer.MAX_VALUE / pageSize) {
             throw new SwimRecordValidationException(INVALID_INPUT);
-        }
-        requireValues(command.performedOn(), command.stroke(), command.distanceM(),
-                command.targetIntervalMs(), command.plannedRepetitions());
-        lockChild(command.childId());
-        IntervalRecord record = requireCurrentRecord(recordId, command.childId(), command.expectedVersion());
-        record.update(command.performedOn(), command.stroke(), command.distanceM(),
-                command.targetIntervalMs(), command.plannedRepetitions());
-        recordRepository.flush();
-    }
-
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void delete(long actorId, long recordId, long childId, Long expectedVersion) {
-        if (requireStaff(actorId).getRole() != UserRole.ADMIN) {
-            throw new AccessDeniedException("record deletion access denied");
-        }
-        if (childId <= 0 || !validVersion(expectedVersion)) {
-            throw new SwimRecordValidationException(INVALID_INPUT);
-        }
-        lockChild(childId);
-        IntervalRecord record = requireCurrentRecord(recordId, childId, expectedVersion);
-        recordRepository.delete(record);
-        recordRepository.flush();
-    }
-
-    private void requireValues(LocalDate performedOn, IntervalStroke stroke, int distanceM,
-                               int targetIntervalMs, int plannedRepetitions) {
-        if (performedOn == null || performedOn.isBefore(MIN_DATE) || performedOn.isAfter(MAX_DATE)
-                || stroke == null || !IntervalRecord.supportsDistance(distanceM)
-                || !IntervalRecord.supportsTargetInterval(targetIntervalMs) || plannedRepetitions <= 0) {
-            throw new SwimRecordValidationException(INVALID_INPUT);
-        }
-        if (performedOn.isAfter(today())) {
-            throw new SwimRecordValidationException(FUTURE_DATE);
         }
     }
 
-    private static List<Long> requireChildren(List<Long> childIds) {
-        if (childIds == null || childIds.isEmpty() || childIds.size() > 10_000) {
-            throw new SwimRecordValidationException(INVALID_INPUT);
-        }
-        Set<Long> seen = new HashSet<>();
-        for (Long childId : childIds) {
-            if (childId == null || childId <= 0 || !seen.add(childId)) {
-                throw new SwimRecordValidationException(INVALID_INPUT);
+    private static PageRequest historyPage(int page) {
+        return PageRequest.of(page, HISTORY_PAGE_SIZE,
+                Sort.by(Sort.Order.desc("performedOn"), Sort.Order.desc("completedAt"), Sort.Order.desc("id")));
+    }
+
+    private static Config config(IntervalRecord record) {
+        return new Config(record.getDistanceM(), STROKES.get(record.getStroke()), record.getTargetIntervalMs(),
+                record.getRepetitions());
+    }
+
+    private StudentResult studentResult(IntervalRecord record) {
+        List<RoundResult> rounds = jsonMapper.readValue(record.getRoundsJson(), ROUND_RESULTS);
+        long total = 0;
+        int completed = 0;
+        for (RoundResult round : rounds) {
+            if (round.elapsedMs() != null) {
+                total += round.elapsedMs();
+                completed++;
             }
         }
-        return childIds.stream().sorted().toList();
+        return new StudentResult(Long.toString(record.getChildId()), record.getChildName(), rounds,
+                completed == 0 ? null : total / completed);
     }
 
-    private static void requireToken(String token) {
-        if (token == null || token.length() != 36) {
+    private LocalDate validate(SaveCommand command) {
+        if (command == null || command.clientSessionId() == null || command.clientSessionId().length() != 36) {
             throw new SwimRecordValidationException(INVALID_INPUT);
         }
         try {
-            if (!UUID.fromString(token).toString().equals(token)) {
+            if (!UUID.fromString(command.clientSessionId()).toString().equals(command.clientSessionId())) {
                 throw new SwimRecordValidationException(INVALID_INPUT);
             }
         } catch (IllegalArgumentException exception) {
             throw new SwimRecordValidationException(INVALID_INPUT);
         }
+        Config config = command.config();
+        if (config == null || !IntervalRecord.supportsDistance(config.distance())
+                || config.stroke() == null || !STROKES.containsValue(config.stroke())
+                || config.interval() < 1000 || config.interval() > 3_599_000 || config.interval() % 1000 != 0
+                || config.repetitions() < 1 || config.repetitions() > 20
+                || command.students() == null || command.students().isEmpty() || command.students().size() > 1000
+                || command.completedAt() < MIN_TIMESTAMP || command.completedAt() > clock.millis() + 300_000) {
+            throw new SwimRecordValidationException(INVALID_INPUT);
+        }
+        long earliestStart = command.completedAt();
+        Set<String> ids = new HashSet<>();
+        for (StudentCommand student : command.students()) {
+            if (student == null || !validChildId(student.id()) || !ids.add(student.id())
+                    || student.records() == null || student.records().size() != config.repetitions()) {
+                throw new SwimRecordValidationException(INVALID_INPUT);
+            }
+            long previousTime = MIN_TIMESTAMP;
+            for (RoundCommand record : student.records()) {
+                if (record == null || record.status() == null) {
+                    throw new SwimRecordValidationException(INVALID_INPUT);
+                }
+                switch (record.status()) {
+                    case "dns" -> {
+                        if (record.start() != null || record.finish() != null) {
+                            throw new SwimRecordValidationException(INVALID_INPUT);
+                        }
+                    }
+                    case "complete", "dnf" -> {
+                        if (record.start() == null || record.start() < previousTime
+                                || record.start() > command.completedAt()
+                                || ("complete".equals(record.status())
+                                ? record.finish() == null || record.finish() < record.start()
+                                    || record.finish() > command.completedAt()
+                                : record.finish() != null)) {
+                            throw new SwimRecordValidationException(INVALID_INPUT);
+                        }
+                        earliestStart = Math.min(earliestStart, record.start());
+                        previousTime = record.finish() == null ? record.start() : record.finish();
+                    }
+                    default -> throw new SwimRecordValidationException(INVALID_INPUT);
+                }
+            }
+        }
+        return Instant.ofEpochMilli(earliestStart).atZone(BUSINESS_ZONE).toLocalDate();
     }
 
-    private static String payloadHash(BatchCommand command, List<Long> sortedChildIds) {
-        StringBuilder canonical = new StringBuilder().append(command.performedOn()).append('|')
-                .append(command.stroke().name()).append('|').append(command.distanceM()).append('|')
-                .append(command.targetIntervalMs()).append('|').append(command.plannedRepetitions());
-        sortedChildIds.forEach(childId -> canonical.append('|').append(childId));
+    private static boolean validChildId(String id) {
+        if (id == null || id.isEmpty() || id.length() > 19) return false;
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(canonical.toString().getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
+            long value = Long.parseLong(id);
+            return value > 0 && Long.toString(value).equals(id);
+        } catch (NumberFormatException exception) {
+            return false;
+        }
+    }
+
+    private static IntervalStroke strokeCode(String label) {
+        return STROKES.entrySet().stream().filter(entry -> entry.getValue().equals(label))
+                .map(Map.Entry::getKey).findFirst().orElseThrow();
+    }
+
+    private String payloadHash(SaveCommand command) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(jsonMapper.writeValueAsString(command).getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 is unavailable", exception);
         }
     }
 
-    private AppUser requireStaff(long actorId) {
-        if (actorId <= 0) {
-            throw new AccessDeniedException("record management access denied");
-        }
-        return userRepository.findById(actorId)
+    private void requireStaff(long actorId) {
+        users.findById(actorId)
                 .filter(user -> user.getStatus() == UserStatus.ACTIVE)
                 .filter(user -> user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.COACH)
-                .orElseThrow(() -> new AccessDeniedException("record management access denied"));
+                .orElseThrow(() -> new AccessDeniedException("interval results access denied"));
     }
 
-    private void lockChild(long childId) {
-        childRepository.findByIdForUpdate(childId)
-                .orElseThrow(() -> new SwimRecordValidationException(INVALID_STUDENT));
+    private static <T> List<T> immutable(List<T> values) {
+        return values == null ? null : Collections.unmodifiableList(new ArrayList<>(values));
     }
 
-    private IntervalRecord requireCurrentRecord(long recordId, long childId, long expectedVersion) {
-        // Validate the immutable owner before locking a record, so a forged ID
-        // cannot change lock order or load a different child's record for mutation.
-        long storedChildId = recordRepository.findChildIdById(recordId)
-                .orElseThrow(() -> new SwimRecordValidationException(STALE_RECORD));
-        if (storedChildId != childId) {
-            throw new SwimRecordValidationException(INVALID_RECORD);
-        }
-        IntervalRecord record = recordRepository.findByIdForUpdate(recordId)
-                .orElseThrow(() -> new SwimRecordValidationException(STALE_RECORD));
-        if (record.getChildId() != childId) {
-            throw new SwimRecordValidationException(INVALID_RECORD);
-        }
-        if (record.getVersion() != expectedVersion) {
-            throw new SwimRecordValidationException(STALE_RECORD);
-        }
-        return record;
+    public record SaveCommand(String clientSessionId, long completedAt, Config config, List<StudentCommand> students) {
+        public SaveCommand { students = immutable(students); }
+        @Override public String toString() { return "IntervalSaveCommand{records=[REDACTED]}"; }
     }
 
-    private static boolean validVersion(Long version) {
-        return version != null && version >= 0;
+    public record Config(int distance, String stroke, int interval, int repetitions) {}
+
+    public record StudentCommand(String id, List<RoundCommand> records) {
+        public StudentCommand { records = immutable(records); }
+        @Override public String toString() { return "IntervalStudentCommand{student=[REDACTED]}"; }
     }
 
-    private static RecordDetail detail(IntervalRecord record, Option child) {
-        if (child == null) {
-            throw new IllegalStateException("record references a missing child");
-        }
-        return new RecordDetail(record.getId(), child.id(), child.name(), child.status(),
-                record.getPerformedOn(), record.getStroke(), record.getDistanceM(),
-                record.getTargetIntervalMs(), record.getPlannedRepetitions(), record.getVersion());
+    public record RoundCommand(String status, Long start, Long finish) {}
+
+    public record Summary(long id, LocalDate performedOn, Instant completedAt, Config config, int studentCount) {}
+
+    public record Detail(long id, LocalDate performedOn, Instant completedAt, Config config, List<StudentResult> students) {
+        public Detail { students = List.copyOf(students); }
+        @Override public String toString() { return "IntervalDetail{students=[REDACTED]}"; }
     }
 
-    public record BatchCommand(String submissionToken, LocalDate performedOn, IntervalStroke stroke,
-                               int distanceM, int targetIntervalMs, int plannedRepetitions,
-                               List<Long> childIds) {
-        public BatchCommand {
-            childIds = childIds == null ? null : Collections.unmodifiableList(new ArrayList<>(childIds));
-        }
-        @Override
-        public String toString() { return "IntervalRecordBatchCommand{records=[REDACTED]}"; }
+    public record StudentResult(String id, String name, List<RoundResult> records, Long averageMs) {
+        public StudentResult { records = List.copyOf(records); }
+        @Override public String toString() { return "IntervalStudentResult{student=[REDACTED]}"; }
     }
 
-    public record UpdateCommand(long childId, Long expectedVersion, LocalDate performedOn,
-                                IntervalStroke stroke, int distanceM, int targetIntervalMs,
-                                int plannedRepetitions) {
-        @Override
-        public String toString() { return "IntervalRecordUpdateCommand{record=[REDACTED]}"; }
+    public record RoundResult(String status, Long start, Long finish, Long elapsedMs) {}
+
+    public record ChildTrainingDay(LocalDate performedOn, List<ChildResult> sessions) {
+        public ChildTrainingDay { sessions = List.copyOf(sessions); }
+        @Override public String toString() { return "IntervalChildTrainingDay{sessions=[REDACTED]}"; }
     }
 
-    public record RecordDetail(long id, long childId, String childName, ChildStatus childStatus,
-                               LocalDate performedOn, IntervalStroke stroke, int distanceM,
-                               int targetIntervalMs, int plannedRepetitions, long version) {
-        @Override
-        public String toString() { return "IntervalRecordDetail{personalData=[REDACTED]}"; }
+    public record ChildResult(long id, LocalDate performedOn, Instant completedAt, Config config, StudentResult student) {
+        @Override public String toString() { return "IntervalChildResult{student=[REDACTED]}"; }
     }
 }

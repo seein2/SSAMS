@@ -86,10 +86,23 @@ public class ParentRecordController {
                     return "redirect:" + homePath + suffix(tab, stroke, distance, 0);
                 }
                 model.addAttribute("intervalRecords", intervals);
-                Map<Integer, String> times = new HashMap<>();
-                intervals.history().forEach(entry -> times.put(entry.targetIntervalMs(),
-                        IntervalRecordTime.format(entry.targetIntervalMs())));
-                model.addAttribute("intervalTimes", times);
+                Map<Integer, String> intervalsByDuration = new HashMap<>();
+                Map<Long, String> elapsedTimes = new HashMap<>();
+                intervals.history().stream().flatMap(day -> day.sessions().stream()).forEach(entry -> {
+                    intervalsByDuration.put(entry.config().interval(), IntervalRecordTime.format(entry.config().interval()));
+                    var student = entry.student();
+                    if (student.averageMs() != null) {
+                        elapsedTimes.put(student.averageMs(), IntervalRecordTime.formatElapsed(student.averageMs()));
+                    }
+                    student.records().stream().filter(round -> round.elapsedMs() != null).forEach(round ->
+                            elapsedTimes.put(round.elapsedMs(), IntervalRecordTime.formatElapsed(round.elapsedMs())));
+                });
+                model.addAttribute("intervalTimes", intervalsByDuration);
+                model.addAttribute("intervalElapsedTimes", elapsedTimes);
+                model.addAttribute("intervalStrokeKeys", Map.of(
+                        "자유형", "swim.stroke.FREESTYLE", "배영", "swim.stroke.BACKSTROKE",
+                        "평영", "swim.stroke.BREASTSTROKE", "접영", "swim.stroke.BUTTERFLY",
+                        "개인혼영", "swim.stroke.IM", "자유형 발차기", "interval.stroke.FREESTYLE_KICK"));
             }
             model.addAttribute("dashboard", dashboard);
             model.addAttribute("selectedChildId", childId);

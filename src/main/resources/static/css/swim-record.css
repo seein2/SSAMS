@@ -1,7 +1,9 @@
 .swim-content { width: min(100%, 1120px); margin: 0 auto; }
 .swim-edit-content { max-width: 640px; }
 .swim-page-heading { margin-bottom: 22px; }
-.swim-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
+.swim-page-heading > div:first-child { flex: 1; min-width: 0; }
+.swim-heading-description { margin: 8px 0 0; color: var(--admin-muted); font-size: var(--font-size-help); line-height: 1.6; }
+.swim-section-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
 .swim-panel { min-width: 0; padding: 22px; border: 1px solid var(--admin-border); border-radius: var(--radius-panel); background: var(--admin-surface); }
 .swim-panel h2 { margin: 0; }
 .swim-filters { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(140px, 1fr) minmax(100px, .65fr); align-items: end; gap: 14px; margin-bottom: 20px; }
@@ -44,22 +46,9 @@
 .swim-delete-summary > div { display: flex; justify-content: space-between; gap: 16px; }
 .swim-delete-summary dt { color: var(--admin-muted); }
 .swim-delete-summary dd { margin: 0; }
-.swim-area-navigation { display: flex; gap: 8px; margin-bottom: 24px; border-bottom: 1px solid var(--admin-border); }
+.swim-area-navigation { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; border-bottom: 1px solid var(--admin-border); }
 .swim-area-navigation a { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 18px; color: var(--admin-muted); text-decoration: none; border-bottom: 3px solid transparent; font-weight: 700; }
 .swim-area-navigation a[aria-current="page"] { color: var(--admin-text); border-bottom-color: currentColor; }
-.interval-panel { margin-bottom: 20px; }
-.interval-conditions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.interval-conditions > div { min-width: 0; }
-.interval-conditions > div:first-child { grid-column: 1 / -1; }
-.interval-conditions .field-hint { margin: 6px 0 0; color: var(--admin-muted); font-size: var(--font-size-caption); }
-.interval-students { min-width: 0; }
-.interval-students legend { padding: 0 6px; font-size: 1.2rem; font-weight: 700; }
-.interval-student-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.swim-record-page .interval-student { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 12px; margin: 0; border: 1px solid var(--admin-border); border-radius: var(--radius-control); overflow-wrap: anywhere; }
-.swim-record-page .interval-student input { flex: 0 0 20px; width: 20px; height: 20px; min-height: 20px; margin: 0; }
-.interval-student > span:first-of-type { min-width: 0; }
-.interval-history-target { display: flex; flex-direction: column; gap: 4px; }
-.interval-history-target .field-hint { color: var(--admin-muted); font-size: var(--font-size-caption); }
 @media (max-width: 1100px) {
     .swim-history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .swim-search-actions { grid-column: 1 / -1; justify-content: flex-end; }
@@ -71,18 +60,14 @@
     .swim-history-meta { grid-column: 1; grid-row: 2; }
     .swim-history-row .swim-result-time { grid-column: 2; grid-row: 1; }
     .swim-history-row .button { grid-column: 2; grid-row: 2; }
-    .interval-history-target { grid-column: 2; grid-row: 1; }
-    .interval-history-target .swim-result-time { grid-column: auto; grid-row: auto; }
 }
 @media (max-width: 767px) {
     .swim-panel { padding: 18px 14px; }
-    .swim-section-heading { flex-direction: column; gap: 12px; }
+    .swim-section-heading { gap: 12px; }
     .swim-filters { gap: 12px; }
     .swim-filters > div:first-child, .swim-filters > button { grid-column: 1 / -1; }
     .swim-history-filters > div:nth-child(-n + 2) { grid-column: 1 / -1; }
     .swim-search-actions .button { flex: 1; }
     .swim-roster { grid-template-columns: minmax(0, 1fr); }
     .swim-row { padding: 4px 10px 10px; }
-    .interval-conditions, .interval-student-list { grid-template-columns: minmax(0, 1fr); }
-    .interval-history-target { max-width: 140px; }
 }

@@ -17,12 +17,11 @@ import com.ssams.global.i18n.LanguageSession;
 import com.ssams.global.i18n.LocalizedMessages;
 import com.ssams.global.web.SafeHtmlNotFoundForwarder;
 import com.ssams.swim.application.ParentRecordService;
-import com.ssams.swim.application.ParentRecordService.IntervalEntry;
+import com.ssams.swim.application.IntervalRecordService;
 import com.ssams.swim.application.ParentRecordService.IntervalRecords;
 import com.ssams.swim.application.ParentRecordService.MainEntry;
 import com.ssams.swim.application.ParentRecordService.MainRecords;
 import com.ssams.swim.application.SwimRecordValidationException;
-import com.ssams.swim.domain.IntervalStroke;
 import com.ssams.swim.domain.SwimStroke;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,6 +43,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -114,7 +114,7 @@ class ParentRecordWebIntegrationTest {
                         new MainEntry(TODAY, 64_250)), 64_250));
         when(records.findIntervals(anyLong(), anyLong(), anyInt()))
                 .thenReturn(new IntervalRecords(dashboard("가은"), new PageImpl<>(List.of(
-                        new IntervalEntry(TODAY, IntervalStroke.FREESTYLE_KICK, 50, 80_000, 10)))));
+                        day(interval(TODAY, "자유형 발차기", 50))))));
     }
 
     @Test
@@ -310,24 +310,51 @@ class ParentRecordWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("인터벌은 선택 메인 조건을 URL에 보존하되 모든 종목 이력과 중복 행을 그대로 보여준다")
-    void intervalHistoryPreservesDuplicatesAndOnlyUsesPacePrecision() throws Exception {
-        // given: 같은 날 같은 조건으로 입력한 인터벌 두 건
-        var entry = new IntervalEntry(TODAY, IntervalStroke.BUTTERFLY_KICK, 25, 80_000, 10);
+    @DisplayName("인터벌은 날짜별 카드로 묶고 첫 훈련만 펼쳐 회차 기록과 미완주·미출발을 표시한다")
+    void intervalHistoryShowsRoundTimesAndStatusesForEverySession() throws Exception {
+        // given: 같은 날 두 건과 전날 한 건에 완주·미완주·미출발이 포함된 인터벌
+        var entry = interval(TODAY, "접영", 25);
         when(records.findIntervals(PARENT_ID, CHILD_ID, 0)).thenReturn(
-                new IntervalRecords(dashboard("가은"), new PageImpl<>(List.of(entry, entry))));
+                new IntervalRecords(dashboard("가은"), new PageImpl<>(List.of(day(entry, entry),
+                        day(interval(TODAY.minusDays(1), "자유형", 50))))));
 
         // when: 개인혼영 100m 메인 선택 상태에서 인터벌 탭을 조회
         String html = mvc.perform(get(PATH).queryParam("tab", "interval").queryParam("stroke", "IM")
                         .queryParam("distanceM", "100").locale(Locale.KOREAN).with(user(parent)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        // then: 선택 조건으로 인터벌을 거르지 않고 페이스·횟수 두 행을 표시하며 읽기 전용을 유지함
-        assertThat(html).contains("접영 발차기", "25 m", "페이스", "횟수", "1:20", "10회")
+        // then: 날짜 카드 두 개의 첫 훈련만 펼치고 모든 회차를 보존하며 안내 문구·실제 시각은 노출하지 않음
+        assertThat(html).contains("접영", "25 m", "목표 인터벌", "반복 횟수", "1:20", "3회",
+                        "00:45.2", "미출발", "미완주", "평균")
+                .contains("aria-label=\"목표 인터벌 1:20\"", "aria-label=\"반복 횟수 3\"")
                 .contains("href=\"/parent/children/42/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=0\"")
-                .doesNotContain("1:20.00", "parent-record-filters", "parent-record-graph", "/edit", "/delete", "기록 #");
-        assertThat(html.split("class=\"parent-record-interval-entry\"", -1)).hasSize(3);
+                .doesNotContain("1:20.00", "parent-record-filters", "parent-record-graph", "/edit", "/delete", "기록 #", "1788393600000", "1788393645250",
+                        "최근 훈련부터 자녀의 회차별 측정 결과를 확인할 수 있습니다.");
+        assertThat(html.split("class=\"parent-record-interval-day\"", -1)).hasSize(3);
+        assertThat(html.split("class=\"parent-record-interval-entry\"", -1)).hasSize(4);
+        assertThat(html.split("open=\"open\"", -1)).hasSize(2);
+        assertThat(html.split("datetime=\"2026-09-03\"", -1)).hasSize(2);
         verify(records).findIntervals(PARENT_ID, CHILD_ID, 0);
+    }
+
+    @Test
+    @DisplayName("완주가 없는 인터벌은 미출발·미완주 상태와 빈 평균을 표시한다")
+    void intervalWithoutCompletedRoundsShowsNoAverage() throws Exception {
+        // given: 미완주와 미출발만 남아 완주 평균이 없는 자녀 결과
+        var entry = new IntervalRecordService.ChildResult(102, TODAY, Instant.parse("2026-09-03T01:00:00Z"),
+                new IntervalRecordService.Config(50, "자유형", 80_000, 2),
+                new IntervalRecordService.StudentResult(Long.toString(CHILD_ID), "가은", List.of(
+                        new IntervalRecordService.RoundResult("dnf", 1_788_393_600_000L, null, null),
+                        new IntervalRecordService.RoundResult("dns", null, null, null)), null));
+        when(records.findIntervals(PARENT_ID, CHILD_ID, 0)).thenReturn(
+                new IntervalRecords(dashboard("가은"), new PageImpl<>(List.of(day(entry)))));
+
+        // when: 학부모가 해당 자녀의 인터벌 탭을 조회
+        String html = mvc.perform(get(PATH).queryParam("tab", "interval").locale(Locale.KOREAN).with(user(parent)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        // then: 실패 없이 두 상태와 빈 평균을 표시하고 가짜 완주 기록을 만들지 않음
+        assertThat(html).contains("미완주", "미출발", "평균", "—").doesNotContain("00:00.0", "1788393600000");
     }
 
     @Test
@@ -488,22 +515,41 @@ class ParentRecordWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("영어 인터벌 기록도 확정된 Pace·Repetitions 용어와 정확한 시간 정밀도를 사용한다")
+    @DisplayName("영어 인터벌 기록도 목표 인터벌과 회차별 측정값·미출발·미완주를 번역한다")
     void englishIntervalCopyUsesAgreedTerminology() throws Exception {
         // given: 영어 로케일의 학부모와 인터벌 기록
 
         // when: 영어 인터벌 페이지를 조회
-        // then: 확정 용어·종목·분초 페이스를 표시하고 과거 용어나 소수는 노출하지 않음
+        // then: 목표 인터벌·종목·반복 횟수와 회차별 상태를 영어로 표시함
         mvc.perform(get(PATH).queryParam("tab", "interval").locale(Locale.ENGLISH).with(user(parent)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Interval record history")))
-                .andExpect(content().string(containsString("Pace")))
+                .andExpect(content().string(containsString("Target interval")))
                 .andExpect(content().string(containsString("Repetitions")))
+                .andExpect(content().string(containsString("Round 1")))
+                .andExpect(content().string(containsString("Not started")))
+                .andExpect(content().string(containsString("Unfinished")))
+                .andExpect(content().string(containsString("00:45.2")))
                 .andExpect(content().string(containsString("Freestyle kick")))
                 .andExpect(content().string(containsString("1:20")))
                 .andExpect(content().string(not(containsString("1:20.00"))))
                 .andExpect(content().string(not(containsString("Target departure"))))
+                .andExpect(content().string(not(containsString("View your child’s measured results for each round"))))
                 .andExpect(content().string(not(containsString("??parentRecord"))));
+    }
+
+    private static IntervalRecordService.ChildTrainingDay day(IntervalRecordService.ChildResult... entries) {
+        return new IntervalRecordService.ChildTrainingDay(entries[0].performedOn(), List.of(entries));
+    }
+
+    private static IntervalRecordService.ChildResult interval(LocalDate date, String stroke, int distance) {
+        long start = 1_788_393_600_000L;
+        return new IntervalRecordService.ChildResult(101, date, Instant.ofEpochMilli(start + 180_000),
+                new IntervalRecordService.Config(distance, stroke, 80_000, 3),
+                new IntervalRecordService.StudentResult(Long.toString(CHILD_ID), "가은", List.of(
+                        new IntervalRecordService.RoundResult("complete", start, start + 45_250, 45_250L),
+                        new IntervalRecordService.RoundResult("dnf", start + 80_000, null, null),
+                        new IntervalRecordService.RoundResult("dns", null, null, null)), 45_250L));
     }
 
     private static Stream<Arguments> invalidParameters() {

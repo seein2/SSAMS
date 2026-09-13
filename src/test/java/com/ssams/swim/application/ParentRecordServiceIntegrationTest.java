@@ -11,15 +11,13 @@ import com.ssams.child.domain.Child;
 import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.repository.ChildRepository;
-import com.ssams.swim.application.ParentRecordService.IntervalEntry;
+import com.ssams.swim.application.IntervalRecordService.ChildResult;
+import com.ssams.swim.application.IntervalRecordService.ChildTrainingDay;
 import com.ssams.swim.application.ParentRecordService.MainEntry;
 import com.ssams.swim.application.ParentRecordService.MainGraph;
 import com.ssams.swim.application.ParentRecordService.MainRecords;
-import com.ssams.swim.domain.IntervalRecord;
-import com.ssams.swim.domain.IntervalStroke;
 import com.ssams.swim.domain.SwimRecord;
 import com.ssams.swim.domain.SwimStroke;
-import com.ssams.swim.repository.IntervalRecordRepository;
 import com.ssams.swim.repository.SwimRecordRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +37,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -66,7 +65,6 @@ class ParentRecordServiceIntegrationTest {
     @Autowired IntervalRecordService intervalManagement;
     @Autowired ChildManagementService childManagement;
     @Autowired SwimRecordRepository mainRecords;
-    @Autowired IntervalRecordRepository intervalRecords;
     @Autowired ChildRepository children;
     @Autowired AppUserRepository users;
     @Autowired JdbcTemplate jdbc;
@@ -356,147 +354,120 @@ class ParentRecordServiceIntegrationTest {
     @Test
     void intervalHistoryContainsAllEventsAndOldDatesOnlyForSelectedChild() {
         // given: 자녀의 과거·현재 인터벌과 형제·타인의 기록
-        saveInterval(child, GRAPH_FROM.minusYears(1), IntervalStroke.FREESTYLE_KICK, 25, 80_000, 5);
-        saveInterval(child, TODAY, IntervalStroke.BUTTERFLY, 200, 240_000, 3);
-        saveInterval(sibling, TODAY, IntervalStroke.FREESTYLE_KICK, 25, 50_000, 9);
-        saveInterval(otherChild, TODAY, IntervalStroke.FREESTYLE_KICK, 25, 10_000, 1);
+        saveInterval(child, GRAPH_FROM.minusYears(1), "자유형 발차기", 25, 80_000, 5);
+        saveInterval(child, TODAY, "접영", 200, 240_000, 3);
+        saveInterval(sibling, TODAY, "자유형 발차기", 25, 50_000, 9);
+        saveInterval(otherChild, TODAY, "자유형 발차기", 25, 10_000, 1);
 
         // when: 학부모가 선택 자녀의 인터벌 전체 이력을 조회
         var result = service.findIntervals(parent.getId(), child.getId(), 0);
 
         // then: 기간·종목·거리 제한 없이 자녀의 두 기록만 최근 날짜순으로 반환
-        assertThat(result.history().getContent()).containsExactly(
-                new IntervalEntry(TODAY, IntervalStroke.BUTTERFLY, 200, 240_000, 3),
-                new IntervalEntry(GRAPH_FROM.minusYears(1), IntervalStroke.FREESTYLE_KICK, 25, 80_000, 5));
+        assertThat(result.history()).extracting(ChildTrainingDay::performedOn)
+                .containsExactly(TODAY, GRAPH_FROM.minusYears(1));
+        assertThat(result.history().stream().flatMap(day -> day.sessions().stream())).extracting(ChildResult::config).containsExactly(
+                new IntervalRecordService.Config(200, "접영", 240_000, 3),
+                new IntervalRecordService.Config(25, "자유형 발차기", 80_000, 5));
+        assertThat(result.history().stream().flatMap(day -> day.sessions().stream())).allSatisfy(entry -> {
+            assertThat(entry.student().id()).isEqualTo(child.getId().toString());
+            assertThat(entry.student().name()).isEqualTo(child.getName());
+            assertThat(entry.student().averageMs()).isEqualTo(40_120L);
+        });
     }
 
     @Test
-    void sameDayIntervalsKeepDuplicateTrainingsAndStableIdDescendingPages() {
-        // given: 같은 날 동일 조건 26건 뒤에 시간만 다른 최신 인터벌 한 건
+    void sameDayIntervalsStayInOneCardOrderedByCompletionThenId() {
+        // given: 종료 시각이 늦은 세션을 먼저 저장한 뒤 종료 시각이 같은 26개 세션을 저장
+        long lateCompletionId = saveInterval(child, TODAY, "자유형 발차기", 50, 90_000, 5);
+        List<Long> earlierCompletionIds = new ArrayList<>();
         for (int index = 0; index < 26; index++) {
-            saveInterval(child, TODAY, IntervalStroke.FREESTYLE_KICK, 50, 80_000, 5);
+            earlierCompletionIds.add(saveInterval(child, TODAY, "자유형 발차기", 50, 80_000, 5));
         }
-        saveInterval(child, TODAY, IntervalStroke.FREESTYLE_KICK, 50, 90_000, 5);
 
-        // when: 첫 페이지·두 번째 페이지·첫 페이지 재조회를 수행
+        // when: 첫 날짜 페이지와 범위 밖 다음 페이지 및 첫 페이지 재조회를 수행
         var first = service.findIntervals(parent.getId(), child.getId(), 0).history();
         var second = service.findIntervals(parent.getId(), child.getId(), 1).history();
         var repeated = service.findIntervals(parent.getId(), child.getId(), 0).history();
 
-        // then: 최신 ID가 먼저이며 같은 값의 별도 훈련도 합치지 않고 27건 보존
-        assertThat(first.getContent()).hasSize(25).isEqualTo(repeated.getContent());
-        assertThat(first.getContent().getFirst().targetIntervalMs()).isEqualTo(90_000);
-        assertThat(first.getContent().subList(1, 25)).allMatch(entry -> entry.targetIntervalMs() == 80_000);
-        assertThat(second.getContent()).hasSize(2).allMatch(entry -> entry.targetIntervalMs() == 80_000);
-        assertThat(first.getTotalElements()).isEqualTo(27);
-        assertThat(second.getTotalElements()).isEqualTo(27);
+        // then: 하루의 27개 세션이 한 카드에 모두 있고 종료 시각·ID 내림차순으로 안정적으로 정렬
+        assertThat(first.getContent()).hasSize(1).isEqualTo(repeated.getContent());
+        var sessions = first.getContent().getFirst().sessions();
+        assertThat(sessions).hasSize(27);
+        assertThat(sessions.getFirst().id()).isEqualTo(lateCompletionId);
+        assertThat(sessions.subList(1, 27)).extracting(ChildResult::id)
+                .containsExactlyElementsOf(earlierCompletionIds.reversed());
+        assertThat(first.getTotalElements()).isEqualTo(1);
+        assertThat(first.getTotalPages()).isEqualTo(1);
+        assertThat(second.getContent()).isEmpty();
+        assertThat(second.getTotalElements()).isEqualTo(1);
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void intervalSubmissionIdentityControlsEachParentsHistoryWithoutMixingChildren(boolean newSubmission) {
-        // given: 서로 다른 학부모의 두 자녀를 실제 인터벌 일괄 등록으로 저장한 완료 제출
-        var firstSubmission = intervalBatch(TODAY, child.getId(), otherChild.getId());
-        intervalManagement.saveBatch(admin.getId(), firstSubmission);
-        var original = new IntervalEntry(TODAY, IntervalStroke.FREESTYLE_KICK, 50, 80_000, 5);
+    void timerSessionIdentityControlsEachParentsHistoryWithoutMixingChildren(boolean newSession) {
+        // given: 서로 다른 학부모의 두 자녀가 함께 참여한 저장된 타이머 세션
+        var firstSession = intervalCommand(TODAY, "자유형 발차기", 50, 80_000, 5,
+                child.getId(), otherChild.getId());
+        long originalId = intervalManagement.save(admin.getId(), firstSession);
 
-        // when: 동일한 훈련을 원래 제출로 재전송하거나 새 제출로 다시 등록
-        int added = intervalManagement.saveBatch(admin.getId(), newSubmission
-                ? intervalBatch(TODAY, child.getId(), otherChild.getId()) : firstSubmission);
+        // when: 같은 세션을 재전송하거나 같은 조건의 새 타이머 세션을 저장
+        long storedId = intervalManagement.save(admin.getId(), newSession
+                ? intervalCommand(TODAY, "자유형 발차기", 50, 80_000, 5, child.getId(), otherChild.getId())
+                : firstSession);
 
-        // then: 각 학부모는 재전송이면 한 건, 새 제출이면 두 건만 보고 미참여 형제는 빈 이력
-        assertThat(added).isEqualTo(newSubmission ? 2 : 0);
-        List<IntervalEntry> expected = newSubmission ? List.of(original, original) : List.of(original);
-        assertThat(intervalHistory(parent, child)).containsExactlyElementsOf(expected);
-        assertThat(intervalHistory(otherParent, otherChild)).containsExactlyElementsOf(expected);
+        // then: 재전송은 중복 없이 유지되고 새 세션은 추가되며 각 학부모는 자기 자녀 결과만 조회
+        if (newSession) assertThat(storedId).isNotEqualTo(originalId);
+        else assertThat(storedId).isEqualTo(originalId);
+        assertThat(intervalHistory(parent, child)).hasSize(newSession ? 2 : 1).allSatisfy(entry -> {
+            assertThat(entry.student().id()).isEqualTo(child.getId().toString());
+            assertThat(entry.student().name()).isEqualTo(child.getName());
+            assertThat(entry.student().averageMs()).isEqualTo(40_120L);
+        });
+        assertThat(intervalHistory(otherParent, otherChild)).hasSize(newSession ? 2 : 1).allSatisfy(entry -> {
+            assertThat(entry.student().id()).isEqualTo(otherChild.getId().toString());
+            assertThat(entry.student().averageMs()).isEqualTo(41_120L);
+        });
         assertThat(intervalHistory(parent, sibling)).isEmpty();
     }
 
     @Test
-    void correctingOneChildsSharedBatchIntervalOnlyChangesThatParentsHistory() {
-        // given: 서로 다른 학부모의 두 자녀가 같은 실제 인터벌 제출에 참여한 상태
-        intervalManagement.saveBatch(admin.getId(), intervalBatch(TODAY, child.getId(), otherChild.getId()));
-        var corrected = intervalManagement.findHistory(0, TODAY, child.getName(), 50,
-                IntervalStroke.FREESTYLE_KICK).getContent().getFirst();
-        List<IntervalEntry> otherHistory = intervalHistory(otherParent, otherChild);
+    void parentSeesOwnChildsMeasuredRoundsAndUnfinishedStatesFromSharedSession() {
+        // given: 다른 집 학생과 함께 수영한 자녀의 완주·미완주·미출발 회차
+        long start = TODAY.atStartOfDay(ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli();
+        intervalManagement.save(admin.getId(), new IntervalRecordService.SaveCommand(UUID.randomUUID().toString(),
+                start + 250_000, new IntervalRecordService.Config(50, "자유형", 80_000, 3), List.of(
+                new IntervalRecordService.StudentCommand(child.getId().toString(), List.of(
+                        new IntervalRecordService.RoundCommand("complete", start, start + 45_250),
+                        new IntervalRecordService.RoundCommand("dnf", start + 80_000, null),
+                        new IntervalRecordService.RoundCommand("dns", null, null))),
+                new IntervalRecordService.StudentCommand(otherChild.getId().toString(), List.of(
+                        new IntervalRecordService.RoundCommand("complete", start, start + 20_110),
+                        new IntervalRecordService.RoundCommand("complete", start + 80_000, start + 100_110),
+                        new IntervalRecordService.RoundCommand("complete", start + 160_000, start + 180_110))))));
 
-        // when: 관리자가 첫 자녀의 기록만 다른 날짜·종목·거리·주기·횟수로 개별 정정
-        intervalManagement.update(admin.getId(), corrected.id(), new IntervalRecordService.UpdateCommand(
-                child.getId(), corrected.version(), TODAY.minusDays(1),
-                IntervalStroke.BUTTERFLY_KICK, 100, 120_000, 4));
+        // when: 본인 학부모가 선택 자녀의 인터벌을 조회
+        var history = intervalHistory(parent, child);
 
-        // then: 첫 학부모 이력만 정정되고 같은 제출의 다른 자녀 이력과 미참여 형제는 불변
-        assertThat(intervalHistory(parent, child)).containsExactly(
-                new IntervalEntry(TODAY.minusDays(1), IntervalStroke.BUTTERFLY_KICK, 100, 120_000, 4));
-        assertThat(intervalHistory(otherParent, otherChild)).isEqualTo(otherHistory);
-        assertThat(intervalHistory(parent, sibling)).isEmpty();
-    }
-
-    @Test
-    void deletingOneChildsSharedBatchIntervalDoesNotRemoveTheOtherParentsHistory() {
-        // given: 서로 다른 학부모의 두 자녀가 실제 일괄 등록한 독립 인터벌 기록
-        intervalManagement.saveBatch(admin.getId(), intervalBatch(TODAY, child.getId(), otherChild.getId()));
-        var deleted = intervalManagement.findHistory(0, TODAY, child.getName(), 50,
-                IntervalStroke.FREESTYLE_KICK).getContent().getFirst();
-        List<IntervalEntry> otherHistory = intervalHistory(otherParent, otherChild);
-
-        // when: 관리자가 같은 제출 중 첫 자녀의 기록만 개별 삭제
-        intervalManagement.delete(admin.getId(), deleted.id(), child.getId(), deleted.version());
-
-        // then: 첫 학부모 이력만 비워지고 같은 제출의 다른 자녀 기록은 그대로 남음
-        assertThat(intervalHistory(parent, child)).isEmpty();
-        assertThat(intervalHistory(otherParent, otherChild)).isEqualTo(otherHistory);
-        assertThat(intervalHistory(parent, sibling)).isEmpty();
-    }
-
-    @Test
-    void intervalCorrectionIsReflectedWithoutAffectingMainRecords() {
-        // given: 메인 기록과 수정할 인터벌 기록 각 한 건
-        saveMain(child, TODAY, FREESTYLE, 50, 40_000);
-        IntervalRecord edited = saveInterval(child, TODAY, IntervalStroke.FREESTYLE_KICK, 50, 80_000, 5);
-
-        // when: 관리자가 인터벌을 수정한 뒤 학부모가 다시 조회
-        intervalManagement.update(admin.getId(), edited.getId(), new IntervalRecordService.UpdateCommand(
-                child.getId(), edited.getVersion(), TODAY.minusDays(1), IntervalStroke.BUTTERFLY_KICK, 100, 120_000, 4));
-        var intervals = service.findIntervals(parent.getId(), child.getId(), 0);
-        MainRecords main = main(0);
-
-        // then: 인터벌은 현재 저장 상태만 보이고 메인 PB·그래프·이력은 변함없음
-        assertThat(intervals.history().getContent()).containsExactly(
-                new IntervalEntry(TODAY.minusDays(1), IntervalStroke.BUTTERFLY_KICK, 100, 120_000, 4));
-        assertThat(main.personalBestMs()).isEqualTo(40_000);
-        assertThat(main.graph()).containsExactly(new MainEntry(TODAY, 40_000));
-        assertThat(main.history().getContent()).containsExactly(new MainEntry(TODAY, 40_000));
-    }
-
-    @Test
-    void intervalDeletionRemovesOnlyTheSelectedRowAndLeavesMainRecordsUnchanged() {
-        // given: 메인 기록과 같은 날짜의 서로 다른 인터벌 두 건
-        saveMain(child, TODAY, FREESTYLE, 50, 40_000);
-        saveInterval(child, TODAY, IntervalStroke.FREESTYLE_KICK, 50, 80_000, 5);
-        IntervalRecord deleted = saveInterval(child, TODAY, IntervalStroke.BREASTSTROKE, 25, 60_000, 3);
-
-        // when: 관리자가 인터벌 한 건을 물리 삭제한 뒤 학부모가 다시 조회
-        intervalManagement.delete(admin.getId(), deleted.getId(), child.getId(), deleted.getVersion());
-        var intervals = service.findIntervals(parent.getId(), child.getId(), 0);
-        MainRecords main = main(0);
-
-        // then: 삭제 행만 사라지고 남은 인터벌과 메인 기록은 원래 값을 유지
-        assertThat(intervals.history().getContent()).containsExactly(
-                new IntervalEntry(TODAY, IntervalStroke.FREESTYLE_KICK, 50, 80_000, 5));
-        assertThat(main.personalBestMs()).isEqualTo(40_000);
-        assertThat(main.history().getContent()).containsExactly(new MainEntry(TODAY, 40_000));
+        // then: 자녀 한 명의 순서별 상태·실측값·완주 평균만 반환하고 다른 집 결과는 포함하지 않음
+        assertThat(history).hasSize(1);
+        var student = history.getFirst().student();
+        assertThat(student.name()).isEqualTo(child.getName());
+        assertThat(student.records()).extracting(IntervalRecordService.RoundResult::status)
+                .containsExactly("complete", "dnf", "dns");
+        assertThat(student.records()).extracting(IntervalRecordService.RoundResult::elapsedMs)
+                .containsExactly(45_250L, null, null);
+        assertThat(student.averageMs()).isEqualTo(45_250L);
     }
 
     @Test
     void intervalOnlyChildHasNoMainPersonalBestOrGraph() {
-        // given: 인터벌 페이스만 등록되어 있고 실제 메인 측정 기록은 없는 자녀
-        saveInterval(child, TODAY, IntervalStroke.FREESTYLE, 50, 30_000, 5);
+        // given: 타이머 인터벌 결과만 저장되어 있고 메인 측정 기록은 없는 자녀
+        saveInterval(child, TODAY, "자유형", 50, 30_000, 5);
 
         // when: 같은 자녀·자유형·50m의 메인 기록을 조회
         MainRecords result = main(0);
 
-        // then: 인터벌 페이스를 실제 기록으로 섞지 않아 모든 메인 결과가 비어 있음
+        // then: 인터벌 결과를 메인 기록으로 섞지 않아 모든 메인 결과가 비어 있음
         assertThat(result.personalBestMs()).isNull();
         assertThat(result.graph()).isEmpty();
         assertThat(result.history()).isEmpty();
@@ -516,35 +487,32 @@ class ParentRecordServiceIntegrationTest {
         // then: 비활성 자녀의 과거 기록과 자녀 선택 항목을 계속 제공
         assertThat(childManagement.find(child.getId()).status()).isEqualTo(ChildStatus.INACTIVE);
         assertThat(main.history().getContent()).containsExactly(new MainEntry(TODAY.minusDays(2), 40_000));
-        assertThat(intervals.history().getContent()).containsExactly(
-                new IntervalEntry(TODAY.minusDays(2), IntervalStroke.FREESTYLE_KICK, 50, 80_000, 5));
+        assertThat(intervals.history()).hasSize(1);
+        assertThat(intervals.history().getContent().getFirst().performedOn()).isEqualTo(TODAY.minusDays(2));
+        assertThat(intervals.history().getContent().getFirst().sessions().getFirst().student().averageMs()).isEqualTo(40_120L);
         assertThat(main.dashboard().selectableChildren()).extracting(summary -> summary.childId())
                 .contains(child.getId());
     }
 
     @ParameterizedTest
     @ValueSource(ints = {0, 1})
-    void managedInactiveChildCannotAddTodayOrMissingPastRecordsAndKeepsParentHistory(int daysAgo) {
+    void managedInactiveChildCannotAddMainRecordsAndKeepsBothHistories(int daysAgo) {
         // given: 실제 두 종류의 기록 등록 후 학생 관리에서 비활성화한 자녀와 기록이 없는 날짜
         registerChildRecords(TODAY.minusDays(2));
         childManagement.update(child.getId(),
                 new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED));
         LocalDate missingDate = TODAY.minusDays(daysAgo);
         MainRecords mainBefore = main(0);
-        List<IntervalEntry> intervalsBefore = intervalHistory(parent, child);
+        List<ChildResult> intervalsBefore = intervalHistory(parent, child);
 
-        // when: 오늘 기록 또는 과거 누락 기록을 메인·인터벌 일괄 등록으로 추가 시도
+        // when: 오늘 기록 또는 과거 누락 기록을 메인 일괄 등록으로 추가 시도
         assertThatThrownBy(() -> mainManagement.saveBatch(admin.getId(), new SwimRecordService.BatchCommand(
                 missingDate, FREESTYLE, 50,
                 List.of(new SwimRecordService.Entry(child.getId(), null, null, 30_000)))))
                 .isInstanceOfSatisfying(SwimRecordValidationException.class,
                         exception -> assertThat(exception.getReason()).isEqualTo(INACTIVE_CHILD));
-        assertThatThrownBy(() -> intervalManagement.saveBatch(admin.getId(),
-                intervalBatch(missingDate, child.getId())))
-                .isInstanceOfSatisfying(SwimRecordValidationException.class,
-                        exception -> assertThat(exception.getReason()).isEqualTo(INACTIVE_CHILD));
 
-        // then: 두 추가 요청을 거부하며 학부모 PB·그래프·전체 이력과 자녀 선택은 유지
+        // then: 메인 추가를 거부하며 학부모 PB·그래프·두 종류 이력과 자녀 선택은 유지
         MainRecords mainAfter = main(0);
         assertThat(mainAfter.personalBestMs()).isEqualTo(mainBefore.personalBestMs());
         assertThat(mainAfter.graph()).isEqualTo(mainBefore.graph());
@@ -561,23 +529,19 @@ class ParentRecordServiceIntegrationTest {
         childManagement.update(child.getId(),
                 new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED));
         var mainRecord = mainManagement.findHistory(0).getContent().getFirst();
-        var intervalRecord = intervalManagement.findHistory(0, null, null, null, null).getContent().getFirst();
+        var previousIntervals = intervalHistory(parent, child);
 
-        // when: 새 행을 만들지 않고 비활성 자녀의 기존 메인·인터벌 기록을 개별 정정
+        // when: 새 행을 만들지 않고 비활성 자녀의 기존 메인 기록을 개별 정정
         mainManagement.update(admin.getId(), mainRecord.id(), new SwimRecordService.UpdateCommand(
                 child.getId(), mainRecord.version(), TODAY.minusDays(1), FREESTYLE, 50, 39_000));
-        intervalManagement.update(admin.getId(), intervalRecord.id(), new IntervalRecordService.UpdateCommand(
-                child.getId(), intervalRecord.version(), TODAY.minusDays(1),
-                IntervalStroke.FREESTYLE_KICK, 50, 90_000, 6));
 
-        // then: 정정을 허용하고 학부모 PB·그래프·이력에 각 최신 값이 반영됨
+        // then: 정정을 허용하고 메인 조회값에 반영하며 인터벌 결과는 그대로 유지
         MainRecords main = main(0);
         assertThat(childManagement.find(child.getId()).status()).isEqualTo(ChildStatus.INACTIVE);
         assertThat(main.personalBestMs()).isEqualTo(39_000);
         assertThat(main.graph()).containsExactly(new MainEntry(TODAY.minusDays(1), 39_000));
         assertThat(main.history().getContent()).containsExactly(new MainEntry(TODAY.minusDays(1), 39_000));
-        assertThat(intervalHistory(parent, child)).containsExactly(
-                new IntervalEntry(TODAY.minusDays(1), IntervalStroke.FREESTYLE_KICK, 50, 90_000, 6));
+        assertThat(intervalHistory(parent, child)).isEqualTo(previousIntervals);
     }
 
     @Test
@@ -587,11 +551,10 @@ class ParentRecordServiceIntegrationTest {
         childManagement.update(child.getId(),
                 new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED));
         var mainRecord = mainManagement.findHistory(0).getContent().getFirst();
-        var intervalRecord = intervalManagement.findHistory(0, null, null, null, null).getContent().getFirst();
+        var previousIntervals = intervalHistory(parent, child);
 
-        // when: 관리자가 비활성 자녀의 기존 메인·인터벌 기록을 각각 개별 삭제
+        // when: 관리자가 비활성 자녀의 기존 메인 기록을 개별 삭제
         mainManagement.delete(admin.getId(), mainRecord.id(), child.getId(), mainRecord.version());
-        intervalManagement.delete(admin.getId(), intervalRecord.id(), child.getId(), intervalRecord.version());
 
         // then: 삭제된 기록의 PB·그래프·이력은 비워지되 학부모 자녀 선택과 조회 접근은 유지
         MainRecords main = main(0);
@@ -599,7 +562,7 @@ class ParentRecordServiceIntegrationTest {
         assertThat(main.personalBestMs()).isNull();
         assertThat(main.graph()).isEmpty();
         assertThat(main.history()).isEmpty();
-        assertThat(intervalHistory(parent, child)).isEmpty();
+        assertThat(intervalHistory(parent, child)).isEqualTo(previousIntervals);
         assertThat(main.dashboard().selectableChildren()).extracting(summary -> summary.childId())
                 .contains(child.getId());
     }
@@ -609,7 +572,7 @@ class ParentRecordServiceIntegrationTest {
     void otherParentsChildIsRejectedForBothRecordKinds(boolean interval) {
         // given: 다른 학부모 소유 자녀에 메인·인터벌 기록이 있는 상태
         saveMain(otherChild, TODAY, FREESTYLE, 50, 20_000);
-        saveInterval(otherChild, TODAY, IntervalStroke.FREESTYLE, 50, 20_000, 5);
+        saveInterval(otherChild, TODAY, "자유형", 50, 20_000, 5);
 
         // when: 현재 학부모가 타인의 자녀 식별자로 기록을 요청
         Runnable lookup = () -> find(interval, parent.getId(), otherChild.getId());
@@ -684,20 +647,25 @@ class ParentRecordServiceIntegrationTest {
     void exposedRecordEntriesContainOnlyReadOnlyDisplayFieldsAndRedactLogs() {
         // given: 학부모 이름·자녀 이름과 두 종류의 기록이 있는 조회 결과
         saveMain(child, TODAY, FREESTYLE, 50, 40_120);
-        saveInterval(child, TODAY, IntervalStroke.FREESTYLE_KICK, 50, 80_000, 5);
+        saveInterval(child, TODAY, "자유형 발차기", 50, 80_000, 5);
 
         // when: 공개 DTO의 구성요소와 로그 문자열을 확인
         MainRecords main = main(0);
         var intervals = service.findIntervals(parent.getId(), child.getId(), 0);
 
-        // then: 기록 ID·작성자·version·연락처를 노출하지 않고 값과 자녀 정보도 로그에서 가림
+        // then: 작성자·version·연락처 없이 선택 학생 결과만 반환하고 값과 자녀 정보도 로그에서 가림
         assertThat(componentNames(MainEntry.class)).containsExactly("measuredOn", "elapsedMs");
-        assertThat(componentNames(IntervalEntry.class)).containsExactly(
-                "performedOn", "stroke", "distanceM", "targetIntervalMs", "plannedRepetitions");
+        assertThat(componentNames(ChildTrainingDay.class)).containsExactly("performedOn", "sessions");
+        assertThat(componentNames(ChildResult.class)).containsExactly(
+                "id", "performedOn", "completedAt", "config", "student");
         assertThat(main.toString()).doesNotContain(parent.getName(), child.getName(), "40120");
         assertThat(intervals.toString()).doesNotContain(parent.getName(), child.getName(), "80000");
         assertThat(main.graph().getFirst().toString()).contains("[REDACTED]").doesNotContain("40120");
         assertThat(intervals.history().getContent().getFirst().toString()).contains("[REDACTED]").doesNotContain("80000");
+        assertThat(intervals.history().getContent().getFirst().sessions().getFirst().toString())
+                .contains("[REDACTED]").doesNotContain(child.getName(), "80000");
+        assertThatThrownBy(() -> intervals.history().getContent().getFirst().sessions().clear())
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test
@@ -742,19 +710,33 @@ class ParentRecordServiceIntegrationTest {
         return service.findMain(parent.getId(), child.getId(), FREESTYLE, 50, page);
     }
 
-    private List<IntervalEntry> intervalHistory(AppUser owner, Child student) {
-        return service.findIntervals(owner.getId(), student.getId(), 0).history().getContent();
+    private List<ChildResult> intervalHistory(AppUser owner, Child student) {
+        return service.findIntervals(owner.getId(), student.getId(), 0).history().stream()
+                .flatMap(day -> day.sessions().stream()).toList();
     }
 
-    private IntervalRecordService.BatchCommand intervalBatch(LocalDate performedOn, Long... childIds) {
-        return new IntervalRecordService.BatchCommand(UUID.randomUUID().toString(), performedOn,
-                IntervalStroke.FREESTYLE_KICK, 50, 80_000, 5, List.of(childIds));
+    private IntervalRecordService.SaveCommand intervalCommand(LocalDate date, String stroke, int distance,
+                                                               int interval, int repetitions, Long... childIds) {
+        long start = date.atStartOfDay(ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli();
+        List<IntervalRecordService.StudentCommand> students = new ArrayList<>();
+        for (int student = 0; student < childIds.length; student++) {
+            List<IntervalRecordService.RoundCommand> rounds = new ArrayList<>();
+            for (int round = 0; round < repetitions; round++) {
+                long departure = start + (long) round * Math.max(interval, 60_000);
+                rounds.add(new IntervalRecordService.RoundCommand("complete", departure,
+                        departure + 40_120 + student * 1000L));
+            }
+            students.add(new IntervalRecordService.StudentCommand(childIds[student].toString(), rounds));
+        }
+        return new IntervalRecordService.SaveCommand(UUID.randomUUID().toString(),
+                start + (long) (repetitions - 1) * Math.max(interval, 60_000) + 60_000,
+                new IntervalRecordService.Config(distance, stroke, interval, repetitions), students);
     }
 
     private void registerChildRecords(LocalDate measuredOn) {
         mainManagement.saveBatch(admin.getId(), new SwimRecordService.BatchCommand(measuredOn, FREESTYLE, 50,
                 List.of(new SwimRecordService.Entry(child.getId(), null, null, 40_000))));
-        intervalManagement.saveBatch(admin.getId(), intervalBatch(measuredOn, child.getId()));
+        saveInterval(child, measuredOn, "자유형 발차기", 50, 80_000, 5);
     }
 
     private void find(boolean interval, long parentId, long childId) {
@@ -772,10 +754,10 @@ class ParentRecordServiceIntegrationTest {
         return mainRecords.saveAndFlush(SwimRecord.create(student.getId(), measuredOn, stroke, distance, elapsed, admin.getId()));
     }
 
-    private IntervalRecord saveInterval(Child student, LocalDate performedOn, IntervalStroke stroke,
-                                         int distance, int interval, int repetitions) {
-        return intervalRecords.saveAndFlush(IntervalRecord.create(student.getId(), performedOn, stroke, distance,
-                interval, repetitions, admin.getId()));
+    private long saveInterval(Child student, LocalDate performedOn, String stroke,
+                              int distance, int interval, int repetitions) {
+        return intervalManagement.save(admin.getId(), intervalCommand(performedOn, stroke, distance,
+                interval, repetitions, student.getId()));
     }
 
     @TestConfiguration(proxyBeanMethods = false)

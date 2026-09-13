@@ -1,192 +1,108 @@
 package com.ssams.swim.web;
 
 import com.ssams.auth.security.SsamsPrincipal;
-import com.ssams.child.application.ChildRecordSelectionService;
-import com.ssams.global.i18n.LocalizedMessages;
 import com.ssams.global.web.SensitiveResponseHeaders;
+import com.ssams.child.application.ChildRecordSelectionService;
 import com.ssams.swim.application.IntervalRecordService;
 import com.ssams.swim.application.SwimRecordNotFoundException;
 import com.ssams.swim.application.SwimRecordValidationException;
-import com.ssams.swim.domain.IntervalStroke;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import org.springframework.beans.InvalidPropertyException;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.validation.BindingResult;
-import org.springframework.web.bind.MissingServletRequestParameterException;
-import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/records/interval")
 public class IntervalRecordController {
 
-    private static final List<Integer> DISTANCES = List.of(25, 50, 100, 200);
-    private final IntervalRecordService records;
-    private final ChildRecordSelectionService children;
-    private final LocalizedMessages messages;
+    private static final String PATH = "/records/interval";
+    private final IntervalRecordService results;
 
-    public IntervalRecordController(IntervalRecordService records, ChildRecordSelectionService children,
-                                    LocalizedMessages messages) {
-        this.records = records;
+    private final ChildRecordSelectionService children;
+
+    public IntervalRecordController(IntervalRecordService results, ChildRecordSelectionService children) {
+        this.results = results;
         this.children = children;
-        this.messages = messages;
     }
 
-    @InitBinder
-    void bindFields(WebDataBinder binder) {
-        binder.setAutoGrowCollectionLimit(10_000);
-        binder.setAllowedFields("submissionToken", "performedOn", "stroke", "distanceM", "targetInterval",
-                "plannedRepetitions", "childIds", "childIds[*]", "childId", "expectedVersion");
+    @ModelAttribute
+    void preventCaching(HttpServletResponse response) {
+        SensitiveResponseHeaders.preventCaching(response);
+    }
+
+    @PostMapping(consumes = "application/json")
+    @ResponseBody
+    SavedResult save(@AuthenticationPrincipal SsamsPrincipal principal, @Valid @RequestBody ResultForm form) {
+        long id = results.save(principal.getUserId(), form.toCommand());
+        return new SavedResult(Long.toString(id), PATH + "/" + id);
     }
 
     @GetMapping
-    String register(Model model, HttpServletResponse response) {
-        SensitiveResponseHeaders.preventCaching(response);
-        var form = IntervalRecordForm.Batch.create(records.today());
-        model.addAttribute("intervalBatchForm", form);
-        addRegisterModel(model, form);
-        return "swim/interval/manage";
-    }
-
-    @PostMapping
-    String saveBatch(@AuthenticationPrincipal SsamsPrincipal principal,
-                     @Valid @ModelAttribute("intervalBatchForm") IntervalRecordForm.Batch form, BindingResult errors,
-                     Model model, HttpServletResponse response, RedirectAttributes redirect, Locale locale) {
-        SensitiveResponseHeaders.preventCaching(response);
-        validateCommonFields(form, errors);
-        if (!errors.hasErrors()) {
-            try {
-                int saved = records.saveBatch(principal.getUserId(), form.toCommand());
-                redirect.addFlashAttribute("intervalSuccess", messages.get(
-                        saved == 0 ? "interval.save.replayed" : "interval.save.success", locale));
-                return "redirect:/records/interval";
-            } catch (SwimRecordValidationException exception) {
-                reject(errors, exception, response);
-            }
-        }
-        badRequestUnlessConflict(response);
-        addRegisterModel(model, form);
-        return "swim/interval/manage";
-    }
-
-    @GetMapping("/students")
-    @ResponseBody
-    List<String> students(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate performedOn,
-                          HttpServletResponse response) {
-        SensitiveResponseHeaders.preventCaching(response);
-        return records.findStudents(performedOn).stream().map(child -> Long.toString(child.id())).toList();
-    }
-
-    @GetMapping("/history")
-    String history(@RequestParam(defaultValue = "0") int page,
+    String history(@AuthenticationPrincipal SsamsPrincipal principal, @RequestParam(defaultValue = "0") int page,
                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate performedOn,
-                   @RequestParam(defaultValue = "") String childName,
-                   @RequestParam(required = false) Integer distanceM,
-                   @RequestParam(required = false) IntervalStroke stroke,
-                   Model model, HttpServletResponse response) {
-        SensitiveResponseHeaders.preventCaching(response);
+                   @RequestParam(defaultValue = "") String childName, Model model) {
         String name = childName.strip();
-        var history = records.findHistory(page, performedOn, name, distanceM, stroke);
-        Map<Long, String> times = new HashMap<>();
-        history.forEach(record -> times.put(record.id(), IntervalRecordTime.format(record.targetIntervalMs())));
-        model.addAttribute("intervalHistory", history);
-        model.addAttribute("intervalTimes", times);
+        var history = results.findHistory(principal.getUserId(), page, performedOn, name);
+        model.addAttribute("sessionHistory", history);
         model.addAttribute("historyPerformedOn", performedOn);
         model.addAttribute("historyChildName", name);
-        model.addAttribute("historyDistanceM", distanceM);
-        model.addAttribute("historyStroke", stroke);
-        model.addAttribute("recordReturnTo", historyPath(history.getNumber(), performedOn, name, distanceM, stroke));
-        if (history.hasPrevious()) {
-            model.addAttribute("intervalHistoryPrevious", historyPath(history.getNumber() - 1,
-                    performedOn, name, distanceM, stroke));
-        }
-        if (history.hasNext()) {
-            model.addAttribute("intervalHistoryNext", historyPath(history.getNumber() + 1,
-                    performedOn, name, distanceM, stroke));
-        }
-        addOptions(model);
-        return "swim/interval/history";
+        model.addAttribute("sessionIntervals", history.stream().collect(Collectors.toMap(
+                IntervalRecordService.Summary::id, item -> IntervalRecordTime.format(item.config().interval()))));
+        model.addAttribute("recordReturnTo", historyPath(history.getNumber(), performedOn, name));
+        if (history.hasPrevious()) model.addAttribute("sessionHistoryPrevious", historyPath(history.getNumber() - 1, performedOn, name));
+        if (history.hasNext()) model.addAttribute("sessionHistoryNext", historyPath(history.getNumber() + 1, performedOn, name));
+        return "swim/interval/manage";
     }
 
-    @GetMapping("/{recordId}/edit")
-    String edit(@PathVariable long recordId, Model model, HttpServletResponse response) {
-        SensitiveResponseHeaders.preventCaching(response);
-        var record = records.find(recordId);
-        model.addAttribute("intervalEditForm", IntervalRecordForm.Edit.from(record));
-        addDetailModel(model, record, "edit");
-        return "swim/interval/edit";
+    @GetMapping("/session")
+    String session(@AuthenticationPrincipal SsamsPrincipal principal, Model model) {
+        model.addAttribute("sessionStudents", children.findActiveChildren());
+        model.addAttribute("sessionOwnerId", principal.getUserId());
+        model.addAttribute("recordReturnTo", PATH + "/session");
+        return "swim/interval/session";
     }
 
-    @PostMapping("/{recordId}/edit")
-    String update(@PathVariable long recordId, @AuthenticationPrincipal SsamsPrincipal principal,
-                  @Valid @ModelAttribute("intervalEditForm") IntervalRecordForm.Edit form, BindingResult errors,
-                  Model model, HttpServletResponse response, RedirectAttributes redirect, Locale locale) {
-        SensitiveResponseHeaders.preventCaching(response);
-        validateCommonFields(form, errors);
-        if (!errors.hasErrors()) {
-            try {
-                records.update(principal.getUserId(), recordId, form.toCommand());
-                redirect.addFlashAttribute("intervalSuccess", messages.get("interval.update.success", locale));
-                return "redirect:/records/interval/history";
-            } catch (SwimRecordValidationException exception) {
-                reject(errors, exception, response);
-            }
-        }
-        badRequestUnlessConflict(response);
-        return errorDetail(model, response, recordId, form, "edit");
-    }
-
-    @GetMapping("/{recordId}/delete")
-    String confirmDelete(@PathVariable long recordId, Model model, HttpServletResponse response) {
-        SensitiveResponseHeaders.preventCaching(response);
-        var record = records.find(recordId);
-        model.addAttribute("intervalDeleteForm", new IntervalRecordForm.Delete(record.childId(), record.version()));
-        addDetailModel(model, record, "delete");
-        return "swim/interval/delete";
-    }
-
-    @PostMapping("/{recordId}/delete")
-    String delete(@PathVariable long recordId, @AuthenticationPrincipal SsamsPrincipal principal,
-                  @Valid @ModelAttribute("intervalDeleteForm") IntervalRecordForm.Delete form, BindingResult errors,
-                  Model model, HttpServletResponse response, RedirectAttributes redirect, Locale locale) {
-        SensitiveResponseHeaders.preventCaching(response);
-        if (!errors.hasErrors()) {
-            try {
-                records.delete(principal.getUserId(), recordId, form.getChildId(), form.getExpectedVersion());
-                redirect.addFlashAttribute("intervalSuccess", messages.get("interval.delete.success", locale));
-                return "redirect:/records/interval/history";
-            } catch (SwimRecordValidationException exception) {
-                reject(errors, exception, response);
-            }
-        }
-        badRequestUnlessConflict(response);
-        return errorDetail(model, response, recordId, form, "delete");
+    @GetMapping("/{id:[0-9]+}")
+    String detail(@AuthenticationPrincipal SsamsPrincipal principal, @PathVariable long id, Model model) {
+        var result = results.find(principal.getUserId(), id);
+        model.addAttribute("sessionResult", result);
+        model.addAttribute("sessionInterval", IntervalRecordTime.format(result.config().interval()));
+        model.addAttribute("sessionRows", result.students().stream().map(student -> new StudentRow(student.name(),
+                student.records().stream().map(round -> new RoundCell(round.status(), switch (round.status()) {
+                    case "complete" -> IntervalRecordTime.formatElapsed(round.elapsedMs());
+                    case "dns" -> "미출발";
+                    default -> "미완주";
+                })).toList(), IntervalRecordTime.formatElapsed(student.averageMs()))).toList());
+        model.addAttribute("recordReturnTo", PATH + "/" + id);
+        model.addAttribute("sessionHistoryPath", historyPath(0, result.performedOn(), ""));
+        return "swim/interval/session-result";
     }
 
     @ExceptionHandler(SwimRecordNotFoundException.class)
@@ -196,99 +112,60 @@ public class IntervalRecordController {
         return "error/404";
     }
 
-    @ExceptionHandler({SwimRecordValidationException.class, MethodArgumentTypeMismatchException.class,
-            MissingServletRequestParameterException.class, InvalidPropertyException.class})
-    void badRequest(HttpServletResponse response) throws IOException {
+    @ExceptionHandler(SwimRecordValidationException.class)
+    @ResponseBody
+    ResponseEntity<Map<String, String>> invalidResult(SwimRecordValidationException exception, HttpServletResponse response) {
         SensitiveResponseHeaders.preventCaching(response);
-        response.sendError(HttpStatus.BAD_REQUEST.value());
+        boolean conflict = exception.getReason() == SwimRecordValidationException.Reason.SUBMISSION_CONFLICT;
+        return ResponseEntity.status(conflict ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST)
+                .body(Map.of("message", conflict ? "이미 저장된 세션과 결과가 다릅니다." : "세션 결과를 확인해 주세요."));
     }
 
-    private String errorDetail(Model model, HttpServletResponse response, long recordId, Object form, String action) {
-        boolean conflict = response.getStatus() == HttpStatus.CONFLICT.value();
-        try {
-            addDetailModel(model, records.find(recordId), action);
-        } catch (SwimRecordNotFoundException exception) {
-            if (!conflict) {
-                throw exception;
-            }
-            model.addAttribute("missingIntervalForm", form);
-            model.addAttribute("missingIntervalEdit", action.equals("edit"));
-            model.addAttribute("recordReturnTo", "/records/interval/history");
-            return "swim/interval/missing";
+    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
+            MethodArgumentTypeMismatchException.class})
+    @ResponseBody
+    ResponseEntity<Map<String, String>> malformedRequest(HttpServletResponse response) {
+        SensitiveResponseHeaders.preventCaching(response);
+        return ResponseEntity.badRequest().body(Map.of("message", "요청 내용을 확인해 주세요."));
+    }
+
+    private static String historyPath(int page, LocalDate performedOn, String childName) {
+        return PATH + "?page=" + page + "&performedOn=" + (performedOn == null ? "" : performedOn)
+                + "&childName=" + URLEncoder.encode(childName, StandardCharsets.UTF_8);
+    }
+
+    public record SavedResult(String id, String url) { }
+
+    public record RoundCell(String status, String label) { }
+
+    public record StudentRow(String name, List<RoundCell> records, String average) {
+        @Override
+        public String toString() { return "StudentRow{student=[REDACTED]}"; }
+    }
+
+    public record ResultForm(@NotBlank @Size(max = 36) String clientSessionId,
+                             @NotNull @Positive Long completedAt,
+                             @NotNull @Valid ConfigForm config,
+                             @NotNull @Size(min = 1, max = 1000) List<@NotNull @Valid StudentForm> students) {
+        IntervalRecordService.SaveCommand toCommand() {
+            return new IntervalRecordService.SaveCommand(clientSessionId, completedAt,
+                    new IntervalRecordService.Config(config.distance(), config.stroke(), config.interval(), config.repetitions()),
+                    students.stream().map(student -> new IntervalRecordService.StudentCommand(student.id(),
+                            student.records().stream().map(round -> new IntervalRecordService.RoundCommand(
+                                    round.status(), round.start(), round.finish())).toList())).toList());
         }
-        model.addAttribute("intervalConflict", conflict);
-        return "swim/interval/" + action;
+        @Override
+        public String toString() { return "ResultForm{session=[REDACTED]}"; }
     }
 
-    private static void validateCommonFields(IntervalRecordForm form, BindingResult errors) {
-        if (!errors.hasFieldErrors("distanceM") && form.getDistanceM() != null
-                && !DISTANCES.contains(form.getDistanceM())) {
-            errors.rejectValue("distanceM", "validation.swim.distance.required");
-        }
-        if (errors.hasFieldErrors("targetInterval")) {
-            return;
-        }
-        try {
-            if (IntervalRecordTime.parse(form.getTargetInterval()) == null) {
-                errors.rejectValue("targetInterval", "validation.interval.time.required");
-            }
-        } catch (IllegalArgumentException exception) {
-            errors.rejectValue("targetInterval", "validation.interval.time.format");
-        }
+    public record ConfigForm(@NotNull Integer distance, @NotBlank @Size(max = 20) String stroke,
+                             @NotNull Integer interval, @NotNull Integer repetitions) { }
+
+    public record StudentForm(@NotBlank @Size(max = 19) String id,
+                              @NotNull @Size(min = 1, max = 20) List<@NotNull @Valid RoundForm> records) {
+        @Override
+        public String toString() { return "StudentForm{student=[REDACTED]}"; }
     }
 
-    private static void reject(BindingResult errors, SwimRecordValidationException exception,
-                               HttpServletResponse response) {
-        errors.reject("interval.error." + exception.getReason().name());
-        if (exception.getReason() == SwimRecordValidationException.Reason.STALE_RECORD
-                || exception.getReason() == SwimRecordValidationException.Reason.SUBMISSION_CONFLICT) {
-            response.setStatus(HttpStatus.CONFLICT.value());
-        }
-    }
-
-    private static void badRequestUnlessConflict(HttpServletResponse response) {
-        if (response.getStatus() != HttpStatus.CONFLICT.value()) {
-            response.setStatus(HttpStatus.BAD_REQUEST.value());
-        }
-    }
-
-    private void addRegisterModel(Model model, IntervalRecordForm.Batch form) {
-        Map<Long, ChildRecordSelectionService.Option> students = new LinkedHashMap<>();
-        List<ChildRecordSelectionService.Option> activeStudents;
-        try {
-            activeStudents = records.findStudents(form.getPerformedOn());
-        } catch (SwimRecordValidationException exception) {
-            activeStudents = records.findStudents(records.today());
-        }
-        activeStudents.forEach(child -> students.put(child.id(), child));
-        List<Long> selected = form.getChildIds() == null ? List.of()
-                : form.getChildIds().stream().filter(Objects::nonNull).distinct().toList();
-        children.findChildrenById(selected.stream().filter(id -> id > 0).toList())
-                .forEach(students::putIfAbsent);
-        model.addAttribute("intervalStudents", List.copyOf(students.values()));
-        model.addAttribute("intervalUnavailableIds", selected.stream().filter(id -> !students.containsKey(id)).toList());
-        model.addAttribute("recordReturnTo", "/records/interval");
-        addOptions(model);
-    }
-
-    private void addDetailModel(Model model, IntervalRecordService.RecordDetail record, String action) {
-        model.addAttribute("intervalRecord", record);
-        model.addAttribute("intervalTime", IntervalRecordTime.format(record.targetIntervalMs()));
-        model.addAttribute("recordReturnTo", "/records/interval/" + record.id() + "/" + action);
-        addOptions(model);
-    }
-
-    private void addOptions(Model model) {
-        model.addAttribute("intervalStrokes", IntervalStroke.values());
-        model.addAttribute("recordDistances", DISTANCES);
-        model.addAttribute("recordToday", records.today());
-    }
-
-    private static String historyPath(int page, LocalDate date, String name, Integer distance, IntervalStroke stroke) {
-        return "/records/interval/history?page=" + page
-                + "&performedOn=" + (date == null ? "" : date)
-                + "&childName=" + URLEncoder.encode(name, StandardCharsets.UTF_8)
-                + "&distanceM=" + (distance == null ? "" : distance)
-                + "&stroke=" + (stroke == null ? "" : stroke.name());
-    }
+    public record RoundForm(@NotBlank @Size(max = 10) String status, Long start, Long finish) { }
 }

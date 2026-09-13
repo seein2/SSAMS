@@ -44,7 +44,7 @@ class CoachNavigationWebIntegrationTest {
             "/records/main, /records/main",
             "/records/main/history, /records/main",
             "/records/interval, /records/main",
-            "/records/interval/history, /records/main",
+            "/records/interval/session, /records/main",
             "/coach/notices, /coach/notices",
             "/settings, ''",
             "/attendance, ''"
