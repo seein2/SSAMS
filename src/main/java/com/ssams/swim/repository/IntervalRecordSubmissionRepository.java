@@ -7,7 +7,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
-/** Durable request receipts; these do not group or own interval records. */
+/** Serializes retries of one timer session within the transaction saving every student result. */
 @Repository
 public class IntervalRecordSubmissionRepository {
 

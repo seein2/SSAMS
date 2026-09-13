@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
+    <title>인터벌 결과 · SSAMS</title>
+    <link rel="stylesheet" th:href="@{/css/swim-record.css}">
+    <link rel="stylesheet" th:href="@{/css/interval-session.css}">
+</head>
+<body class="app-layout admin-app-page swim-record-page interval-session-page">
+<div th:replace="~{fragments/app-header :: appHeader(${recordReturnTo}, false, 'record-management', null)}"></div>
+<main class="page-shell">
+    <div class="swim-content session-workspace">
+        <nav th:replace="~{swim/navigation :: areas('interval')}"></nav>
+        <header class="admin-page-heading swim-page-heading">
+            <div>
+                <h1>인터벌 결과</h1>
+                <p class="swim-heading-description"><time th:datetime="${sessionResult.performedOn}" th:text="${#temporals.format(sessionResult.performedOn, 'yyyy.MM.dd')}">2026.09.12</time>
+                    <span th:text="${' · 세션 #' + sessionResult.id}"> · 세션 #1</span></p>
+                <div class="session-history-meta">
+                    <span th:text="${sessionResult.config.stroke + ' · ' + sessionResult.config.distance + ' m'}">자유형 · 50 m</span>
+                    <span th:text="${sessionInterval + ' × ' + sessionResult.config.repetitions + '회'}">1:30 × 6회</span>
+                </div>
+            </div>
+            <div class="session-result-heading-actions">
+                <a class="button secondary" th:href="${sessionHistoryPath}">인터벌 목록</a>
+                <a class="button primary" th:href="@{/records/interval/session}">타이머 시작</a>
+            </div>
+        </header>
+        <section class="swim-panel">
+            <div class="swim-section-heading"><h2>학생별 전체 기록</h2></div>
+            <div class="session-table-scroll" tabindex="0" role="region" aria-label="저장된 세션 전체 회차 기록">
+                <table class="session-record-table">
+                    <caption class="visually-hidden">학생별 회차 경과 시간과 완주 상태</caption>
+                    <thead><tr><th scope="col">학생</th>
+                        <th scope="col" th:each="round : ${#numbers.sequence(1, sessionResult.config.repetitions)}" th:text="${round + '회차'}">1회차</th>
+                        <th scope="col">평균 기록</th></tr></thead>
+                    <tbody><tr th:each="student : ${sessionRows}">
+                        <th scope="row" th:text="${student.name}">김민준</th>
+                        <td th:each="record : ${student.records}"><span class="session-record-cell" th:classappend="${'is-' + record.status}"><strong th:text="${record.label}">00:45.2</strong></span></td>
+                        <td class="session-average" th:text="${student.average}">00:45.2</td>
+                    </tr></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>

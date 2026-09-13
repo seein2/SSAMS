@@ -2,10 +2,8 @@ package com.ssams.swim.application;
 
 import com.ssams.child.application.ParentChildDashboard;
 import com.ssams.child.application.ParentChildDashboardService;
-import com.ssams.swim.domain.IntervalStroke;
 import com.ssams.swim.domain.SwimRecord;
 import com.ssams.swim.domain.SwimStroke;
-import com.ssams.swim.repository.IntervalRecordRepository;
 import com.ssams.swim.repository.SwimRecordRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -30,16 +28,16 @@ public class ParentRecordService {
 
     private final ParentChildDashboardService dashboardService;
     private final SwimRecordRepository mainRepository;
-    private final IntervalRecordRepository intervalRepository;
+    private final IntervalRecordService intervalRecords;
     private final Clock clock;
 
     public ParentRecordService(ParentChildDashboardService dashboardService,
                                SwimRecordRepository mainRepository,
-                               IntervalRecordRepository intervalRepository,
+                               IntervalRecordService intervalRecords,
                                Clock clock) {
         this.dashboardService = dashboardService;
         this.mainRepository = mainRepository;
-        this.intervalRepository = intervalRepository;
+        this.intervalRecords = intervalRecords;
         this.clock = clock;
     }
 
@@ -68,15 +66,7 @@ public class ParentRecordService {
 
     public IntervalRecords findIntervals(long parentId, long childId, int page) {
         ParentChildDashboard dashboard = dashboardService.findDashboard(parentId, childId);
-        if (!validPage(page)) {
-            throw new SwimRecordValidationException(INVALID_INPUT);
-        }
-        Page<IntervalEntry> history = intervalRepository.findChildHistory(childId,
-                        PageRequest.of(page, HISTORY_PAGE_SIZE,
-                                Sort.by(Sort.Order.desc("performedOn"), Sort.Order.desc("id"))))
-                .map(record -> new IntervalEntry(record.getPerformedOn(), record.getStroke(),
-                        record.getDistanceM(), record.getTargetIntervalMs(), record.getPlannedRepetitions()));
-        return new IntervalRecords(dashboard, history);
+        return new IntervalRecords(dashboard, intervalRecords.findChildHistory(childId, page));
     }
 
     private static MainEntry mainEntry(SwimRecord record) {
@@ -118,14 +108,6 @@ public class ParentRecordService {
         }
     }
 
-    public record IntervalEntry(LocalDate performedOn, IntervalStroke stroke, int distanceM,
-                                int targetIntervalMs, int plannedRepetitions) {
-        @Override
-        public String toString() {
-            return "IntervalEntry{record=[REDACTED]}";
-        }
-    }
-
     public record MainRecords(ParentChildDashboard dashboard, LocalDate today, LocalDate graphFrom,
                               SwimStroke stroke, int distanceM, Integer personalBestMs,
                               List<MainEntry> graph, Page<MainEntry> history) {
@@ -139,7 +121,7 @@ public class ParentRecordService {
         }
     }
 
-    public record IntervalRecords(ParentChildDashboard dashboard, Page<IntervalEntry> history) {
+    public record IntervalRecords(ParentChildDashboard dashboard, Page<IntervalRecordService.ChildTrainingDay> history) {
         @Override
         public String toString() {
             return "IntervalRecords{dashboard=[REDACTED], records=[REDACTED]}";

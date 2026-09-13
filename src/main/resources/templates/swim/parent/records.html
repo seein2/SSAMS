@@ -129,25 +129,51 @@
             </section>
         </div>
 
-        <section class="app-panel parent-record-section parent-record-interval-section" th:if="${recordTab == 'interval'}"
+        <section class="parent-record-section parent-record-interval-section" th:if="${recordTab == 'interval'}"
                  aria-labelledby="parent-record-interval-heading">
             <h2 id="parent-record-interval-heading" th:text="#{parentRecord.interval.heading}">인터벌 기록 이력</h2>
-            <p class="parent-record-help" th:text="#{parentRecord.interval.help}">최신 수행일순이며, 같은 조건의 기록도 각각 표시됩니다.</p>
-            <p class="parent-record-help" th:text="#{parentRecord.interval.paceHelp}">페이스는 실제 소요 시간이 아닌 출발 간격이며, 횟수는 훈련에서 정한 횟수입니다.</p>
-            <p class="parent-record-empty" th:if="${intervalRecords.history.empty}"
+            <p class="app-panel parent-record-empty" th:if="${intervalRecords.history.empty}"
                th:text="#{parentRecord.interval.empty}">아직 인터벌 기록이 없습니다.</p>
             <ol class="parent-record-interval-list" th:unless="${intervalRecords.history.empty}">
-                <li th:each="entry : ${intervalRecords.history}">
-                    <article class="parent-record-interval-entry">
-                        <div class="parent-record-interval-summary">
-                            <time th:datetime="${entry.performedOn}" th:text="${entry.performedOn}">2026-09-01</time>
-                            <h3><span th:text="#{interval.stroke.__${entry.stroke}__}">자유형 발차기</span><span th:text="${entry.distanceM + ' m'}">50 m</span></h3>
+                <li class="parent-record-interval-day" th:each="day, dayIndex : ${intervalRecords.history}">
+                    <header class="parent-record-interval-date">
+                        <h3><time th:datetime="${day.performedOn}" th:text="${day.performedOn}">2026-09-01</time></h3>
+                        <span th:text="#{parentRecord.interval.sessions(${#lists.size(day.sessions)})}">2개 훈련</span>
+                    </header>
+                    <details class="parent-record-interval-entry" th:each="entry, sessionIndex : ${day.sessions}"
+                             th:attr="open=${dayIndex.first and sessionIndex.first} ? 'open' : null">
+                        <summary class="parent-record-interval-overview">
+                            <span class="parent-record-interval-summary">
+                                <strong><span th:text="${#messages.msg(intervalStrokeKeys[entry.config.stroke])}">자유형</span> <span th:text="${entry.config.distance + ' m'}">50 m</span></strong>
+                                <span class="parent-record-interval-plan">
+                                    <span th:attr="aria-label=${#messages.msg('parentRecord.interval.target') + ' ' + intervalTimes[entry.config.interval]}" th:text="${intervalTimes[entry.config.interval]}">1:20</span>
+                                    <span aria-hidden="true"> × </span>
+                                    <span th:attr="aria-label=${#messages.msg('parentRecord.interval.repetitions') + ' ' + entry.config.repetitions}" th:text="#{parentRecord.interval.repeatCount(${entry.config.repetitions})}">6회</span>
+                                </span>
+                            </span>
+                            <span class="parent-record-interval-average">
+                                <span th:text="#{parentRecord.interval.average}">평균</span>
+                                <strong th:text="${entry.student.averageMs != null} ? ${intervalElapsedTimes[entry.student.averageMs]} : '—'">00:45.2</strong>
+                            </span>
+                            <span class="parent-record-interval-chevron" aria-hidden="true"></span>
+                        </summary>
+                        <div class="parent-record-rounds-scroll" role="region" tabindex="0"
+                             th:attr="aria-label=#{parentRecord.interval.heading}">
+                            <table class="parent-record-table parent-record-rounds-table">
+                                <caption class="visually-hidden" th:text="#{parentRecord.interval.heading}">인터벌 기록 이력</caption>
+                                <thead><tr>
+                                    <th scope="col" th:each="round, index : ${entry.student.records}"
+                                        th:text="#{parentRecord.interval.round(${index.count})}">1회</th>
+                                    <th scope="col" th:text="#{parentRecord.interval.average}">평균</th>
+                                </tr></thead>
+                                <tbody><tr>
+                                    <td class="parent-record-time" th:each="round : ${entry.student.records}"
+                                        th:text="${round.status == 'complete'} ? ${intervalElapsedTimes[round.elapsedMs]} : ${#messages.msg('parentRecord.interval.' + round.status)}">00:45.2</td>
+                                    <td class="parent-record-time" th:text="${entry.student.averageMs != null} ? ${intervalElapsedTimes[entry.student.averageMs]} : '—'">00:45.2</td>
+                                </tr></tbody>
+                            </table>
                         </div>
-                        <dl class="parent-record-interval-values">
-                            <div><dt th:text="#{interval.field.targetInterval}">페이스</dt><dd th:text="${intervalTimes[entry.targetIntervalMs]}">1:20</dd></div>
-                            <div><dt th:text="#{interval.field.plannedRepetitions}">횟수</dt><dd th:text="#{interval.repetitions.value(${entry.plannedRepetitions})}">10회</dd></div>
-                        </dl>
-                    </article>
+                    </details>
                 </li>
             </ol>
         </section>

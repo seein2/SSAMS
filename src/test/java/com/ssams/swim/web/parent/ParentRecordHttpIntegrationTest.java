@@ -7,8 +7,7 @@ import com.ssams.child.domain.Child;
 import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.repository.ChildRepository;
-import com.ssams.swim.domain.IntervalRecord;
-import com.ssams.swim.domain.IntervalStroke;
+import com.ssams.swim.application.IntervalRecordService;
 import com.ssams.swim.domain.SwimRecord;
 import com.ssams.swim.domain.SwimStroke;
 import com.ssams.swim.repository.IntervalRecordRepository;
@@ -40,7 +39,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,6 +59,7 @@ class ParentRecordHttpIntegrationTest {
     @Autowired ChildRepository children;
     @Autowired SwimRecordRepository mainRecords;
     @Autowired IntervalRecordRepository intervalRecords;
+    @Autowired IntervalRecordService intervalManagement;
     @Autowired JdbcTemplate jdbc;
 
     private HttpClient client;
@@ -89,7 +92,8 @@ class ParentRecordHttpIntegrationTest {
                 main(activeChild, TODAY, SwimStroke.BUTTERFLY, 100, 82_340),
                 main(inactiveChild, TODAY, SwimStroke.BACKSTROKE, 25, 70_450),
                 main(foreignChild, TODAY, SwimStroke.FREESTYLE, 50, 20_560)));
-        intervalRecords.saveAllAndFlush(List.of(interval(activeChild, TODAY), interval(activeChild, TODAY)));
+        saveInterval(TODAY, activeChild, foreignChild);
+        saveInterval(TODAY, activeChild, foreignChild);
         cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
         client = HttpClient.newBuilder()
                 .cookieHandler(cookies)
@@ -119,65 +123,97 @@ class ParentRecordHttpIntegrationTest {
     }
 
     @Test
-    void realParentSeesIdenticalAndOldIntervalRowsWithoutMixingMainPrecision() throws Exception {
-        // given: 같은 날 동일한 인터벌 두 건과 3개월보다 오래된 한 건이 있는 자녀
-        intervalRecords.saveAndFlush(interval(activeChild, TODAY.minusMonths(5)));
+    void realParentSeesOwnRoundsGroupedByDateWithOnlyFirstSessionExpanded() throws Exception {
+        // given: 타인의 자녀와 함께한 타이머 세션 두 건과 과거 개별 세션 한 건이 있는 자녀
+        saveInterval(TODAY.minusMonths(5), activeChild);
         login();
 
         // when: 다른 메인 필터 값을 유지한 인터벌 탭으로 전환
         HttpResponse<String> response = get(path(activeChild)
                 + "?tab=interval&stroke=BUTTERFLY&distanceM=100&page=0");
 
-        // then: 메인 필터로 인터벌을 누락시키지 않고 동일 조건 세 건을 초 단위로 각각 표시
+        // then: 같은 날 훈련은 날짜 하나로 묶고 첫 세션만 펼치며 타인 정보·실제 시각을 노출하지 않음
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(Pattern.compile(">\\s*1:20\\s*<").matcher(response.body()).results()).hasSize(3);
-        assertThat(response.body()).contains(TODAY.minusMonths(5).toString(), "페이스", "횟수")
-                .doesNotContain("1:20.00", "1:19.12", "1:30.23", "expectedVersion", "createdBy");
+        assertThat(Pattern.compile("datetime=\"" + TODAY + "\"").matcher(response.body()).results()).hasSize(1);
+        assertThat(Pattern.compile("datetime=\"" + TODAY.minusMonths(5) + "\"").matcher(response.body()).results()).hasSize(1);
+        List<String> disclosures = Pattern.compile("<details\\b[^>]*>").matcher(response.body()).results()
+                .map(result -> result.group()).toList();
+        assertThat(disclosures).hasSize(3);
+        assertThat(disclosures.getFirst()).contains("open");
+        assertThat(disclosures.subList(1, disclosures.size())).allSatisfy(tag -> assertThat(tag).doesNotContain("open"));
+        assertThat(response.body()).contains(TODAY.minusMonths(5).toString(), "목표 인터벌", "반복 횟수",
+                        "00:45.2", "미완주", "미출발", "평균")
+                .doesNotContain("1:20.00", "1:19.12", "1:30.23", "expectedVersion", "createdBy",
+                        "타인 전용 학생", "00:20.1", "숨길 입력자", "숨길 강사", "1788361200000",
+                        "최근 훈련부터 자녀의 회차별 측정 결과를 확인할 수 있습니다.");
         assertSensitiveHeaders(response);
     }
 
     @Test
-    void languageChangeKeepsTabFiltersAndPageWhileChildSwitchResetsOnlyPage() throws Exception {
-        // given: 인터벌 두 번째 페이지를 볼 수 있는 데이터와 실제 학부모 세션
-        for (int index = 0; index < 28; index++) {
-            intervalRecords.save(interval(activeChild, TODAY.minusDays(index + 1L)));
+    void datePaginationKeepsEachTrainingDayTogetherAndPreservesLanguageNavigation() throws Exception {
+        // given: 7개 날짜의 인터벌과 두 페이지 경계 날짜마다 여러 세션이 있는 실제 학부모 세션
+        for (int index = 1; index <= 6; index++) {
+            saveInterval(TODAY.minusDays(index), activeChild);
         }
-        intervalRecords.flush();
+        saveInterval(TODAY.minusDays(4), activeChild);
+        saveInterval(TODAY.minusDays(4), activeChild);
+        saveInterval(TODAY.minusDays(5), activeChild);
         login();
+        String firstPath = path(activeChild) + "?tab=interval&stroke=BACKSTROKE&distanceM=25&page=0";
         String currentPath = path(activeChild) + "?tab=interval&stroke=BACKSTROKE&distanceM=25&page=1";
-        HttpResponse<String> korean = get(currentPath);
 
-        // when: 현재 조회 URL을 유지하며 영어로 바꾸고 다른 본인 자녀 선택 링크를 확인
+        // when: 5일 단위의 첫·둘째 페이지를 조회하고 둘째 페이지에서 영어로 전환
+        HttpResponse<String> firstPage = get(firstPath);
+        HttpResponse<String> korean = get(currentPath);
         HttpResponse<String> changed = post("/language", "language=en&returnTo=" + encode(currentPath)
                 + "&_csrf=" + encode(input(korean.body(), "_csrf")));
         HttpResponse<String> english = get(changed.headers().firstValue("Location").orElseThrow());
 
-        // then: 언어 변경은 페이지까지 보존하고 자녀 변경 링크만 첫 페이지로 초기화
+        // then: 하루의 세션을 분리하지 않고 5일·2일로 나누며 언어 전환과 자녀 선택의 페이지 규칙을 유지
+        assertThat(firstPage.statusCode()).isEqualTo(200);
+        assertThat(korean.statusCode()).isEqualTo(200);
+        for (int day = 0; day < 5; day++) {
+            assertThat(Pattern.compile("datetime=\"" + TODAY.minusDays(day) + "\"")
+                    .matcher(firstPage.body()).results()).hasSize(1);
+            assertThat(korean.body()).doesNotContain("datetime=\"" + TODAY.minusDays(day) + "\"");
+        }
+        assertThat(firstPage.body()).doesNotContain(TODAY.minusDays(5).toString(), TODAY.minusDays(6).toString());
+        assertThat(Pattern.compile("<details\\b[^>]*>").matcher(firstPage.body()).results()).hasSize(8);
+        assertThat(Pattern.compile("<details\\b[^>]*>").matcher(korean.body()).results()).hasSize(3);
+        assertThat(firstPage.body()).contains("href=\"" + html(currentPath) + "\"");
+        assertThat(korean.body()).contains("href=\"" + html(firstPath) + "\"");
         assertThat(changed.statusCode()).isEqualTo(303);
         assertThat(changed.headers().firstValue("Location")).contains(currentPath);
         assertThat(english.statusCode()).isEqualTo(200);
-        assertThat(english.body()).contains("<html lang=\"en\"", "Pace", "Repetitions",
+        assertThat(english.body()).contains("<html lang=\"en\"", "Target interval", "Repetitions",
+                TODAY.minusDays(5).toString(), TODAY.minusDays(6).toString(),
                 "href=\"" + html(path(inactiveChild) + "?tab=interval&stroke=BACKSTROKE&distanceM=25&page=0") + "\"");
+        assertThat(Pattern.compile("<details\\b[^>]*>").matcher(english.body()).results()).hasSize(3);
+        assertSensitiveHeaders(firstPage);
+        assertSensitiveHeaders(korean);
         assertSensitiveHeaders(english);
     }
 
-    @Test
-    void actualSessionReadsInactiveOwnedChildButNotForeignOrMissingChild() throws Exception {
-        // given: 비활성 본인 자녀와 타인 자녀가 있는 실제 학부모 세션
+    @ParameterizedTest
+    @ValueSource(strings = {"main", "interval"})
+    void actualSessionReadsInactiveOwnedChildButNotForeignOrMissingChild(String tab) throws Exception {
+        // given: 과거 메인·인터벌 기록이 있는 비활성 본인 자녀와 타인 자녀, 실제 학부모 세션
+        saveInterval(TODAY.minusDays(1), inactiveChild);
         login();
 
         // when: 본인 비활성 자녀 조회 후 parentId 변조로 타인·미존재 자녀를 요청
-        HttpResponse<String> own = get(path(inactiveChild) + "?tab=main&stroke=BACKSTROKE&distanceM=25&page=0");
-        HttpResponse<String> foreign = get(path(foreignChild) + "?parentId=" + otherParent.getId());
-        HttpResponse<String> missing = get("/parent/children/9223372036854775807/records");
+        HttpResponse<String> own = get(path(inactiveChild) + "?tab=" + tab + "&stroke=BACKSTROKE&distanceM=25&page=0");
+        HttpResponse<String> foreign = get(path(foreignChild) + "?tab=" + tab + "&parentId=" + otherParent.getId());
+        HttpResponse<String> missing = get("/parent/children/9223372036854775807/records?tab=" + tab);
 
         // then: 자기 자녀의 기록은 조회되고 나머지는 정보 없이 같은 404·보안 헤더로 거부
         assertThat(own.statusCode()).isEqualTo(200);
-        assertThat(own.body()).contains("1:10.45");
+        assertThat(own.body()).contains(tab.equals("main") ? "1:10.45" : "00:45.2");
         for (HttpResponse<String> denied : List.of(foreign, missing)) {
             assertThat(denied.statusCode()).isEqualTo(404);
             assertThat(denied.body()).contains("페이지를 찾을 수 없습니다")
-                    .doesNotContain("타인 전용 학생", "0:20.56", "숨길 입력자", "다른 학부모");
+                    .doesNotContain("타인 전용 학생", "0:20.56", "00:20.1", "숨길 입력자", "다른 학부모");
             assertSensitiveHeaders(denied);
         }
     }
@@ -428,8 +464,18 @@ class ParentRecordHttpIntegrationTest {
         return SwimRecord.create(child.getId(), date, stroke, distance, milliseconds, admin.getId());
     }
 
-    private IntervalRecord interval(Child child, LocalDate date) {
-        return IntervalRecord.create(child.getId(), date, IntervalStroke.FREESTYLE_KICK, 50, 80_000, 5, admin.getId());
+    private void saveInterval(LocalDate date, Child... students) {
+        long start = date.atStartOfDay(ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli();
+        List<IntervalRecordService.StudentCommand> entries = new ArrayList<>();
+        for (int index = 0; index < students.length; index++) {
+            long elapsed = index == 0 ? 45_250 : 20_110;
+            entries.add(new IntervalRecordService.StudentCommand(students[index].getId().toString(), List.of(
+                    new IntervalRecordService.RoundCommand("complete", start, start + elapsed),
+                    new IntervalRecordService.RoundCommand("dnf", start + 80_000, null),
+                    new IntervalRecordService.RoundCommand("dns", null, null))));
+        }
+        intervalManagement.save(admin.getId(), new IntervalRecordService.SaveCommand(UUID.randomUUID().toString(),
+                start + 180_000, new IntervalRecordService.Config(50, "자유형 발차기", 80_000, 3), entries));
     }
 
     private void login() throws Exception {

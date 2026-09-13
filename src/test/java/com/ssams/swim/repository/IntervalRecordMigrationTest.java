@@ -57,6 +57,43 @@ class IntervalRecordMigrationTest {
                 .isZero();
     }
 
+    @Test
+    void v13ReplacesLegacyGoalsWithTimerColumnsWithoutCreatingAnotherResultTable() {
+        // given: 운영 전 V12 스키마에 기존 인터벌 목표·제출 영수증과 메인 기록이 있는 상태
+        flyway("12").migrate();
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        insertExistingFixture(jdbc);
+        jdbc.update("""
+                INSERT INTO interval_record (id, child_id, performed_on, stroke, distance_m,
+                    target_interval_ms, planned_repetitions, created_by, version, created_at, updated_at)
+                VALUES (1, 1, '2026-09-11', 'BACKSTROKE_KICK', 50, 90000, 6, 2, 3,
+                        '2026-09-11 01:00:00.123456', '2026-09-11 02:00:00.654321')
+                """);
+        jdbc.update("""
+                INSERT INTO interval_record_submission (token, actor_id, payload_hash, completed, created_at)
+                VALUES ('eb035a10-2d6c-4442-aeb8-a8743b5a27d2', 2, ?, TRUE, UTC_TIMESTAMP(6))
+                """, "a".repeat(64));
+
+        // when: 기존 인터벌 테이블을 타이머 결과 구조로 변경하는 V13을 적용
+        flyway("13").migrate();
+
+        // then: 과거 목표만 제거하고 동일 테이블을 확장하며 학생·메인 기록은 보존
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM interval_record", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM interval_record_submission", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM swim_record", Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT name FROM child WHERE id = 1", String.class)).isEqualTo("기존 기록 학생");
+        assertThat(jdbc.queryForList("""
+                SELECT COLUMN_NAME FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'interval_record'
+                """, String.class)).containsExactlyInAnyOrder("id", "child_id", "performed_on", "stroke", "distance_m",
+                "target_interval_ms", "repetitions", "created_by", "created_at", "client_session_id", "student_order",
+                "child_name", "completed_at", "rounds_json");
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'interval_session_result'
+                """, Long.class)).isZero();
+    }
+
     private Flyway flyway(String version) {
         return Flyway.configure().dataSource(dataSource).locations("classpath:db/migration")
                 .target(version).load();

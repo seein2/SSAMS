@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const {randomUUID} = require('node:crypto');
 
 const source = readFileSync(path.join(__dirname, '../../main/resources/static/js/interval-session.js'), 'utf8');
 const roster = [
@@ -12,16 +13,25 @@ const roster = [
 ];
 const ids = roster.map(student => student.id);
 
-function browser({students = roster, owner = '42', memory = new Map(),
-    clock = {time: Date.parse('2026-09-12T11:22:33.137Z'), wallShift: 0}, storageUnavailable = false} = {}) {
+function response({id = '9007199254740997', status = 200, url = `/records/interval/${id}`} = {}) {
+    return {ok: status >= 200 && status < 300, status, json: async () => ({id, url})};
+}
+
+function browser({students = roster, owner = '42', memory = new Map(), localMemory = new Map(),
+    clock = {time: Date.parse('2026-09-12T11:22:33.137Z'), wallShift: 0}, storageUnavailable = false,
+    localStorageUnavailable = false, online = true, send = async () => response()} = {}) {
     const elements = new Map();
     const defaults = {distance: '50', stroke: '자유형', 'interval-minutes': '1', 'interval-seconds': '30', repetitions: '2'};
-    const reads = [];
+    const storageKey = `ssams.interval-session.v1:${owner}`;
+    const requests = [];
+    const windowListeners = new Map();
+    const timeouts = new Map();
+    let timeoutId = 0;
     let tick;
     let context;
     const element = id => {
         if (!elements.has(id)) elements.set(id, {
-            value: defaults[id] || '', textContent: '', innerHTML: '', dataset: {}, options: [],
+            value: defaults[id] || '', textContent: '', innerHTML: '', dataset: {}, options: [], disabled: false,
             hidden: id === 'live-view' || id === 'results-view', listeners: {},
             classList: {toggle() {}}, addEventListener(type, listener) {this.listeners[type] = listener;},
             setAttribute() {}, removeAttribute() {}, validationMessage: '',
@@ -37,6 +47,7 @@ function browser({students = roster, owner = '42', memory = new Map(),
         return elements.get(id);
     };
     element('session-setup-form').dataset.sessionOwner = owner;
+    element('session-setup-form').dataset.resultsUrl = '/records/interval';
     element('session-students').options = students.map(student => ({value: student.id, textContent: student.name}));
     element('stroke').options = [{value: defaults.stroke}];
     const markup = () => element('selected-roster').innerHTML + element('available-roster').innerHTML;
@@ -55,16 +66,38 @@ function browser({students = roster, owner = '42', memory = new Map(),
     context = {
         Date: ClockDate, performance: {now: () => clock.time - origin},
         setInterval(callback) {tick = callback;},
-        window: {scrollTo() {}},
-        fetch() {assert.fail('인터벌 진행은 서버 저장 요청을 보내면 안 됨');},
+        crypto: {randomUUID}, AbortController, navigator: {onLine: online},
+        setTimeout(callback, delay) {const id = ++timeoutId; timeouts.set(id, {callback, delay}); return id;},
+        clearTimeout(id) {timeouts.delete(id);},
+        window: {
+            scrollTo() {},
+            addEventListener(type, listener) {
+                const listeners = windowListeners.get(type) || [];
+                listeners.push(listener); windowListeners.set(type, listeners);
+            }
+        },
+        fetch(url, options) {
+            const request = {url, options, body: JSON.parse(options.body)};
+            requests.push(request);
+            return send(request);
+        },
+        localStorage: {
+            get length() {if (localStorageUnavailable) throw new Error('Storage disabled'); return localMemory.size;},
+            key(index) {if (localStorageUnavailable) throw new Error('Storage disabled'); return [...localMemory.keys()][index] ?? null;},
+            getItem(key) {if (localStorageUnavailable) throw new Error('Storage disabled'); return localMemory.get(key) ?? null;},
+            setItem(key, value) {if (localStorageUnavailable) throw new Error('Storage disabled'); localMemory.set(key, value);},
+            removeItem(key) {if (localStorageUnavailable) throw new Error('Storage disabled'); localMemory.delete(key);}
+        },
         sessionStorage: {
-            getItem(key) {reads.push(key); if (storageUnavailable) throw new Error('Storage disabled'); return memory.get(key) || null;},
+            getItem(key) {if (storageUnavailable) throw new Error('Storage disabled'); return memory.get(key) || null;},
             setItem(key, value) {if (storageUnavailable) throw new Error('Storage disabled'); memory.set(key, value);},
             removeItem(key) {if (storageUnavailable) throw new Error('Storage disabled'); memory.delete(key);}
         },
         document: {
             activeElement: null, getElementById: element,
             querySelector(selector) {
+                if (selector === 'meta[name="_csrf"]') return {content: 'test-csrf-token'};
+                if (selector === 'meta[name="_csrf_header"]') return {content: 'X-CSRF-TOKEN'};
                 if (selector === '.session-available-scroll') return element('available-scroll');
                 const checkbox = selector.match(/^\[data-student-select="(\d+)"\]$/);
                 if (checkbox && markup().includes(`data-student-select="${checkbox[1]}"`)) return element(`checkbox-${checkbox[1]}`);
@@ -83,9 +116,14 @@ function browser({students = roster, owner = '42', memory = new Map(),
     vm.runInNewContext(source, context);
     const emit = (id, type, event = {}) => element(id).listeners[type]({preventDefault() {}, ...event});
     return {
-        element, memory, clock, context,
+        element, memory, localMemory, clock, context, requests,
+        async flush() {await new Promise(resolve => setImmediate(resolve));},
+        online() {context.navigator.onLine = true; (windowListeners.get('online') || []).forEach(listener => listener({}));},
+        expireRequests() {[...timeouts.values()].forEach(({callback}) => callback());},
         setStorageUnavailable(value) {storageUnavailable = value;},
-        key: () => reads[0], saved: () => JSON.parse(memory.get(reads[0]) || 'null'),
+        key: () => storageKey, saved: () => JSON.parse(memory.get(storageKey) || 'null'),
+        pending: () => [...localMemory.entries()].filter(([key]) => key.startsWith(`ssams.interval-result.pending.v1:${owner}:`))
+            .map(([key, value]) => ({key, payload: JSON.parse(value)})),
         ids: group => [...element(`${group}-roster`).innerHTML.matchAll(/data-student-select="(\d+)"/g)].map(([, id]) => id),
         click: id => emit(id, 'click'),
         select(id, checked = true) {
@@ -424,3 +462,444 @@ test('학생 이름의 HTML 특수문자는 선택 목록과 타이머·결과�
         assert.match(page.element(id).innerHTML, /&lt;img/);
     }
 });
+
+test('모든 학생의 회차가 끝난 경우에만 결과를 서버에 저장하고 Long ID를 보존한다', async () => {
+    // given: 두 학생이 참여하는 한 회차 세션
+    const page = browser();
+    page.select(ids[1]); page.select(ids[0]); page.prepare(1);
+
+    // when: 한 학생만 완주한 뒤 나머지 학생도 완주
+    page.act(ids[1], 'start'); page.advance(12500); page.act(ids[1], 'arrive');
+    await page.flush();
+    assert.equal(page.requests.length, 0);
+    page.act(ids[0], 'start'); page.advance(15000); page.act(ids[0], 'arrive');
+    await page.flush();
+
+    // then: 완성된 결과를 한 번만 전송하고 학생 순서·기록·보안 설정과 조회 링크를 유지
+    assert.equal(page.requests.length, 1);
+    const {url, options, body} = page.requests[0];
+    assert.equal(url, '/records/interval');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.credentials, 'same-origin');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.cache, 'no-store');
+    assert.equal(options.headers['Content-Type'], 'application/json');
+    assert.equal(options.headers['X-CSRF-TOKEN'], 'test-csrf-token');
+    assert.match(body.clientSessionId, /^[0-9a-f]{8}-[0-9a-f-]{27}$/i);
+    assert.equal(body.completedAt, page.clock.time);
+    assert.deepEqual(body.config, {distance: 50, stroke: '자유형', interval: 90000, repetitions: 1});
+    assert.deepEqual(body.students.map(student => student.id), [ids[1], ids[0]]);
+    assert.deepEqual(body.students.map(student => student.records[0].finish - student.records[0].start), [12500, 15000]);
+    assert.equal(page.element('saved-result-link').href, '/records/interval/9007199254740997');
+    assert.equal(page.element('saved-result-link').hidden, false);
+    assert.equal(page.pending().length, 0);
+});
+
+test('조기 종료를 취소하면 저장하지 않고 확정하면 완주·미완주·미출발을 함께 보관한다', async () => {
+    // given: 완주한 학생과 수영 중인 학생이 있는 두 회차 세션
+    const page = browser();
+    page.select(ids[0]); page.select(ids[1]); page.prepare();
+    page.act(ids[0], 'start'); page.advance(10000); page.act(ids[0], 'arrive');
+    page.act(ids[1], 'start');
+
+    // when: 조기 종료를 취소한 다음 다시 열어 확정
+    page.click('finish-session'); page.click('cancel-finish');
+    await page.flush();
+    assert.equal(page.requests.length, 0);
+    page.click('finish-session'); page.click('confirm-finish');
+    await page.flush();
+
+    // then: 각 학생의 확정된 상태와 기존 완주 시간을 하나의 결과로 저장
+    assert.equal(page.requests.length, 1);
+    const students = page.requests[0].body.students;
+    assert.deepEqual(students.map(student => student.records.map(record => record.status)), [['complete', 'dns'], ['dnf', 'dns']]);
+    assert.equal(students[0].records[0].finish - students[0].records[0].start, 10000);
+});
+
+test('저장 실패 후 다시 저장하면 완료 시각과 세션 식별자를 포함한 같은 결과를 재전송한다', async () => {
+    // given: 첫 저장 요청에 연결 오류가 발생하는 완주 세션
+    let attempts = 0;
+    const page = browser({send: async () => {if (++attempts === 1) throw new TypeError('Network unavailable'); return response();}});
+    page.select(ids[0]); page.prepare(1); page.act(ids[0], 'start'); page.advance(10000); page.act(ids[0], 'arrive');
+    await page.flush();
+    const original = page.requests[0].options.body;
+    assert.equal(page.pending().length, 1);
+
+    // when: 시간이 지난 뒤 결과 저장을 다시 요청
+    page.advance(60000); page.click('save-result');
+    await page.flush();
+
+    // then: 새 결과를 만들지 않고 같은 내용을 재시도하며 성공한 대기 항목만 제거
+    assert.equal(page.requests.length, 2);
+    assert.equal(page.requests[1].options.body, original);
+    assert.equal(page.pending().length, 0);
+    assert.equal(page.element('saved-result-link').hidden, false);
+});
+
+test('서버 저장 직후 응답이 끊겨도 새로고침 재시도는 같은 세션 식별자를 사용한다', async () => {
+    // given: 결과를 수신했지만 응답 전달에 실패하는 서버
+    const received = new Map();
+    let loseResponse = true;
+    const send = async request => {
+        received.set(request.body.clientSessionId, request.options.body);
+        if (loseResponse) throw new TypeError('Response lost');
+        return response();
+    };
+    const page = browser({send});
+    page.select(ids[0]); page.prepare(1); page.act(ids[0], 'dns');
+    await page.flush();
+    const original = page.requests[0].body;
+
+    // when: 연결 복구 후 같은 탭에서 결과 화면을 다시 열기
+    loseResponse = false;
+    const restored = browser({send, memory: page.memory, localMemory: page.localMemory, clock: page.clock});
+    await restored.flush();
+
+    // then: 서버에는 논리적 결과가 하나만 남고 재조회 링크가 표시
+    assert.equal(received.size, 1);
+    assert.ok(restored.requests.length >= 1);
+    assert.ok(restored.requests.every(request => request.body.clientSessionId === original.clientSessionId));
+    assert.equal(restored.element('saved-result-link').hidden, false);
+    assert.equal(restored.pending().length, 0);
+});
+
+test('오프라인 완료 결과는 새 세션을 시작해도 남고 명단이 바뀐 다음 접속에서 전송된다', async () => {
+    // given: 인터넷 연결 없이 종료한 한 학생의 결과
+    const page = browser({online: false, send: async () => {throw new TypeError('Offline');}});
+    page.select(ids[0]); page.prepare(1); page.act(ids[0], 'start'); page.advance(10000); page.act(ids[0], 'arrive');
+    await page.flush();
+    assert.equal(page.pending().length, 1);
+
+    // when: 새 세션으로 이동한 후 해당 학생이 없는 명단과 연결된 상태로 다시 접속
+    page.click('new-session'); page.click('confirm-new-session');
+    assert.equal(page.saved(), null);
+    assert.equal(page.pending().length, 1);
+    const restored = browser({localMemory: page.localMemory, students: roster.slice(1), clock: page.clock});
+    await restored.flush();
+
+    // then: 현재 명단과 별개인 이전 결과를 원래 학생 식별자로 보관하고 대기 목록에서 제거
+    assert.equal(restored.requests.length, 1);
+    assert.equal(restored.requests[0].body.students[0].id, ids[0]);
+    assert.equal(restored.requests[0].body.students[0].records[0].finish - restored.requests[0].body.students[0].records[0].start, 10000);
+    assert.equal(restored.pending().length, 0);
+    assert.equal(restored.element('setup-view').hidden, false);
+});
+
+test('다른 계정으로 접속하면 이전 계정의 대기 결과를 전송하거나 지우지 않는다', async () => {
+    // given: 첫 계정에서 연결 오류로 저장을 기다리는 결과
+    const first = browser({owner: '42', online: false, send: async () => {throw new TypeError('Offline');}});
+    first.select(ids[0]); first.prepare(1); first.act(ids[0], 'dns');
+    await first.flush();
+    const original = [...first.localMemory.entries()];
+
+    // when: 같은 기기에서 다른 계정으로 접속하고 연결 복구 이벤트 발생
+    const second = browser({owner: '43', localMemory: first.localMemory});
+    second.online();
+    await second.flush();
+
+    // then: 다른 계정의 결과는 전송 대상이 아니며 저장 내용을 그대로 유지
+    assert.equal(second.requests.length, 0);
+    assert.deepEqual([...first.localMemory.entries()], original);
+    assert.equal(second.pending().length, 0);
+});
+
+test('같은 계정의 두 탭이 종료한 서로 다른 세션은 대기 저장소에서 덮어쓰지 않는다', async () => {
+    // given: 같은 계정과 영구 저장소를 공유하는 오프라인 두 탭
+    const localMemory = new Map();
+    const offline = {localMemory, online: false, send: async () => {throw new TypeError('Offline');}};
+    const first = browser(offline);
+    const second = browser(offline);
+
+    // when: 두 탭에서 각기 다른 학생의 세션을 종료
+    first.select(ids[0]); first.prepare(1); first.act(ids[0], 'dns');
+    second.select(ids[1]); second.prepare(1); second.act(ids[1], 'dns');
+    await first.flush(); await second.flush();
+
+    // then: 각각의 식별자로 두 결과를 보존하며 어느 한 결과도 덮어쓰지 않음
+    const pending = first.pending();
+    assert.equal(pending.length, 2);
+    assert.notEqual(pending[0].payload.clientSessionId, pending[1].payload.clientSessionId);
+    assert.deepEqual(pending.map(item => item.payload.students[0].id).sort(), [ids[0], ids[1]].sort());
+});
+
+test('이전 결과의 늦은 응답이 새 세션의 결과를 저장 완료로 표시하지 않는다', async () => {
+    // given: 서버 응답이 대기 중인 첫 세션의 결과
+    const replies = [];
+    const page = browser({send: () => new Promise(resolve => replies.push(resolve))});
+    page.select(ids[0]); page.prepare(1); page.act(ids[0], 'dns');
+    await page.flush();
+    const firstId = page.requests[0].body.clientSessionId;
+
+    // when: 두 번째 세션을 종료한 뒤 첫 번째 세션의 응답만 도착
+    page.click('new-session'); page.click('confirm-new-session');
+    page.prepare(1); page.act(ids[0], 'dns');
+    await page.flush();
+    replies[0](response({id: '51'}));
+    await page.flush();
+
+    // then: 현재 결과는 저장 대기를 유지하고 첫 번째 결과의 조회 링크를 표시하지 않음
+    assert.notEqual(page.saved().session.clientSessionId, firstId);
+    assert.equal(page.element('saved-result-link').hidden, true);
+    assert.equal(page.pending().length, 1);
+    assert.equal(page.pending()[0].payload.clientSessionId, page.saved().session.clientSessionId);
+});
+
+test('서버와 대기 저장소가 모두 실패하면 결과를 지우는 새 세션 확정을 차단한다', async () => {
+    // given: 브라우저 저장소와 네트워크가 모두 차단된 완주 세션
+    const page = browser({storageUnavailable: true, localStorageUnavailable: true,
+        send: async () => {throw new TypeError('Offline');}});
+    page.select(ids[0]); page.prepare(1); page.act(ids[0], 'start'); page.advance(10000); page.act(ids[0], 'arrive');
+    await page.flush();
+
+    // when: 결과 저장 전에 새 세션을 생성하려고 시도
+    page.click('new-session'); page.click('confirm-new-session');
+
+    // then: 측정한 결과를 화면에 유지하며 저장 실패로 새 세션 확정이 비활성화됨
+    assert.equal(page.element('confirm-new-session').disabled, true);
+    assert.equal(page.element('results-view').hidden, false);
+    assert.match(page.element('results-table').innerHTML, /00:10\.0/);
+});
+
+test('브라우저 대기 저장소가 차단되어도 서버 저장 성공 후에는 새 세션을 시작할 수 있다', async () => {
+    // given: 브라우저의 두 저장소가 차단된 상태에서 서버 저장에 성공한 결과
+    const page = browser({storageUnavailable: true, localStorageUnavailable: true});
+    page.select(ids[0]); page.prepare(1); page.act(ids[0], 'dns');
+    await page.flush();
+
+    // when: 결과를 확인한 뒤 새 세션 생성을 확정
+    page.click('new-session'); page.click('confirm-new-session');
+
+    // then: 서버에 저장된 결과의 손실 없이 새 설정 화면을 표시
+    assert.equal(page.requests.length, 1);
+    assert.equal(page.element('setup-view').hidden, false);
+    assert.equal(page.element('results-view').hidden, true);
+});
+
+test('진행 중 새로고침 후 종료해도 준비할 때 정한 세션 식별자를 사용한다', async () => {
+    // given: 준비된 세션에서 한 학생이 수영 중인 상태
+    const page = browser();
+    page.select(ids[0]); page.prepare(1); page.act(ids[0], 'start'); page.advance(5000);
+    const originalId = page.saved().session.clientSessionId;
+
+    // when: 같은 탭을 복원한 후 추가 5초가 지나 도착
+    const restored = browser({memory: page.memory, localMemory: page.localMemory, clock: page.clock});
+    restored.advance(5000); restored.act(ids[0], 'arrive');
+    await restored.flush();
+
+    // then: 원래 세션 식별자로 하나의 10초 기록을 저장
+    assert.equal(restored.requests.length, 1);
+    assert.equal(restored.requests[0].body.clientSessionId, originalId);
+    const record = restored.requests[0].body.students[0].records[0];
+    assert.equal(record.finish - record.start, 10000);
+});
+
+test('서버가 인증 오류를 반환하면 저장 완료로 표시하거나 대기 결과를 삭제하지 않는다', async () => {
+    // given: 세션 인증이 만료되어 서버가 저장을 거절하는 상태
+    const page = browser({send: async () => response({status: 403})});
+    page.select(ids[0]); page.prepare(1);
+
+    // when: 모든 회차를 미출발로 종료하고 저장 응답을 기다림
+    page.act(ids[0], 'dns');
+    await page.flush();
+
+    // then: 재시도할 수 있도록 결과를 보존하고 잘못된 조회 링크를 표시하지 않음
+    assert.equal(page.pending().length, 1);
+    assert.equal(page.element('saved-result-link').hidden, true);
+    assert.equal(page.element('save-result').hidden, false);
+    assert.equal(page.element('save-result').disabled, false);
+});
+
+test('저장 요청이 응답하지 않으면 제한 시간에 중단하고 결과를 재시도 대상으로 보존한다', async () => {
+    // given: 응답을 완료하지 않는 저장 요청
+    const page = browser({send: request => new Promise((resolve, reject) => {
+        request.options.signal.addEventListener('abort', () => reject(new Error('Aborted')));
+    })});
+    page.select(ids[0]); page.prepare(1); page.act(ids[0], 'dns');
+    await page.flush();
+
+    // when: 저장 요청의 제한 시간 경과
+    page.expireRequests();
+    await page.flush();
+
+    // then: 요청은 중단되고 입력 버튼을 다시 사용해 같은 결과를 재전송할 수 있음
+    assert.equal(page.requests[0].options.signal.aborted, true);
+    assert.equal(page.pending().length, 1);
+    assert.equal(page.element('save-result').hidden, false);
+    assert.equal(page.element('save-result').disabled, false);
+});
+
+test('연결 복구 시 대기 결과를 자동으로 재시도하고 완료된 결과는 새로고침해도 다시 저장하지 않는다', async () => {
+    // given: 첫 저장 요청이 실패해 대기 중인 결과
+    let connected = false;
+    const page = browser({send: async () => {if (!connected) throw new TypeError('Offline'); return response();}});
+    page.select(ids[0]); page.prepare(1); page.act(ids[0], 'dns');
+    await page.flush();
+
+    // when: 온라인 상태로 전환한 다음 저장 완료 화면을 다시 열기
+    connected = true; page.online();
+    await page.flush();
+    const restored = browser({memory: page.memory, localMemory: page.localMemory, clock: page.clock});
+    await restored.flush();
+
+    // then: 원래 결과의 재시도만 전송하고 완료된 결과의 링크를 추가 저장 없이 복원
+    assert.equal(page.requests.length, 2);
+    assert.equal(page.requests[1].options.body, page.requests[0].options.body);
+    assert.equal(restored.requests.length, 0);
+    assert.equal(restored.element('saved-result-link').hidden, false);
+    assert.equal(restored.element('saved-result-link').href, '/records/interval/9007199254740997');
+});
+
+test('두 세션 중 한 건의 저장이 실패해도 성공한 건만 대기 목록에서 제거한다', async () => {
+    // given: 같은 계정에서 저장을 기다리는 서로 다른 두 세션
+    const localMemory = new Map();
+    const offline = {localMemory, send: async () => {throw new TypeError('Offline');}};
+    const first = browser(offline);
+    first.select(ids[0]); first.prepare(1); first.act(ids[0], 'dns');
+    await first.flush();
+    const second = browser(offline);
+    second.select(ids[1]); second.prepare(1); second.act(ids[1], 'dns');
+    await second.flush();
+
+    // when: 첫 학생의 결과만 저장할 수 있는 상태에서 대기 목록 재시도
+    const retry = browser({localMemory, send: async request => {
+        if (request.body.students[0].id === ids[1]) throw new TypeError('Temporary failure');
+        return response();
+    }});
+    await retry.flush();
+
+    // then: 두 결과를 개별 처리하고 실패한 두 번째 결과만 재시도할 수 있게 유지
+    assert.equal(retry.requests.length, 2);
+    assert.equal(retry.pending().length, 1);
+    assert.equal(retry.pending()[0].payload.students[0].id, ids[1]);
+    assert.equal(retry.element('pending-results').hidden, false);
+});
+
+test('결과 저장을 반복 입력해도 응답을 기다리는 같은 세션의 요청을 중복 전송하지 않는다', async () => {
+    // given: 서버 응답이 아직 도착하지 않은 저장 요청
+    let reply;
+    const page = browser({send: () => new Promise(resolve => {reply = resolve;})});
+    page.select(ids[0]); page.prepare(1); page.act(ids[0], 'dns');
+
+    // when: 저장 버튼과 연결 복구 이벤트가 연속으로 발생한 뒤 응답 도착
+    page.click('save-result'); page.online(); page.click('retry-pending-results');
+    await page.flush();
+    assert.equal(page.requests.length, 1);
+    reply(response());
+    await page.flush();
+
+    // then: 결과는 한 요청으로 저장되고 재조회 링크가 표시됨
+    assert.equal(page.requests.length, 1);
+    assert.equal(page.pending().length, 0);
+    assert.equal(page.element('saved-result-link').hidden, false);
+});
+
+test('저장 응답에 다른 사이트 URL이 있어도 검증된 결과 ID로 서비스 내부 조회 링크를 만든다', async () => {
+    // given: 정상 식별자와 서비스 외부 주소를 함께 반환하는 저장 응답
+    const page = browser({send: async () => response({url: 'https://untrusted.example/results'})});
+    page.select(ids[0]); page.prepare(1);
+
+    // when: 세션을 종료하고 저장 응답을 수신
+    page.act(ids[0], 'dns');
+    await page.flush();
+
+    // then: 결과 버튼은 서버 응답 URL 대신 현재 서비스의 결과 상세 경로를 가리킴
+    assert.equal(page.element('saved-result-link').href, '/records/interval/9007199254740997');
+});
+
+test('대기 저장소가 차단된 완료 결과도 학생 명단이 바뀐 새로고침에서 복원해 저장한다', async () => {
+    // given: localStorage와 서버 저장이 실패해 sessionStorage에만 남은 완주 결과
+    const page = browser({localStorageUnavailable: true, send: async () => {throw new TypeError('Offline');}});
+    page.select(ids[0]); page.prepare(1); page.act(ids[0], 'start'); page.advance(10000); page.act(ids[0], 'arrive');
+    await page.flush();
+    const clientSessionId = page.saved().session.clientSessionId;
+    assert.equal(page.pending().length, 0);
+
+    // when: 해당 학생이 활성 명단에서 빠진 뒤 같은 탭을 다시 열고 서버 저장 응답 수신
+    const restored = browser({memory: page.memory, localStorageUnavailable: true,
+        students: roster.slice(1), clock: page.clock});
+    await restored.flush();
+
+    // then: 완료 결과와 당시 학생 이름을 유지하며 원래 식별자로 저장하고 새 선택 목록에는 포함하지 않음
+    assert.equal(restored.element('results-view').hidden, false);
+    assert.match(restored.element('results-table').innerHTML, /김민준/);
+    assert.match(restored.element('results-table').innerHTML, /00:10\.0/);
+    assert.deepEqual(restored.ids('selected'), []);
+    assert.equal(restored.requests.length, 1);
+    assert.equal(restored.requests[0].body.clientSessionId, clientSessionId);
+    assert.equal(restored.requests[0].body.students[0].id, ids[0]);
+    assert.equal(Object.hasOwn(restored.requests[0].body.students[0], 'name'), false);
+    assert.equal(restored.element('saved-result-link').hidden, false);
+});
+
+test('학생 이름과 세션 식별자가 없던 이전 완료 기록도 현재 명단과 별개로 복원해 저장한다', async () => {
+    // given: 구버전 형식으로 남아 있는 완료 기록과 현재 명단에서 제외된 학생
+    const page = browser({localStorageUnavailable: true, send: async () => {throw new TypeError('Offline');}});
+    page.select(ids[0]); page.prepare(1); page.act(ids[0], 'start'); page.advance(10000); page.act(ids[0], 'arrive');
+    await page.flush();
+    const legacy = page.saved();
+    delete legacy.session.clientSessionId;
+    delete legacy.session.completedAt;
+    delete legacy.session.students[0].name;
+    page.memory.set(page.key(), JSON.stringify(legacy));
+
+    // when: 현재 활성 명단으로 구버전 완료 기록을 복원하고 서버 저장 요청
+    const restored = browser({memory: page.memory, localStorageUnavailable: true,
+        students: roster.slice(1), clock: page.clock});
+    await restored.flush();
+
+    // then: 이름 확인 안내와 기존 경과 시간을 표시하고 새 식별자를 부여해 원래 학생의 결과를 저장
+    assert.equal(restored.element('results-view').hidden, false);
+    assert.match(restored.element('results-table').innerHTML, /학생 이름 확인 필요/);
+    assert.match(restored.element('results-table').innerHTML, /00:10\.0/);
+    assert.equal(restored.requests.length, 1);
+    assert.match(restored.requests[0].body.clientSessionId, /^[0-9a-f]{8}-[0-9a-f-]{27}$/i);
+    assert.equal(restored.requests[0].body.students[0].id, ids[0]);
+    assert.equal(restored.element('saved-result-link').hidden, false);
+});
+
+test('새 세션 대화상자를 연 상태에서 서버 저장이 완료되면 확정 버튼과 안내를 갱신한다', async () => {
+    // given: localStorage가 차단되고 저장 응답 대기 중에 열린 새 세션 대화상자
+    let reply;
+    const page = browser({localStorageUnavailable: true, send: () => new Promise(resolve => {reply = resolve;})});
+    page.select(ids[0]); page.prepare(1); page.act(ids[0], 'dns');
+    page.click('new-session');
+    assert.equal(page.element('confirm-new-session').disabled, true);
+
+    // when: 대화상자를 닫지 않은 상태에서 서버의 저장 성공 응답 도착
+    reply(response());
+    await page.flush();
+
+    // then: 저장된 결과를 안내하고 즉시 새 세션으로 이동할 수 있도록 확정 버튼을 활성화
+    assert.equal(page.element('new-session-dialog').open, true);
+    assert.equal(page.element('confirm-new-session').disabled, false);
+    assert.match(page.element('new-session-description').textContent, /저장한 결과/);
+    page.click('confirm-new-session');
+    assert.equal(page.element('setup-view').hidden, false);
+    assert.equal(page.element('new-session-dialog').open, false);
+});
+
+for (const source of [undefined, '/records/interval/session/results']) {
+    test(`이전 저장 경로 ${source ?? '미지정'}의 결과 ID는 재사용하지 않고 통합 인터벌로 다시 저장한다`, async () => {
+        // given: 이전 결과 테이블의 ID가 남아 있는 완료 스냅샷
+        const page = browser();
+        page.select(ids[0]); page.prepare(1); page.act(ids[0], 'dns');
+        await page.flush();
+        const saved = page.saved();
+        saved.session.resultSource = source;
+        saved.session.resultId = '123';
+        page.memory.set('ssams.interval-session.v1:42', JSON.stringify(saved));
+
+        // when: 통합된 인터벌 화면에서 기존 완료 결과를 복원
+        const restored = browser({memory: page.memory, localMemory: page.localMemory, clock: page.clock,
+            send: async () => response({id: '456'})});
+        await restored.flush();
+
+        // then: 원본 세션 ID와 기록으로 새 저장 경로에 재요청하고 새 결과 링크만 표시
+        assert.equal(restored.requests.length, 1);
+        assert.equal(restored.requests[0].url, '/records/interval');
+        assert.equal(restored.requests[0].body.clientSessionId, saved.session.clientSessionId);
+        assert.deepEqual(restored.requests[0].body.students, page.requests[0].body.students);
+        assert.equal(restored.element('saved-result-link').href, '/records/interval/456');
+        assert.equal(restored.saved().session.resultSource, '/records/interval');
+    });
+}

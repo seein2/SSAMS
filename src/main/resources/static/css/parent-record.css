@@ -118,56 +118,104 @@
 }
 
 .parent-record-interval-list {
-    margin: 20px 0 0;
+    display: grid;
+    gap: 12px;
+    margin: 16px 0 0;
     padding: 0;
     list-style: none;
 }
 
-.parent-record-interval-list > li + li {
-    border-top: 1px solid var(--app-border);
+.parent-record-interval-day {
+    min-width: 0;
+    border: 1px solid var(--app-border);
+    border-radius: 12px;
+    background: var(--app-surface);
 }
 
-.parent-record-interval-entry {
+.parent-record-interval-date {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 20px;
-    padding: 20px 0;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--app-border);
 }
 
-.parent-record-interval-list > li:last-child .parent-record-interval-entry {
-    padding-bottom: 0;
-}
-
-.parent-record-interval-summary time {
-    color: var(--app-muted);
-    font-size: var(--font-size-help);
-}
-
-.parent-record-interval-summary h3 {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 8px 0 0;
-    font-size: 1rem;
-}
-
-.parent-record-interval-values {
-    display: flex;
-    gap: 24px;
+.parent-record-interval-date h3 {
     margin: 0;
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
 }
 
-.parent-record-interval-values dt {
-    margin-bottom: 7px;
+.parent-record-interval-date > span {
     color: var(--app-muted);
     font-size: var(--font-size-caption);
 }
 
-.parent-record-interval-values dd {
-    margin: 0;
-    font-weight: 700;
+.parent-record-interval-entry {
+    min-width: 0;
+}
+
+.parent-record-interval-entry + .parent-record-interval-entry {
+    border-top: 1px solid var(--app-border);
+}
+
+.parent-record-interval-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 12px;
+    align-items: center;
+    gap: 16px;
+    min-height: 76px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.parent-record-interval-overview::-webkit-details-marker {
+    display: none;
+}
+
+.parent-record-interval-overview:hover {
+    background: var(--app-surface-soft);
+}
+
+.parent-record-interval-overview:focus-visible {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: -3px;
+}
+
+.parent-record-interval-summary,
+.parent-record-interval-average {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    font-size: 0.95rem;
+    line-height: 1.4;
+}
+
+.parent-record-interval-plan,
+.parent-record-interval-average > span {
+    color: var(--app-muted);
+    font-size: var(--font-size-help);
+}
+
+.parent-record-interval-average {
+    text-align: right;
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
+}
+
+.parent-record-interval-chevron {
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid var(--app-muted);
+    border-bottom: 2px solid var(--app-muted);
+    transform: rotate(45deg) translateY(-2px);
+}
+
+.parent-record-interval-entry[open] .parent-record-interval-chevron {
+    transform: rotate(225deg) translate(-2px, -2px);
 }
 
 .parent-record-pagination {
@@ -180,6 +228,35 @@
     font-size: var(--font-size-help);
 }
 
+
+.parent-record-rounds-scroll {
+    max-width: calc(100% - 32px);
+    overflow-x: auto;
+    margin: 0 16px 14px;
+}
+
+.parent-record-rounds-scroll:focus-visible {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: 2px;
+}
+
+.parent-record-rounds-table {
+    width: max-content;
+    min-width: 100%;
+    margin-top: 0;
+    table-layout: auto;
+    white-space: nowrap;
+}
+
+.parent-record-rounds-table th,
+.parent-record-rounds-table td,
+.parent-record-rounds-table th:last-child,
+.parent-record-rounds-table td:last-child {
+    min-width: 70px;
+    padding: 10px 8px;
+    text-align: center;
+}
+
 @media (max-width: 600px) {
     .parent-record-page { --parent-record-chart-height: 160px; }
     .parent-record-tabs a { flex: 1; padding-inline: 8px; }
@@ -187,7 +264,8 @@
     .parent-record-filters .button { grid-column: 1 / -1; }
     .app-panel.parent-record-pb { flex-direction: column; align-items: start; gap: 8px; }
     .parent-record-table th, .parent-record-table td { padding: 13px 8px; }
-    .parent-record-interval-entry { flex-direction: column; align-items: stretch; gap: 18px; }
-    .parent-record-interval-values { justify-content: space-between; gap: 16px; }
-    .parent-record-interval-values > div { min-width: 0; flex: 1; }
+    .parent-record-interval-date { padding: 12px; }
+    .parent-record-interval-overview { padding: 10px 12px; gap: 12px; }
+    .parent-record-rounds-scroll { max-width: calc(100% - 24px); margin: 0 12px 12px; }
+    .parent-record-rounds-table th, .parent-record-rounds-table td { padding: 9px 8px; }
 }
