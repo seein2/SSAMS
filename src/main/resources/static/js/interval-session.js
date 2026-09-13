@@ -167,6 +167,7 @@
             else button.removeAttribute('aria-current');
         });
         $('session-heading').textContent = {setup: '인터벌 설정', live: '인터벌 진행', results: '세션 결과'}[view];
+        $('session-live-actions').hidden = view !== 'live';
         if (stageChanged) {
             window.scrollTo({top: 0, behavior: 'instant'});
             $('session-heading').setAttribute('tabindex', '-1');
