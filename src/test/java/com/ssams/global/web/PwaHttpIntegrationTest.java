@@ -310,6 +310,24 @@ class PwaHttpIntegrationTest {
     }
 
     @Test
+    void authenticatedAdminKeepsTheSessionAcrossConsecutiveMenuNavigation() throws Exception {
+        // given: 응답 쿠키를 자동 저장하고 다음 요청에 전송하는 클라이언트로 로그인한 관리자
+        login(createUser(UserRole.ADMIN));
+
+        // when: 로그인 직후 홈을 열고 학생 관리와 기록 관리 메뉴를 차례로 조회
+        HttpResponse<String> home = get("/admin");
+        HttpResponse<String> students = get("/admin/children");
+        HttpResponse<String> records = get("/records/main");
+
+        // then: 각 응답의 갱신 쿠키를 반영해도 로그인이 유지되고 보호된 화면이 정상 표시됨
+        for (HttpResponse<String> response : List.of(home, students, records)) {
+            assertThat(response.statusCode())
+                    .as("메뉴 %s에서 인증이 유지되어야 함", response.uri().getPath()).isEqualTo(200);
+            assertNoStore(response);
+        }
+    }
+
+    @Test
     void parentSessionCannotOpenAnAdminPageAfterPublicInstallResourcesWereAdded() throws Exception {
         // given: 공개 설치 리소스를 조회한 뒤 로그인한 실제 학부모 세션
         get("/manifest.webmanifest");
