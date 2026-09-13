@@ -1,6 +1,6 @@
 package com.ssams.swim.web.parent;
 
-import com.ssams.account.application.AccountLanguagePreferenceService;
+import com.ssams.account.application.AccountSettingsService;
 import com.ssams.account.domain.AppUser;
 import com.ssams.auth.config.SecurityConfig;
 import com.ssams.auth.security.SsamsPrincipal;
@@ -95,7 +95,7 @@ class ParentRecordWebIntegrationTest {
     LanguageSession languageSession;
 
     @MockitoBean
-    AccountLanguagePreferenceService languagePreferenceService;
+    AccountSettingsService languagePreferenceService;
 
     @MockitoBean
     ParentRecordService records;

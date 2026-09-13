@@ -1,6 +1,6 @@
 package com.ssams.schedule.web.parent;
 
-import com.ssams.account.application.AccountLanguagePreferenceService;
+import com.ssams.account.application.AccountSettingsService;
 import com.ssams.account.domain.AppUser;
 import com.ssams.auth.config.SecurityConfig;
 import com.ssams.auth.security.SsamsPrincipal;
@@ -105,7 +105,7 @@ class ParentScheduleWebIntegrationTest {
     LanguageSession languageSession;
 
     @MockitoBean
-    AccountLanguagePreferenceService accountLanguagePreferenceService;
+    AccountSettingsService accountLanguagePreferenceService;
 
     @MockitoBean
     ParentScheduleCalendarService calendarService;

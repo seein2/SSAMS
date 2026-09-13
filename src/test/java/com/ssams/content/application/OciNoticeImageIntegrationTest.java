@@ -58,6 +58,9 @@ class OciNoticeImageIntegrationTest {
     NoticeImageService imageService;
 
     @Autowired
+    NoticeImageCleanup imageCleanup;
+
+    @Autowired
     NoticeRepository noticeRepository;
 
     @Autowired
@@ -165,7 +168,7 @@ class OciNoticeImageIntegrationTest {
         assertThat(pendingKeys()).containsExactly(key);
         verify(client).listObjects(any(ListObjectsRequest.class));
         deletionDenied = false;
-        imageService.retryPendingDeletions();
+        imageCleanup.retryPendingDeletions();
 
         // then: 권한 오류를 객체 부재로 오인하지 않으며 복구 후 실제 객체와 삭제 대기를 제거
         assertThat(objects).isEmpty();

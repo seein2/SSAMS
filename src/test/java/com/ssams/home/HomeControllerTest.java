@@ -1,6 +1,6 @@
 package com.ssams.home;
 
-import com.ssams.account.application.AccountLanguagePreferenceService;
+import com.ssams.account.application.AccountSettingsService;
 import com.ssams.auth.config.SecurityConfig;
 import com.ssams.auth.web.RoleBasedAuthenticationSuccessHandler;
 import com.ssams.auth.web.SafeAccessDeniedHandler;
@@ -41,7 +41,7 @@ class HomeControllerTest {
 	LanguageSession languageSession;
 
 	@MockitoBean
-	AccountLanguagePreferenceService accountLanguagePreferenceService;
+	AccountSettingsService accountLanguagePreferenceService;
 
 	@Autowired
 	MockMvc mockMvc;

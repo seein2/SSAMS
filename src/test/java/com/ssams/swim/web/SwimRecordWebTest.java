@@ -1,6 +1,6 @@
 package com.ssams.swim.web;
 
-import com.ssams.account.application.AccountLanguagePreferenceService;
+import com.ssams.account.application.AccountSettingsService;
 import com.ssams.account.domain.AppUser;
 import com.ssams.auth.config.SecurityConfig;
 import com.ssams.auth.security.SsamsPrincipal;
@@ -82,7 +82,7 @@ class SwimRecordWebTest {
     @Autowired MockMvc mvc;
     @MockitoBean UserDetailsService users;
     @MockitoBean LanguageSession languageSession;
-    @MockitoBean AccountLanguagePreferenceService languagePreference;
+    @MockitoBean AccountSettingsService languagePreference;
     @MockitoBean SwimRecordService records;
 
     @BeforeEach
