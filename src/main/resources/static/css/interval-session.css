@@ -1,4 +1,13 @@
 /* Page layout, headings, panels and controls are shared with the record pages. */
+.interval-session-page {
+    /* 학생명·측정 기록·인원수는 일반 제목·본문·보조 글씨와 별도로 조정한다. */
+    --session-student-name-size: 0.95rem;
+    --session-card-student-name-size: 1.05rem;
+    --session-student-initial-size: 0.79rem;
+    --session-record-size: 0.95rem;
+    --session-participant-count-size: 0.79rem;
+    --session-history-participant-count-size: 0.95rem;
+}
 .session-workspace [hidden] { display: none !important; }
 .session-workspace svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 .session-steps { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; padding: 18px 22px; border: 1px solid var(--admin-border); border-radius: var(--radius-panel); background: var(--admin-surface); }
@@ -22,12 +31,13 @@
 .session-time-input input::-webkit-inner-spin-button { -webkit-appearance: none; }
 .session-unit-input:focus-within, .session-time-input:focus-within, .session-student-search:focus-within { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; }
 .session-unit-input input:focus, .session-time-input input:focus { outline: 0; }
-.session-count-badge { padding: 4px 8px; border-radius: var(--radius-control); color: var(--admin-primary); background: var(--admin-primary-soft); font-size: var(--font-size-caption); font-weight: 650; white-space: nowrap; }
+.session-count-badge { padding: 4px 8px; border-radius: var(--radius-control); color: var(--admin-primary); background: var(--admin-primary-soft); font-size: var(--session-participant-count-size); font-weight: 650; white-space: nowrap; }
 .session-roster { overflow-anchor: none; }
 .session-roster-group + .session-roster-group { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--admin-border); }
 .session-roster-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .session-roster-label h3 { margin: 0; font-size: var(--font-size-label); font-weight: 650; }
 .session-roster-label > span { color: var(--admin-muted); font-size: var(--font-size-caption); }
+.session-roster-label > .session-participant-count { font-size: var(--session-participant-count-size); }
 .session-roster-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .session-roster-empty { margin: 0; padding: 22px 12px; color: var(--admin-muted); font-size: var(--font-size-help); text-align: center; line-height: 1.65; }
 .session-student-search { display: flex; align-items: center; gap: 9px; padding-left: 12px; margin-bottom: 10px; border: 1px solid var(--app-control-border); border-radius: var(--radius-control); color: var(--admin-muted); background: var(--admin-surface); }
@@ -40,10 +50,10 @@
 .session-roster-row:not(.is-selected) { border-color: transparent; border-bottom-color: var(--admin-border); border-radius: 0; }
 .session-roster-row:not(.is-selected):hover { background: var(--admin-surface-soft); }
 .swim-record-page .session-student-select { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 38px; margin: 0; cursor: pointer; }
-.session-student-select > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.session-student-select > span:last-child { min-width: 0; font-size: var(--session-student-name-size); overflow-wrap: anywhere; }
 .swim-record-page .session-student-select input { flex: 0 0 20px; width: 20px; height: 20px; min-height: 20px; padding: 0; margin: 0; accent-color: var(--admin-primary); }
 .session-student-select small { display: block; margin-top: 3px; color: var(--admin-muted); font-size: var(--font-size-caption); font-weight: 400; }
-.session-avatar { display: grid; place-items: center; flex-shrink: 0; width: 35px; height: 35px; border-radius: var(--radius-control); color: var(--admin-primary-strong); background: var(--admin-primary-soft); font-size: var(--font-size-caption); font-weight: 700; }
+.session-avatar { display: grid; place-items: center; flex-shrink: 0; width: 35px; height: 35px; border-radius: var(--radius-control); color: var(--admin-primary-strong); background: var(--admin-primary-soft); font-size: var(--session-student-initial-size); font-weight: 700; }
 .session-avatar[data-color="1"], .session-avatar[data-color="5"] { color: var(--admin-inactive); background: var(--admin-inactive-soft); }
 .session-avatar[data-color="2"], .session-avatar[data-color="4"] { color: var(--admin-success); background: var(--admin-success-soft); }
 .session-avatar[data-color="3"] { color: var(--admin-warning); background: var(--admin-warning-soft); }
@@ -60,7 +70,7 @@
 .session-student-card.is-complete { border-top-color: var(--admin-success); }
 .session-card-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
 .session-card-heading > div { min-width: 0; }
-.session-card-heading h3 { margin: 0 0 3px; font-size: var(--font-size-section-title); overflow-wrap: anywhere; }
+.session-card-heading h3 { margin: 0 0 3px; font-size: var(--session-card-student-name-size); overflow-wrap: anywhere; }
 .session-card-heading small { color: var(--admin-muted); font-size: var(--font-size-caption); }
 .session-state-badge { flex-shrink: 0; margin-left: auto; padding: 4px 8px; border-radius: var(--radius-control); background: var(--admin-inactive-soft); color: var(--admin-inactive); font-size: var(--font-size-caption); font-weight: 650; white-space: nowrap; }
 .is-swimming .session-state-badge { color: var(--admin-primary); background: var(--admin-primary-soft); }
@@ -78,9 +88,9 @@
 .session-record-table { border-collapse: collapse; width: 100%; min-width: 620px; text-align: left; }
 .session-record-table th { padding: 12px 10px; background: var(--admin-surface-soft); color: var(--admin-muted); font-size: var(--font-size-caption); font-weight: 650; white-space: nowrap; }
 .session-record-table td { padding: 12px 8px; border-bottom: 1px solid var(--admin-border); white-space: nowrap; }
-.session-record-table tbody th { background: var(--admin-surface); color: var(--admin-text); font-size: var(--font-size-body); border-bottom: 1px solid var(--admin-border); }
-.session-average { font-weight: 650; font-variant-numeric: tabular-nums; }
-.session-record-cell { display: inline-block; padding: 7px 9px; border-radius: var(--radius-control); font-weight: 600; font-variant-numeric: tabular-nums; }
+.session-record-table tbody th { background: var(--admin-surface); color: var(--admin-text); font-size: var(--session-student-name-size); border-bottom: 1px solid var(--admin-border); }
+.session-average { font-size: var(--session-record-size); font-weight: 650; font-variant-numeric: tabular-nums; }
+.session-record-cell { display: inline-block; padding: 7px 9px; border-radius: var(--radius-control); font-size: var(--session-record-size); font-weight: 600; font-variant-numeric: tabular-nums; }
 .session-record-cell.is-dns, .session-record-cell.is-dnf { color: var(--admin-warning); background: var(--admin-warning-soft); }
 .session-record-empty { color: var(--admin-muted); padding-left: 9px; font-size: var(--font-size-caption); }
 .session-result-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 22px; }
@@ -92,6 +102,7 @@
 .session-history-filters .session-field { flex: 1 1 180px; max-width: 240px; }
 .session-history-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between; }
 .session-history-meta { display: flex; flex-wrap: wrap; gap: 12px; color: var(--admin-muted); line-height: 1.65; }
+.session-history-participant-count { font-size: var(--session-history-participant-count-size); }
 .session-history-empty { text-align: center; color: var(--admin-muted); }
 .session-result-heading-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .session-dialog { width: min(480px, calc(100% - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; padding: 22px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-border); border-radius: var(--radius-panel); }
@@ -113,7 +124,7 @@
     .session-student-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(104px, .9fr); gap: 3px 14px; padding: 12px 14px; }
     .session-card-heading { grid-column: 1 / -1; gap: 8px; margin-bottom: 7px; }
     .session-card-heading .session-avatar { width: 30px; height: 30px; }
-    .session-card-heading h3 { margin-bottom: 2px; font-size: var(--font-size-body); }
+    .session-card-heading h3 { margin-bottom: 2px; font-size: var(--session-student-name-size); }
     .session-current-label { grid-column: 1; grid-row: 2; align-self: end; margin: 0; }
     .session-clock { grid-column: 1; grid-row: 3; align-self: start; margin: 2px 0 0; font-size: clamp(26px, 8vw, 32px); }
     .session-card-actions { grid-column: 2; grid-row: 2 / 4; grid-template-columns: 1fr; gap: 5px; }

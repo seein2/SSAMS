@@ -1,19 +1,19 @@
 .admin-app-page {
-    /* 관리자 화면의 색상·타이포·크기 조정 지점 */
-    --admin-canvas: #f5f7fb;
-    --admin-surface: #ffffff;
-    --admin-surface-soft: #f7f9fc;
-    --admin-text: #172033;
-    --admin-muted: #667189;
-    --admin-border: #dde3ec;
+    /* 같은 기본 색상은 app.css를 참조하고, 관리자 전용 상태 색상은 유지한다. */
+    --admin-canvas: var(--app-canvas);
+    --admin-surface: var(--app-surface);
+    --admin-surface-soft: var(--app-surface-soft);
+    --admin-text: var(--app-text);
+    --admin-muted: var(--app-muted);
+    --admin-border: var(--app-border);
     --admin-control-hover-border: #b8c6da;
-    --admin-primary: #2563eb;
-    --admin-primary-strong: #1d4ed8;
-    --admin-primary-soft: #eaf1ff;
+    --admin-primary: var(--app-primary);
+    --admin-primary-strong: var(--app-primary-strong);
+    --admin-primary-soft: var(--app-primary-soft);
     --admin-danger: #a33140;
     --admin-danger-border: #d7a3aa;
     --admin-danger-soft: #fff0f1;
-    --admin-success: #17705a;
+    --admin-success: var(--app-success);
     --admin-success-border: #b9e5d4;
     --admin-success-soft: #e7f7f1;
     --admin-inactive: #687386;
@@ -24,20 +24,10 @@
     --admin-lesson-accent: var(--admin-primary);
     --admin-event-accent: #7c3aed;
     --admin-closure-accent: #c2414f;
-    --app-canvas: var(--admin-canvas);
-    --app-surface: var(--admin-surface);
-    --app-surface-soft: var(--admin-surface-soft);
-    --app-text: var(--admin-text);
-    --app-muted: var(--admin-muted);
-    --app-border: var(--admin-border);
     --app-control-hover-border: var(--admin-control-hover-border);
-    --app-primary: var(--admin-primary);
-    --app-primary-strong: var(--admin-primary-strong);
-    --app-primary-soft: var(--admin-primary-soft);
     --app-danger: var(--admin-danger);
     --app-danger-border: var(--admin-danger-border);
     --app-danger-soft: var(--admin-danger-soft);
-    --app-success: var(--admin-success);
     --app-success-soft: var(--admin-success-soft);
     --app-warning: var(--admin-warning);
     --app-warning-soft: var(--admin-warning-soft);
@@ -163,6 +153,25 @@
     background: var(--admin-surface);
 }
 
+/* 학생·일정·공지 입력에서 공유하는 선택 카드. 높이와 오류 상태는 화면별로 둔다. */
+.admin-app-page .choice-card {
+    margin: 0;
+    border-color: var(--app-control-border);
+    color: var(--admin-text);
+    background: var(--admin-surface);
+    font-weight: 600;
+}
+
+.admin-app-page .choice-card:has(input:checked) {
+    border-color: var(--admin-primary);
+    color: var(--admin-primary-strong);
+    background: var(--admin-primary-soft);
+}
+
+.admin-app-page .choice-card input {
+    accent-color: var(--admin-primary);
+}
+
 .admin-app-page [aria-invalid="true"] {
     border-color: var(--admin-danger);
     background: var(--admin-danger-soft);
@@ -245,14 +254,6 @@
     align-items: start;
     gap: 16px;
     margin-top: var(--space-section);
-}
-
-.admin-dashboard-card {
-    min-width: 0;
-    padding: 22px;
-    border: 1px solid var(--admin-border);
-    border-radius: var(--radius-panel);
-    background: var(--admin-surface);
 }
 
 .admin-dashboard-card h2 {

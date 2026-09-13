@@ -164,20 +164,8 @@
 
 .admin-notice-page .choice-card {
     min-height: 50px;
-    margin: 0;
-    border-color: var(--app-control-border);
-    color: var(--admin-text);
-    background: var(--admin-surface);
-    font-weight: 600;
 }
 
-.admin-notice-page .choice-card:has(input:checked) {
-    border-color: var(--admin-primary);
-    color: var(--admin-primary-strong);
-    background: var(--admin-primary-soft);
-}
-
-.admin-notice-page .choice-card input,
 .admin-notice-page .notice-target-option input {
     accent-color: var(--admin-primary);
 }

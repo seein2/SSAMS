@@ -36,7 +36,7 @@
                     <div class="session-history-meta">
                         <span th:text="${result.config.stroke + ' · ' + result.config.distance + ' m'}">자유형 · 50 m</span>
                         <span th:text="${sessionIntervals[result.id] + ' × ' + result.config.repetitions + '회'}">1:30 × 6회</span>
-                        <span th:text="${result.studentCount + '명'}">5명</span>
+                        <span class="session-history-participant-count" th:text="${result.studentCount + '명'}">5명</span>
                     </div>
                 </div>
                 <a class="button secondary" th:href="@{/records/interval/{id}(id=${result.id})}"
