@@ -12,6 +12,9 @@
     const filterForm = document.querySelector('[data-record-filters]');
     const filterInputs = filterForm ? Array.from(filterForm.querySelectorAll('input[name], select[name]')) : [];
     const loadError = document.querySelector('[data-record-load-error]');
+    const studentSearch = document.querySelector('[data-record-student-search]');
+    const studentSearchInput = studentSearch?.querySelector('input');
+    const studentSearchCount = studentSearch?.querySelector('[data-record-student-count]');
     let appliedFilters = filterInputs.map(input => input.value);
     let loading = false;
     let latestRequest = 0;
@@ -25,6 +28,20 @@
         dirty = form.dataset.submitFailed === 'true' || (batch
             ? rows.some(row => row.querySelector('[data-record-time]').value !== (row.dataset.initialTime || ''))
             : editInputs.some((input, index) => input.value !== editInitial[index]));
+    };
+
+    const filterStudents = () => {
+        if (!studentSearch) return;
+        const query = studentSearchInput.value.trim().toLowerCase();
+        let matches = 0;
+        rows.forEach(row => {
+            row.hidden = !row.querySelector('legend').textContent.toLowerCase().includes(query);
+            if (!row.hidden) matches++;
+        });
+        studentSearch.hidden = rows.length === 0;
+        studentSearchCount.textContent = studentSearchCount.dataset.countMessage
+            .replace('{0}', String(matches)).replace('{1}', String(rows.length))
+            + (matches === 0 ? ` ${studentSearchCount.dataset.emptyMessage}` : '');
     };
 
     const hasRecord = row => {
@@ -53,6 +70,7 @@
         filterInputs.forEach(input => {
             input.disabled = pending || submitting;
         });
+        if (studentSearchInput) studentSearchInput.disabled = pending || submitting;
     };
 
     const showFeedback = (row, message, state) => {
@@ -259,6 +277,7 @@
             batch = form = nextForm;
             rows = Array.from(batch.querySelectorAll('[data-record-row]'));
             rowActionButtons = Array.from(batch.querySelectorAll('[data-record-edit], [data-record-delete]'));
+            filterStudents();
             appliedFilters = values;
             url.searchParams.delete('fragment');
             document.querySelectorAll('.language-switcher input[name="returnTo"]').forEach(input => {
@@ -297,6 +316,7 @@
         event.preventDefault();
         reloadRegister();
     });
+    studentSearchInput?.addEventListener('input', filterStudents);
     window.addEventListener('beforeunload', event => {
         if ((dirty || inlineRow) && !submitting) {
             event.preventDefault();
@@ -310,8 +330,10 @@
         if (inlineRow) finishInline(inlineRow);
         submitting = false;
         updateControls();
+        filterStudents();
         synchronize();
     });
     updateControls();
+    filterStudents();
     synchronize();
 })();
