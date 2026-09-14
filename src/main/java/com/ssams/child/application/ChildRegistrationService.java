@@ -64,61 +64,34 @@ public class ChildRegistrationService {
 
     @Transactional
     public ChildRegistrationResult register(ChildRegistrationCommand command) {
-        ChildRegistrationCommand requiredCommand = Objects.requireNonNull(
-                command,
-                "command must not be null"
-        );
-        validateCommand(requiredCommand);
+        Objects.requireNonNull(command, "command must not be null");
+        validateCommand(command);
 
         ChildStatus childStatus = Objects.requireNonNullElse(
-                requiredCommand.childStatus(),
+                command.childStatus(),
                 ChildStatus.ACTIVE
         );
         SwimLevel swimLevel = Objects.requireNonNullElse(
-                requiredCommand.swimLevel(),
+                command.swimLevel(),
                 SwimLevel.UNASSESSED
         );
 
-        if (requiredCommand.parentMode() == ParentSelectionMode.EXISTING) {
-            return registerWithExistingParent(requiredCommand, childStatus, swimLevel);
+        AppUser parent;
+        IssuedInvitation issuedInvitation = null;
+        if (command.parentMode() == ParentSelectionMode.EXISTING) {
+            parent = appUserRepository.findByIdForUpdate(command.existingParentId())
+                    .filter(AppUser::isEligibleRepresentativeParent)
+                    .orElseThrow(InvalidRepresentativeParentException::new);
+        } else {
+            issuedInvitation = parentInvitationService.createInvitedParentAndIssue(
+                    command.newParentName(),
+                    command.newParentPhone(),
+                    command.newParentEmail()
+            );
+            parent = appUserRepository.findById(issuedInvitation.getParentId())
+                    .filter(AppUser::isEligibleRepresentativeParent)
+                    .orElseThrow(InvalidRepresentativeParentException::new);
         }
-        return registerWithNewParent(requiredCommand, childStatus, swimLevel);
-    }
-
-    private ChildRegistrationResult registerWithExistingParent(
-            ChildRegistrationCommand command,
-            ChildStatus childStatus,
-            SwimLevel swimLevel
-    ) {
-        AppUser parent = appUserRepository.findByIdForUpdate(command.existingParentId())
-                .filter(AppUser::isEligibleRepresentativeParent)
-                .orElseThrow(InvalidRepresentativeParentException::new);
-
-        Child child = childRepository.saveAndFlush(
-                Child.create(parent, command.childName(), childStatus, swimLevel)
-        );
-        return new ChildRegistrationResult(
-                child.getId(),
-                child.getName(),
-                parent.getId(),
-                parent.getName(),
-                null
-        );
-    }
-
-    private ChildRegistrationResult registerWithNewParent(
-            ChildRegistrationCommand command,
-            ChildStatus childStatus,
-            SwimLevel swimLevel
-    ) {
-        IssuedInvitation issuedInvitation = parentInvitationService.createInvitedParentAndIssue(
-                command.newParentName(),
-                command.newParentPhone(),
-                command.newParentEmail()
-        );
-        AppUser parent = appUserRepository.findById(issuedInvitation.getParentId())
-                .filter(AppUser::isEligibleRepresentativeParent)
-                .orElseThrow(InvalidRepresentativeParentException::new);
 
         Child child = childRepository.saveAndFlush(
                 Child.create(parent, command.childName(), childStatus, swimLevel)

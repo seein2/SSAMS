@@ -1,6 +1,6 @@
 package com.ssams.auth.web;
 
-import com.ssams.account.application.AccountLanguagePreferenceService;
+import com.ssams.account.application.AccountSettingsService;
 import com.ssams.auth.security.SsamsPrincipal;
 import com.ssams.global.i18n.LanguageSession;
 import com.ssams.global.i18n.SupportedLanguage;
@@ -21,11 +21,11 @@ public final class RoleBasedAuthenticationSuccessHandler implements Authenticati
 
 	private final RedirectStrategy redirectStrategy = new DefaultRedirectStrategy();
 	private final LanguageSession languageSession;
-	private final AccountLanguagePreferenceService preferenceService;
+	private final AccountSettingsService preferenceService;
 
 	public RoleBasedAuthenticationSuccessHandler(
 		LanguageSession languageSession,
-		AccountLanguagePreferenceService preferenceService
+		AccountSettingsService preferenceService
 	) {
 		this.languageSession = languageSession;
 		this.preferenceService = preferenceService;

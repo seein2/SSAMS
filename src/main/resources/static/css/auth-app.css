@@ -3,8 +3,8 @@
     --auth-card-width: 440px;
     --auth-title-size: 1.7rem;
     min-height: 100vh;
-    color: var(--app-text, #172033);
-    background: var(--app-canvas, #f5f7fb);
+    color: var(--app-text);
+    background: var(--app-canvas);
 }
 
 .auth-invitation-account-page {
@@ -13,8 +13,8 @@
 
 .auth-app-page .site-header {
     min-height: var(--site-header-height);
-    border-bottom-color: var(--app-border, #dde3ec);
-    background: var(--app-surface, #ffffff);
+    border-bottom-color: var(--app-border);
+    background: var(--app-surface);
     box-shadow: none;
     backdrop-filter: none;
 }
@@ -36,8 +36,8 @@
     padding: 0;
     overflow: hidden;
     border-color: var(--app-control-border);
-    border-radius: var(--app-radius-control, 10px);
-    background: var(--app-surface, #ffffff);
+    border-radius: var(--radius-control);
+    background: var(--app-surface);
 }
 
 .auth-app-page .language-switcher-options form {
@@ -49,25 +49,25 @@
 }
 
 .auth-app-page .language-option {
-    min-width: var(--app-control-height, 44px);
-    min-height: var(--app-control-height, 44px);
+    min-width: var(--control-target-size);
+    min-height: var(--control-target-size);
     display: block;
     padding: 6px 9px;
     border-radius: 0;
-    color: var(--app-muted, #667189);
-    background: var(--app-surface, #ffffff);
+    color: var(--app-muted);
+    background: var(--app-surface);
     font-size: 0.76rem;
     font-weight: 600;
 }
 
 .auth-app-page .language-option:hover:not(.is-active) {
-    color: var(--app-primary-strong, #1d4ed8);
-    background: var(--app-primary-soft, #eaf1ff);
+    color: var(--app-primary-strong);
+    background: var(--app-primary-soft);
 }
 
 .auth-app-page .language-option.is-active {
-    color: var(--app-surface, #ffffff);
-    background: var(--app-primary, #2563eb);
+    color: var(--app-surface);
+    background: var(--app-primary);
 }
 
 .auth-app-page .auth-page-shell {
@@ -77,23 +77,23 @@
     display: grid;
     place-items: center;
     padding: clamp(32px, 6vh, 64px) 24px;
-    background: var(--app-canvas, #f5f7fb);
+    background: var(--app-canvas);
 }
 
 .auth-app-page .auth-surface {
     width: min(100%, var(--auth-card-width));
     padding: 36px 38px;
     overflow: visible;
-    border: 1px solid var(--app-border, #dde3ec);
-    border-radius: var(--app-radius-card, 14px);
-    color: var(--app-text, #172033);
-    background: var(--app-surface, #ffffff);
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-panel);
+    color: var(--app-text);
+    background: var(--app-surface);
     box-shadow: 0 18px 48px rgba(23, 32, 51, 0.08);
 }
 
 .auth-app-page .auth-surface h1 {
     margin: 0;
-    color: var(--app-text, #172033);
+    color: var(--app-text);
     font-size: var(--auth-title-size);
     font-weight: 700;
     line-height: 1.25;
@@ -113,38 +113,38 @@
 
 .auth-app-page .auth-field label {
     margin: 0;
-    color: var(--app-text, #172033);
-    font-size: var(--font-size-label, 0.9rem);
+    color: var(--app-text);
+    font-size: var(--font-size-label);
     font-weight: 600;
 }
 
 .auth-app-page .auth-field input {
     width: 100%;
-    min-height: var(--app-control-height, 44px);
+    min-height: var(--control-target-size);
     padding: 10px 12px;
     border: 1px solid var(--app-control-border);
-    border-radius: var(--app-radius-control, 10px);
-    color: var(--app-text, #172033);
-    background: var(--app-surface, #ffffff);
+    border-radius: var(--radius-control);
+    color: var(--app-text);
+    background: var(--app-surface);
 }
 
 .auth-app-page .auth-field input:hover:not(:disabled) {
-    border-color: var(--app-muted, #667189);
+    border-color: var(--app-muted);
 }
 
 .auth-app-page .auth-field input:focus,
 .auth-app-page .auth-field input:focus-visible {
-    border-color: var(--app-primary, #2563eb);
+    border-color: var(--app-primary);
 }
 
 .auth-app-page .auth-field input:focus-visible {
-    outline: 3px solid var(--app-primary, #2563eb);
+    outline: 3px solid var(--app-primary);
     outline-offset: 1px;
 }
 
 .auth-app-page .auth-field [aria-invalid="true"] {
-    border-color: var(--app-danger, #b42335);
-    background: var(--app-danger-soft, #fff1f2);
+    border-color: var(--app-danger);
+    background: var(--app-danger-soft);
 }
 
 .auth-app-page .field-help,
@@ -152,20 +152,20 @@
 .auth-app-page .field-success,
 .auth-app-page .password-match-status {
     margin: 0;
-    font-size: var(--font-size-help, 0.86rem);
+    font-size: var(--font-size-help);
     line-height: 1.45;
 }
 
 .auth-app-page .field-help {
-    color: var(--app-muted, #667189);
+    color: var(--app-muted);
 }
 
 .auth-app-page .field-error {
-    color: var(--app-danger, #b42335);
+    color: var(--app-danger);
 }
 
 .auth-app-page .field-success {
-    color: var(--app-success, #17705a);
+    color: var(--app-success);
 }
 
 .auth-app-page .password-match-status:empty {
@@ -178,30 +178,30 @@
 }
 
 .auth-app-page .auth-surface .button {
-    min-height: var(--app-control-height, 44px);
+    min-height: var(--control-target-size);
     padding: 10px 16px;
-    border-radius: var(--app-radius-control, 10px);
-    font-size: var(--font-size-button, 1rem);
+    border-radius: var(--radius-control);
+    font-size: var(--font-size-button);
     font-weight: 600;
 }
 
 .auth-app-page .auth-surface .button.primary {
-    color: var(--app-surface, #ffffff);
-    background: var(--app-primary, #2563eb);
+    color: var(--app-surface);
+    background: var(--app-primary);
 }
 
 .auth-app-page .auth-surface .button.primary:hover {
-    background: var(--app-primary-strong, #1d4ed8);
+    background: var(--app-primary-strong);
 }
 
 .auth-app-page .auth-surface .button.secondary {
-    color: var(--app-primary-strong, #1d4ed8);
-    background: var(--app-surface, #ffffff);
+    color: var(--app-primary-strong);
+    background: var(--app-surface);
 }
 
 .auth-app-page .auth-surface .button.secondary:hover {
-    border-color: var(--app-primary, #2563eb);
-    background: var(--app-primary-soft, #eaf1ff);
+    border-color: var(--app-primary);
+    background: var(--app-primary-soft);
 }
 
 .auth-app-page .auth-surface .button.full {
@@ -213,34 +213,34 @@
     margin-top: 20px;
     padding: 11px 12px;
     border: 1px solid transparent;
-    border-radius: var(--app-radius-control, 10px);
+    border-radius: var(--radius-control);
     box-shadow: none;
-    font-size: var(--font-size-label, 0.9rem);
+    font-size: var(--font-size-label);
 }
 
 .auth-app-page .auth-surface .alert.error {
-    border-color: var(--app-danger, #b42335);
-    color: var(--app-danger, #b42335);
-    background: var(--app-danger-soft, #fff1f2);
+    border-color: var(--app-danger);
+    color: var(--app-danger);
+    background: var(--app-danger-soft);
 }
 
 .auth-app-page .auth-surface .alert.success {
-    border-color: var(--app-success, #17705a);
-    color: var(--app-success, #17705a);
-    background: var(--app-success-soft, #e7f7f1);
+    border-color: var(--app-success);
+    color: var(--app-success);
+    background: var(--app-success-soft);
 }
 
 .auth-app-page .auth-alternative {
     margin-top: 24px;
     padding-top: 20px;
-    border-top: 1px solid var(--app-border, #dde3ec);
+    border-top: 1px solid var(--app-border);
     text-align: center;
 }
 
 .auth-app-page .auth-alternative p {
     margin: 0 0 10px;
-    color: var(--app-muted, #667189);
-    font-size: var(--font-size-help, 0.86rem);
+    color: var(--app-muted);
+    font-size: var(--font-size-help);
 }
 
 .auth-app-page .auth-alternative .button.full {
@@ -252,7 +252,7 @@
     justify-content: center;
     margin-top: 18px;
     padding-top: 18px;
-    border-top: 1px solid var(--app-border, #dde3ec);
+    border-top: 1px solid var(--app-border);
 }
 
 .auth-app-page .auth-surface > .actions form,
@@ -277,7 +277,7 @@
 
     .auth-app-page .language-option {
         min-width: 40px;
-        min-height: var(--app-control-height, 44px);
+        min-height: var(--control-target-size);
         padding-inline: 7px;
     }
 
@@ -288,7 +288,7 @@
 
     .auth-app-page .auth-surface {
         padding: 26px 20px;
-        border-radius: var(--app-radius-card, 14px);
+        border-radius: var(--radius-panel);
         box-shadow: none;
     }
 

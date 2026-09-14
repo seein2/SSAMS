@@ -131,21 +131,6 @@
 
 .admin-schedule-page .choice-card {
     min-height: 50px;
-    margin: 0;
-    border-color: var(--app-control-border);
-    color: var(--admin-text);
-    background: var(--admin-surface);
-    font-weight: 600;
-}
-
-.admin-schedule-page .choice-card:has(input:checked) {
-    border-color: var(--admin-primary);
-    color: var(--admin-primary-strong);
-    background: var(--admin-primary-soft);
-}
-
-.admin-schedule-page .choice-card input {
-    accent-color: var(--admin-primary);
 }
 
 .admin-schedule-page .schedule-form + .submit-status {

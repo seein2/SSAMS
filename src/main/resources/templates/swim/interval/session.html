@@ -18,14 +18,18 @@
             <div>
                 <h1 id="session-heading">레인 인터벌</h1>
             </div>
+            <div class="session-toolbar-actions" id="session-live-actions" hidden>
+                <button type="button" class="button secondary" id="back-to-setup">설정으로</button>
+                <button type="button" class="button danger" id="finish-session">세션 종료</button>
+            </div>
         </header>
 
         <nav class="session-steps" aria-label="세션 진행 단계">
-            <button type="button" data-step="setup" aria-current="step"><span>01</span> 세션 설정</button>
+            <button type="button" data-step="setup" aria-current="step"><span>01</span> 설정</button>
             <span class="session-step-line" aria-hidden="true"></span>
-            <button type="button" data-step="live" disabled><span>02</span> 인터벌 진행</button>
+            <button type="button" data-step="live" disabled><span>02</span> 진행</button>
             <span class="session-step-line" aria-hidden="true"></span>
-            <button type="button" data-step="results" disabled><span>03</span> 결과 확인</button>
+            <button type="button" data-step="results" disabled><span>03</span> 결과</button>
         </nav>
 
         <noscript><p class="alert error">인터벌 타이머를 사용하려면 JavaScript를 활성화해 주세요.</p></noscript>
@@ -60,7 +64,7 @@
                                 <p id="selected-empty" class="session-roster-empty" hidden>아래 목록에서 참여할 학생을 선택해 주세요.</p>
                             </div>
                             <div class="session-roster-group">
-                                <div class="session-roster-label"><h3>학생 목록</h3><span id="available-count">0명</span></div>
+                                <div class="session-roster-label"><h3>학생 목록</h3><span id="available-count" class="session-participant-count">0명</span></div>
                                 <label for="student-search" class="visually-hidden">학생 이름 검색</label>
                                 <div class="session-student-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="student-search" type="search" placeholder="학생 이름 검색" autocomplete="off"></div>
                                 <div class="session-available-scroll" role="region" aria-label="참여할 학생 목록" tabindex="0">
@@ -78,7 +82,7 @@
         </section>
 
         <section id="live-view" aria-label="인터벌 진행" hidden>
-            <div class="session-live-toolbar"><h2>학생별 타이머</h2><div class="session-toolbar-actions"><button type="button" class="button secondary" id="back-to-setup">설정으로</button><button type="button" class="button danger" id="finish-session">세션 종료</button></div></div>
+            <h2 class="visually-hidden">학생별 타이머</h2>
             <div id="live-cards" class="session-live-cards"></div>
             <section class="swim-panel session-records-panel"><div class="swim-section-heading"><h2>회차별 기록</h2></div><div id="live-records" class="session-table-scroll" tabindex="0" role="region" aria-label="진행 중 회차 기록"></div></section>
         </section>

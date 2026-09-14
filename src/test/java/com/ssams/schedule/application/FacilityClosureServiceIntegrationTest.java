@@ -80,7 +80,7 @@ class FacilityClosureServiceIntegrationTest {
 
         // then: 중복을 제외한 세 날짜에 정규화한 공통 사유의 ACTIVE CUSTOM만 저장
         assertThat(created).isEqualTo(3);
-        assertThat(facilityClosureService.findActiveCustomBetween(first, third))
+        assertThat(facilityClosureService.findActiveBetween(first, third))
                 .extracting(ActiveClosure::closureDate)
                 .containsExactly(first, second, third);
         assertThat(closureRepository.findAll()).hasSize(3).allSatisfy(closure -> {
@@ -299,35 +299,6 @@ class FacilityClosureServiceIntegrationTest {
         assertThat(locked).isEqualTo(onDate);
         assertThat(onDate).extracting(ActiveClosure::source)
                 .containsExactly(FacilityClosure.Source.CUSTOM, FacilityClosure.Source.OFFICIAL);
-    }
-
-    @Test
-    void customRangeQueryExcludesOfficialAndInactiveClosures() {
-        // given: 같은 달에 ACTIVE 자체 휴관·공식 공휴일과 INACTIVE 자체 휴관이 함께 저장됨
-        LocalDate customDate = LocalDate.of(2026, 10, 10);
-        long customId = createCustom(customDate, "시설 점검");
-        closureRepository.save(FacilityClosure.createOfficial(
-                customDate.plusDays(1),
-                "공식 공휴일",
-                NOW
-        ));
-        long inactiveId = createCustom(
-                customDate.plusDays(2),
-                "취소된 점검"
-        );
-        facilityClosureService.deactivateCustom(inactiveId);
-
-        // when: 전용 관리 화면이 표시할 월 범위의 ACTIVE 자체 휴관만 조회
-        List<ActiveClosure> customClosures = facilityClosureService.findActiveCustomBetween(
-                LocalDate.of(2026, 10, 1),
-                LocalDate.of(2026, 10, 31)
-        );
-
-        // then: 수정 가능한 ACTIVE 자체 휴관만 날짜순으로 반환
-        assertThat(customClosures).extracting(ActiveClosure::id)
-                .containsExactly(customId);
-        assertThat(customClosures).extracting(ActiveClosure::source)
-                .containsOnly(FacilityClosure.Source.CUSTOM);
     }
 
     @Test

@@ -98,7 +98,7 @@ public class AdminNoticeService {
     @Transactional
     public long create(long actorId, NoticeCommand command, NoticeImageCommand images) {
         requireActiveAdmin(actorId);
-        ValidatedCommand input = validate(command);
+        NoticeCommand input = validate(command);
         requireCreatableTargets(input);
         try {
             Notice notice = Notice.publish(
@@ -133,7 +133,7 @@ public class AdminNoticeService {
     ) {
         requireActiveAdmin(actorId);
         requireVersion(expectedVersion);
-        ValidatedCommand input = validate(command);
+        NoticeCommand input = validate(command);
         Notice notice = lockCurrent(noticeId, expectedVersion);
         Set<Long> existingTargets = notice.getTargetChildIds();
         requireUpdatableTargets(existingTargets, input);
@@ -188,7 +188,7 @@ public class AdminNoticeService {
         }
     }
 
-    private void requireCreatableTargets(ValidatedCommand input) {
+    private void requireCreatableTargets(NoticeCommand input) {
         if (input.audience() == Notice.Audience.ALL) {
             return;
         }
@@ -197,7 +197,7 @@ public class AdminNoticeService {
 
     private void requireUpdatableTargets(
             Set<Long> existingTargets,
-            ValidatedCommand input
+            NoticeCommand input
     ) {
         if (input.audience() == Notice.Audience.ALL) {
             return;
@@ -240,7 +240,7 @@ public class AdminNoticeService {
     private static void requireExpansionConfirmation(
             Notice notice,
             Set<Long> existingTargets,
-            ValidatedCommand input
+            NoticeCommand input
     ) {
         boolean expandsToAll = notice.getAudience() == Notice.Audience.SELECTED_CHILDREN
                 && input.audience() == Notice.Audience.ALL;
@@ -252,7 +252,7 @@ public class AdminNoticeService {
         }
     }
 
-    private static ValidatedCommand validate(NoticeCommand command) {
+    private static NoticeCommand validate(NoticeCommand command) {
         if (command == null
                 || command.audience() == null
                 || command.targetChildIds() == null) {
@@ -270,7 +270,7 @@ public class AdminNoticeService {
                 && targetIds.isEmpty()) {
             throw new NoticeValidationException(INVALID_TARGETS);
         }
-        return new ValidatedCommand(
+        return new NoticeCommand(
                 title,
                 body == null || body.isBlank() ? null : body,
                 command.audience(),
@@ -336,15 +336,6 @@ public class AdminNoticeService {
         if (page < 0 || page > MAX_PAGE) {
             throw new NoticeValidationException(INVALID_PAGE);
         }
-    }
-
-    private record ValidatedCommand(
-            String title,
-            String body,
-            Notice.Audience audience,
-            List<Long> targetChildIds,
-            boolean expansionConfirmed
-    ) {
     }
 
     public record NoticePublished(long noticeId) {

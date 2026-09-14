@@ -1,6 +1,6 @@
 package com.ssams.schedule.web.admin;
 
-import com.ssams.account.application.AccountLanguagePreferenceService;
+import com.ssams.account.application.AccountSettingsService;
 import com.ssams.auth.config.SecurityConfig;
 import com.ssams.auth.web.RoleBasedAuthenticationSuccessHandler;
 import com.ssams.auth.web.SafeAccessDeniedHandler;
@@ -94,7 +94,7 @@ class AdminFacilityClosureWebIntegrationTest {
     LanguageSession languageSession;
 
     @MockitoBean
-    AccountLanguagePreferenceService accountLanguagePreferenceService;
+    AccountSettingsService accountLanguagePreferenceService;
 
     @MockitoBean
     FacilityClosureService closureService;

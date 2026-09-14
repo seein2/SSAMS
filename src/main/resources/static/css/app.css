@@ -34,10 +34,6 @@
     --radius-panel: 14px;
     --space-section: 24px;
     --button-inline-padding: 18px;
-    --app-control-height: var(--control-target-size);
-    --app-control-height-compact: var(--control-compact-size);
-    --app-radius-control: var(--radius-control);
-    --app-radius-card: var(--radius-panel);
     --focus-ring-color: #102a43;
     --site-header-height: 72px;
     --mobile-navigation-height: 68px;
@@ -160,18 +156,11 @@ textarea {
     font-size: 0.9rem;
     font-weight: 750;
     white-space: nowrap;
-}
-
-.app-navigation > a {
     color: var(--app-muted);
     text-decoration: none;
 }
 
-.app-navigation > a:hover {
-    color: var(--app-primary-strong);
-    background: var(--app-primary-soft);
-}
-
+.app-navigation > a:hover,
 .app-navigation > a.is-active {
     color: var(--app-primary-strong);
     background: var(--app-primary-soft);
@@ -420,10 +409,7 @@ textarea:focus-visible {
     font-weight: 800;
 }
 
-[data-parent-mode-panel][hidden] {
-    display: none;
-}
-
+[data-parent-mode-panel][hidden],
 [data-target-scope-panel][hidden] {
     display: none;
 }
@@ -463,10 +449,7 @@ textarea:focus-visible {
     font-weight: 500;
 }
 
-.alert p {
-    margin: 0;
-}
-
+.alert p,
 .field-error p {
     margin: 0;
 }
@@ -610,6 +593,8 @@ textarea:focus-visible {
 }
 
 .child-selector {
+    /* 자녀 이름은 일반 본문 크기를 변경해도 유지한다. */
+    --child-selector-name-size: 0.95rem;
     margin-top: 28px;
 }
 
@@ -636,6 +621,7 @@ textarea:focus-visible {
     padding: 10px 14px;
     border: 1px solid var(--app-control-border);
     border-radius: 999px;
+    font-size: var(--child-selector-name-size);
     font-weight: 700;
 }
 
@@ -810,9 +796,6 @@ textarea:focus-visible {
 
     .form-section {
         padding: 16px;
-    }
-
-    .form-section {
         padding-inline: 10px;
     }
 
@@ -821,19 +804,13 @@ textarea:focus-visible {
 /* 관리자와 학부모 화면이 공유하는 기본 UI. 역할별 메뉴 배치는 별도로 둔다. */
 .admin-app-page,
 .parent-app-page {
+    /* 공통 기본값과 실제로 다른 값만 재정의한다. */
     --font-size-page-title: clamp(1.65rem, 3vw, 2rem);
-    --font-size-section-title: 1.05rem;
     --font-size-body: 0.95rem;
     --font-size-label: 0.88rem;
-    --font-size-help: 0.86rem;
     --font-size-caption: 0.79rem;
-    --font-size-button: 1rem;
-    --control-target-size: 44px;
     --control-compact-size: 38px;
-    --radius-control: 10px;
     --radius-panel: 12px;
-    --space-section: 24px;
-    --button-inline-padding: 18px;
     --focus-ring-color: #1748a8;
     --site-header-height: 64px;
 }
@@ -960,7 +937,10 @@ textarea:focus-visible {
     overflow-wrap: anywhere;
 }
 
-.app-panel {
+/* 패널의 기본 표면을 공유하고, 모바일 여백은 각 화면에서 유지한다. */
+.app-panel,
+.admin-dashboard-card,
+.swim-panel {
     min-width: 0;
     padding: 22px;
     border: 1px solid var(--app-border);

@@ -71,7 +71,7 @@ public class NoticeImageService {
         List<String> finalOrder = List.copyOf(order);
         List<String> createdKeys = new ArrayList<>();
         List<String> removedKeys = existing.stream()
-                .filter(image -> !commandContains(finalOrder, image))
+                .filter(image -> !finalOrder.contains("existing:" + image.getId()))
                 .map(NoticeImage::getStorageKey).toList();
         trackFiles(createdKeys, removedKeys);
 
@@ -125,18 +125,10 @@ public class NoticeImageService {
         return new ImageFile(storage.read(image.getStorageKey()), image.getFormat());
     }
 
-    public void retryPendingDeletions() {
-        cleanup.retryPendingDeletions();
-    }
-
     public static List<ImageSummary> summaries(Notice notice) {
         return notice.getImages().stream().map(image -> new ImageSummary(
                 image.getId(), image.getWidth(), image.getHeight()
         )).toList();
-    }
-
-    private static boolean commandContains(List<String> order, NoticeImage image) {
-        return order.contains("existing:" + image.getId());
     }
 
     private static void validateOrder(List<String> order, Map<String, NoticeImage> existing, int uploadCount) {

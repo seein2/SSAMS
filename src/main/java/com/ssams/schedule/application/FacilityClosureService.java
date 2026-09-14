@@ -114,16 +114,6 @@ public class FacilityClosureService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
-    public List<ActiveClosure> findActiveCustomBetween(
-            LocalDate fromInclusive,
-            LocalDate toInclusive
-    ) {
-        return findActiveBetween(fromInclusive, toInclusive).stream()
-                .filter(closure -> closure.source() == FacilityClosure.Source.CUSTOM)
-                .toList();
-    }
-
     @Transactional
     public List<ActiveClosure> findActiveOnForUpdate(LocalDate closureDate) {
         LocalDate requiredDate = requireDate(closureDate);

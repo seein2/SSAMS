@@ -13,12 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Month;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 @Service
 public class OfficialHolidaySyncWriter {
@@ -53,7 +50,7 @@ public class OfficialHolidaySyncWriter {
             throw new IllegalArgumentException("complete holiday snapshot is required");
         }
 
-        Map<LocalDate, OfficialHoliday> incomingByDate = new HashMap<>();
+        Map<LocalDate, OfficialHoliday> incomingByDate = new LinkedHashMap<>();
         for (OfficialHoliday holiday : holidays) {
             if (holiday == null
                     || holiday.date() == null
@@ -70,27 +67,22 @@ public class OfficialHolidaySyncWriter {
                 firstDate,
                 lastDate
         );
-        Set<LocalDate> synchronizedDates = new HashSet<>();
         for (FacilityClosure closure : existing) {
-            OfficialHoliday holiday = incomingByDate.get(closure.getClosureDate());
+            OfficialHoliday holiday = incomingByDate.remove(closure.getClosureDate());
             if (holiday == null) {
                 closure.markOfficialMissing(syncedAt);
             } else {
                 closure.syncOfficial(holiday.name(), syncedAt);
-                synchronizedDates.add(holiday.date());
             }
         }
 
-        List<FacilityClosure> additions = new ArrayList<>();
-        for (OfficialHoliday holiday : holidays) {
-            if (!synchronizedDates.contains(holiday.date())) {
-                additions.add(FacilityClosure.createOfficial(
+        List<FacilityClosure> additions = incomingByDate.values().stream()
+                .map(holiday -> FacilityClosure.createOfficial(
                         holiday.date(),
                         holiday.name(),
                         syncedAt
-                ));
-            }
-        }
+                ))
+                .toList();
         closureRepository.saveAll(additions);
 
         HolidaySyncState state = syncStateRepository.findBySyncYearForUpdate(year)

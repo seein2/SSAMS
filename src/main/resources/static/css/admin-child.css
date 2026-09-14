@@ -1,4 +1,7 @@
 .admin-app-page {
+    /* 학생명·인원수는 일반 본문·라벨과 별도로 조정한다. */
+    --child-name-size: 0.95rem;
+    --child-count-size: 0.88rem;
     --swim-level-white: #ffffff;
     --swim-level-yellow: #f3c623;
     --swim-level-blue: #3478f6;
@@ -100,7 +103,7 @@
 .child-management-count {
     margin: var(--space-section) 0 10px;
     color: var(--admin-muted);
-    font-size: var(--font-size-label);
+    font-size: var(--child-count-size);
 }
 
 .admin-app-page .child-management-columns,
@@ -176,7 +179,7 @@
 .admin-app-page .child-summary-name {
     overflow: hidden;
     color: var(--admin-text);
-    font-size: var(--font-size-body);
+    font-size: var(--child-name-size);
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -336,27 +339,12 @@
 
 .admin-app-page .choice-card {
     min-height: 52px;
-    margin: 0;
-    border-color: var(--app-control-border);
-    color: var(--admin-text);
-    background: var(--admin-surface);
-    font-weight: 600;
-}
-
-.admin-app-page .choice-card:has(input:checked) {
-    border-color: var(--admin-primary);
-    color: var(--admin-primary-strong);
-    background: var(--admin-primary-soft);
 }
 
 .admin-app-page .choice-card:has(input[aria-invalid="true"]) {
     border-color: var(--admin-danger);
     color: var(--admin-danger);
     background: var(--admin-danger-soft);
-}
-
-.admin-app-page .choice-card input {
-    accent-color: var(--admin-primary);
 }
 
 .child-registration-parent-panel {

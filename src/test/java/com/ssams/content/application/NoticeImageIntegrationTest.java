@@ -60,7 +60,7 @@ class NoticeImageIntegrationTest {
     AdminNoticeService noticeService;
 
     @Autowired
-    NoticeImageService imageService;
+    NoticeImageCleanup imageCleanup;
 
     @MockitoSpyBean
     NoticeRepository noticeRepository;
@@ -203,7 +203,7 @@ class NoticeImageIntegrationTest {
         assertThat(jdbcTemplate.queryForList(
                 "SELECT storage_key FROM notice_image_deletion", String.class)).containsExactly(key);
         doCallRealMethod().when(storage).delete(key);
-        imageService.retryPendingDeletions();
+        imageCleanup.retryPendingDeletions();
 
         // then: 저장 반환값이 없었던 부분 파일도 추적하여 파일과 삭제 대기를 모두 제거
         assertNoNoticeOrImageFiles();
@@ -404,7 +404,7 @@ class NoticeImageIntegrationTest {
         assertThat(storedFiles()).containsExactly(key);
         assertThat(pendingDeletions()).isEqualTo(1);
         doCallRealMethod().when(storage).delete(key);
-        imageService.retryPendingDeletions();
+        imageCleanup.retryPendingDeletions();
 
         // then: 사용자에게 제거된 사진은 재노출하지 않고 재시도에서 파일과 대기 행을 제거
         assertThat(storedFiles()).isEmpty();

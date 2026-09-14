@@ -111,19 +111,6 @@ public class ParentScheduleCalendarService {
     }
 
     @Transactional(readOnly = true)
-    public List<CalendarEntry> findEntriesForChild(
-            Long parentId,
-            Long childId,
-            LocalDate fromDate,
-            LocalDate toDate
-    ) {
-        RecurringLessonOccurrenceService.requireRange(fromDate, toDate);
-        Instant now = clock.instant();
-        dashboardService.findDashboard(parentId, childId);
-        return findRangeSchedule(childId.longValue(), fromDate, toDate, now).entries();
-    }
-
-    @Transactional(readOnly = true)
     public NextSchedule findNext(Long parentId, Long childId) {
         Instant now = clock.instant();
         LocalDate today = now.atZone(BUSINESS_ZONE).toLocalDate();
@@ -138,7 +125,7 @@ public class ParentScheduleCalendarService {
                 .map(SortableEntry::event);
         CalendarEntry entry = Stream.concat(lessons, events)
                 .min(SortableEntry.ORDER)
-                .map(SortableEntry::toCalendarEntry)
+                .map(SortableEntry::entry)
                 .orElse(null);
         return new NextSchedule(today, entry);
     }
@@ -184,7 +171,7 @@ public class ParentScheduleCalendarService {
         entries.sort(SortableEntry.ORDER);
         return new RangeSchedule(
                 activeClosures,
-                entries.stream().map(SortableEntry::toCalendarEntry).toList()
+                entries.stream().map(SortableEntry::entry).toList()
         );
     }
 
@@ -388,20 +375,12 @@ public class ParentScheduleCalendarService {
         EVENT
     }
 
-    private record SortableEntry(
-            EntryKind kind,
-            String title,
-            LessonLabel lessonLabel,
-            LocalDate date,
-            LocalTime time,
-            long sourceId,
-            AttendanceState attendanceState
-    ) {
+    private record SortableEntry(CalendarEntry entry, long sourceId) {
 
         private static final Comparator<SortableEntry> ORDER = Comparator
-                .comparing(SortableEntry::date)
-                .thenComparing(SortableEntry::time)
-                .thenComparing(SortableEntry::kind)
+                .comparing((SortableEntry sortable) -> sortable.entry().date())
+                .thenComparing(sortable -> sortable.entry().time())
+                .thenComparing(sortable -> sortable.entry().kind())
                 .thenComparingLong(SortableEntry::sourceId);
 
         private static SortableEntry regular(
@@ -409,36 +388,29 @@ public class ParentScheduleCalendarService {
                 AttendanceState attendanceState
         ) {
             return new SortableEntry(
-                    EntryKind.REGULAR,
-                    null,
-                    new LessonLabel(occurrence.weekdays()),
-                    occurrence.lessonDate(),
-                    occurrence.startTime(),
-                    occurrence.lessonId(),
-                    attendanceState
+                    new CalendarEntry(
+                            EntryKind.REGULAR,
+                            null,
+                            new LessonLabel(occurrence.weekdays()),
+                            occurrence.lessonDate(),
+                            occurrence.startTime(),
+                            attendanceState
+                    ),
+                    occurrence.lessonId()
             );
         }
 
         private static SortableEntry event(ScheduleEventService.EventSummary event) {
             return new SortableEntry(
-                    EntryKind.EVENT,
-                    event.title(),
-                    null,
-                    event.eventDate(),
-                    event.startTime(),
-                    event.id(),
-                    null
-            );
-        }
-
-        private CalendarEntry toCalendarEntry() {
-            return new CalendarEntry(
-                    kind,
-                    title,
-                    lessonLabel,
-                    date,
-                    time,
-                    attendanceState
+                    new CalendarEntry(
+                            EntryKind.EVENT,
+                            event.title(),
+                            null,
+                            event.eventDate(),
+                            event.startTime(),
+                            null
+                    ),
+                    event.id()
             );
         }
     }

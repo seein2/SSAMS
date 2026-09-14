@@ -55,7 +55,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static com.ssams.schedule.application.ScheduleValidationException.Reason.INVALID_RULE;
 
 @Import({
         TestcontainersConfiguration.class,
@@ -250,12 +249,6 @@ class ParentScheduleCalendarServiceIntegrationTest {
                 child.getId(),
                 LocalDate.of(2026, 9, 22)
         );
-        List<CalendarEntry> reusableEntries = calendarService.findEntriesForChild(
-                parent.getId(),
-                child.getId(),
-                LocalDate.of(2026, 9, 1),
-                LocalDate.of(2026, 9, 30)
-        );
 
         // then: 휴관·예외 우선순위와 일정 유지 규칙을 적용하고 같은 시간은 수업·일정·ID 순서임
         assertThat(day(calendar, LocalDate.of(2026, 9, 6)).entries())
@@ -299,46 +292,6 @@ class ParentScheduleCalendarServiceIntegrationTest {
                         tuple("EVENT", "같은 시각 첫 일정"),
                         tuple("EVENT", "같은 시각 둘째 일정")
                 );
-        assertThat(reusableEntries).containsExactlyElementsOf(allEntries(calendar));
-        assertThat(entriesOn(reusableEntries, LocalDate.of(2026, 9, 29)))
-                .extracting(
-                        entry -> entry.kind().name(),
-                        CalendarEntry::title,
-                        CalendarEntry::lessonLabel,
-                        CalendarEntry::date,
-                        CalendarEntry::time
-                )
-                .containsExactly(
-                        tuple(
-                                "REGULAR",
-                                null,
-                                day(calendar, LocalDate.of(2026, 9, 29))
-                                        .entries().getFirst().lessonLabel(),
-                                LocalDate.of(2026, 9, 29),
-                                LocalTime.of(10, 0)
-                        ),
-                        tuple(
-                                "EVENT",
-                                "같은 시각 첫 일정",
-                                null,
-                                LocalDate.of(2026, 9, 29),
-                                LocalTime.of(10, 0)
-                        ),
-                        tuple(
-                                "EVENT",
-                                "같은 시각 둘째 일정",
-                                null,
-                                LocalDate.of(2026, 9, 29),
-                                LocalTime.of(10, 0)
-                        )
-                );
-        assertThat(entriesOn(reusableEntries, LocalDate.of(2026, 9, 22)))
-                .singleElement()
-                .satisfies(entry -> {
-                    assertThat(entry.kind().name()).isEqualTo("EVENT");
-                    assertThat(entry.title()).isEqualTo("휴관일 행사");
-                    assertThat(entry.lessonLabel()).isNull();
-                });
         assertThat(firstSameTimeEvent.getId()).isLessThan(secondSameTimeEvent.getId());
         assertThat(allEntries(calendar)).extracting(CalendarEntry::title)
                 .doesNotContain("숨긴 일정");
@@ -506,40 +459,19 @@ class ParentScheduleCalendarServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("다음 일정 재사용 조회는 366일을 초과하는 범위를 거부한다")
-    void reusableEntryQueryRejectsRangeLongerThanThreeHundredSixtySixDays() {
-        // given: 시작일부터 367일 뒤까지인 공개 일정 조회 범위
-        LocalDate fromDate = LocalDate.of(2026, 1, 1);
-        LocalDate toDate = LocalDate.of(2027, 1, 3);
-
-        // when: #29에서 재사용할 자녀 일정 조회로 상한을 넘는 범위를 요청
-        // then: 저장소를 조회하지 않고 공통 INVALID_RULE 검증 오류로 거부함
-        assertThatThrownBy(() -> calendarService.findEntriesForChild(
-                1L,
-                1L,
-                fromDate,
-                toDate
-        )).isInstanceOfSatisfying(
-                ScheduleValidationException.class,
-                exception -> assertThat(exception.getReason()).isEqualTo(INVALID_RULE)
-        );
-    }
-
-    @Test
-    @DisplayName("다음 일정 재사용 조회도 학부모의 자녀 소유권을 확인한다")
-    void reusableEntryQueryRejectsAnotherParentsChild() {
+    @DisplayName("월간 일정 조회는 다른 학부모의 자녀 접근을 거부한다")
+    void monthlyCalendarRejectsAnotherParentsChild() {
         // given: 서로 다른 학부모와 첫 번째 학부모에게만 연결된 자녀
         AppUser owner = saveActiveParent("parent.owner", "자녀 소유 학부모");
         Child child = saveChild(owner, "소유권 확인 학생", ChildStatus.ACTIVE);
         AppUser anotherParent = saveActiveParent("parent.other", "다른 학부모");
 
-        // when: 다른 학부모가 해당 자녀의 재사용 일정 범위를 조회
+        // when: 다른 학부모가 해당 자녀의 월간 일정을 조회
         // then: 일정 데이터를 반환하지 않고 기존 자녀 소유권 정책과 같은 404 예외로 거부함
-        assertThatThrownBy(() -> calendarService.findEntriesForChild(
+        assertThatThrownBy(() -> calendarService.findMonth(
                 anotherParent.getId(),
                 child.getId(),
-                LocalDate.of(2026, 9, 1),
-                LocalDate.of(2026, 9, 30)
+                LocalDate.of(2026, 9, 1)
         )).isInstanceOf(ChildDashboardNotFoundException.class);
     }
 
@@ -702,15 +634,6 @@ class ParentScheduleCalendarServiceIntegrationTest {
     private static List<CalendarEntry> eventEntries(CalendarMonth calendar) {
         return allEntries(calendar).stream()
                 .filter(entry -> entry.kind().name().equals("EVENT"))
-                .toList();
-    }
-
-    private static List<CalendarEntry> entriesOn(
-            List<CalendarEntry> entries,
-            LocalDate date
-    ) {
-        return entries.stream()
-                .filter(entry -> entry.date().equals(date))
                 .toList();
     }
 
