@@ -21,6 +21,30 @@
                 <div><dt th:text="#{settings.account.loginId}">아이디</dt><dd th:text="${settings.loginId}">아이디</dd></div>
             </dl>
         </section>
+        <section class="app-panel settings-appearance" aria-labelledby="settings-appearance-heading">
+            <h2 id="settings-appearance-heading" th:text="#{settings.appearance.heading}">화면 모드</h2>
+            <div class="choice-grid" role="radiogroup" aria-labelledby="settings-appearance-heading">
+                <label class="choice-card settings-theme-option">
+                    <input type="radio" name="theme" value="light" data-theme-choice disabled>
+                    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"></path>
+                    </svg>
+                    <span th:text="#{settings.appearance.light}">라이트모드</span>
+                </label>
+                <label class="choice-card settings-theme-option">
+                    <input type="radio" name="theme" value="dark" data-theme-choice disabled>
+                    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+                        <path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"></path>
+                    </svg>
+                    <span th:text="#{settings.appearance.dark}">다크모드</span>
+                </label>
+            </div>
+            <p class="settings-help" data-theme-status role="status"
+               th:attr="data-saved=#{settings.appearance.saved},data-unsaved=#{settings.appearance.unsaved}"
+               th:text="#{settings.appearance.help}">선택한 모드는 이 브라우저에 저장됩니다.</p>
+            <noscript><p class="settings-help" th:text="#{settings.appearance.javascript}">화면 모드를 변경하려면 JavaScript를 켜 주세요.</p></noscript>
+        </section>
         <section th:if="${settings.role.name() == 'PARENT'}" class="app-panel settings-notifications"
                  aria-labelledby="settings-push-heading" data-push-settings
                  th:attr="data-status-loading=#{settings.push.loading},

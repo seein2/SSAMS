@@ -69,6 +69,8 @@ class SettingsWebIntegrationTest {
         String html = result.getResponse().getContentAsString();
         assertThat(html).contains(account.getName(), account.getLoginId(), "href=\"/settings\"", "aria-label=\"내 설정\"");
         assertThat(html).doesNotContain(account.getPasswordHash(), "#{");
+        assertThat(html).contains("src=\"/js/theme.js\"", "href=\"/css/theme.css\"",
+                "라이트모드", "다크모드", "data-theme-choice", "data-theme-status");
         assertThat(html.contains("id=\"notice-push-toggle\"")).isEqualTo(role == UserRole.PARENT);
         String logoutForm = html.substring(html.indexOf("<form action=\"/logout\""));
         logoutForm = logoutForm.substring(0, logoutForm.indexOf("</form>"));
@@ -101,10 +103,11 @@ class SettingsWebIntegrationTest {
                         .sessionAttr(SessionLocaleResolver.LOCALE_SESSION_ATTRIBUTE_NAME, Locale.ENGLISH))
                 .andExpect(status().isOk()).andReturn();
 
-        // then: 설정 제목·권한 안내·로그아웃을 영어로 렌더링
+        // then: 설정 제목·화면 모드·권한 안내·로그아웃을 영어로 렌더링
         assertThat(result.getResponse().getContentAsString()).contains(
                 "<html lang=\"en\"", "My settings", "Receive new notice alerts on this device",
-                "Allow notifications", "Log out").doesNotContain("#{");
+                "Allow notifications", "Log out", "Appearance", "Light mode", "Dark mode",
+                "Your choice is saved in this browser").doesNotContain("#{");
     }
 
     @ParameterizedTest
