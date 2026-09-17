@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @SpringBootTest
 @Transactional
-@DisplayName("내 설정 화면 통합 테스트")
+@DisplayName("내 정보 화면 통합 테스트")
 class SettingsWebIntegrationTest {
 
     @Autowired
@@ -67,7 +67,13 @@ class SettingsWebIntegrationTest {
 
         // then: 본인 정보와 설정 아이콘·로그아웃 CSRF를 제공하며 알림은 학부모에게만 표시
         String html = result.getResponse().getContentAsString();
-        assertThat(html).contains(account.getName(), account.getLoginId(), "href=\"/settings\"", "aria-label=\"내 설정\"");
+        if (role == UserRole.PARENT) {
+            assertThat(html).contains(">학부모</p>").doesNotContain(account.getName());
+        } else {
+            assertThat(html).contains(account.getName(), ">이름</dt>");
+        }
+        assertThat(html).doesNotContain("<h2 id=\"settings-account-heading\"", "내 설정");
+        assertThat(html).contains(account.getLoginId(), "href=\"/settings\"", "aria-label=\"내 정보\"");
         assertThat(html).doesNotContain(account.getPasswordHash(), "#{");
         assertThat(html).contains("src=\"/js/theme.js\"", "href=\"/css/theme.css\"",
                 "라이트모드", "다크모드", "data-theme-choice", "data-theme-status");
@@ -105,9 +111,40 @@ class SettingsWebIntegrationTest {
 
         // then: 설정 제목·화면 모드·권한 안내·로그아웃을 영어로 렌더링
         assertThat(result.getResponse().getContentAsString()).contains(
-                "<html lang=\"en\"", "My settings", "Receive new notice alerts on this device",
+                "<html lang=\"en\"", "My account", "Receive new notice alerts on this device",
                 "Allow notifications", "Log out", "Appearance", "Light mode", "Dark mode",
-                "Your choice is saved in this browser").doesNotContain("#{");
+                "Parent").doesNotContain("#{");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "ko, 1, 홍길동 학부모",
+            "ko, 2, '홍길동, 홍동길 학부모'",
+            "en, 1, Parent of 홍길동",
+            "en, 2, 'Parent of 홍길동, 홍동길'"
+    })
+    @DisplayName("학부모에게 본인 자녀 이름만 이름순으로 나열하고 언어에 맞는 호칭을 표시한다")
+    void parentSeesOwnChildNamesInNameOrder(String language, int childCount, String expected) throws Exception {
+        // given: 이름 역순으로 등록한 본인 자녀와 다른 학부모의 자녀
+        AppUser parent = saveAccount(UserRole.PARENT);
+        if (childCount == 2) {
+            children.saveAndFlush(Child.create(parent, "홍동길"));
+        }
+        Child ownChild = children.saveAndFlush(Child.create(parent, "홍길동"));
+        AppUser otherParent = repository.saveAndFlush(AppUser.createInvitedParent("다른 학부모", null, null));
+        Child foreignChild = children.saveAndFlush(Child.create(otherParent, "비공개 자녀"));
+
+        // when: 다른 학부모의 자녀 번호를 전달해 해당 언어로 내 정보 화면을 조회
+        var result = mockMvc.perform(get("/settings").param("childId", foreignChild.getId().toString())
+                        .with(user(SsamsPrincipal.from(parent)))
+                        .sessionAttr(SessionLocaleResolver.LOCALE_SESSION_ATTRIBUTE_NAME, Locale.forLanguageTag(language)))
+                .andExpect(status().isOk()).andReturn();
+
+        // then: 본인 자녀 이름과 호칭·아이디만 표시하고 본인 자녀의 메뉴로 대체
+        String html = result.getResponse().getContentAsString();
+        assertThat(html).contains(">" + expected + "</p>", parent.getLoginId())
+                .doesNotContain(parent.getName(), "비공개 자녀", ">이름</dt>", ">Name</dt>", "#{");
+        assertParentNavigation(html, "/parent/children/" + ownChild.getId());
     }
 
     @ParameterizedTest
@@ -125,7 +162,7 @@ class SettingsWebIntegrationTest {
         Child selected = children.saveAndFlush(Child.create(parent, "나 선택 자녀"));
         String homePath = "/parent/children/" + selected.getId();
 
-        // when: 선택한 자녀 번호로 내 설정 화면을 조회
+        // when: 선택한 자녀 번호로 내 정보 화면을 조회
         var result = mockMvc.perform(get("/settings").param("childId", selected.getId().toString())
                         .with(user(SsamsPrincipal.from(parent))))
                 .andExpect(status().isOk()).andReturn();

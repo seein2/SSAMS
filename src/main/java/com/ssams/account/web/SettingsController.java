@@ -35,6 +35,8 @@ public class SettingsController {
         model.addAttribute("settingsReturnTo", "/settings");
         if (settings.role() == UserRole.PARENT) {
             try {
+                model.addAttribute("parentChildNames",
+                        String.join(", ", dashboardService.findChildNames(principal.getUserId())));
                 dashboardService.findSelectedChildId(principal.getUserId(), childId).ifPresent(selectedChildId -> {
                     model.addAttribute("parentHomePath", "/parent/children/" + selectedChildId);
                     model.addAttribute("settingsReturnTo", "/settings?childId=" + selectedChildId);

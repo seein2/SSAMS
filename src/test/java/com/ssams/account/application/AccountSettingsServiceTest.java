@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-@DisplayName("내 설정 조회")
+@DisplayName("내 정보 조회")
 class AccountSettingsServiceTest {
 
     private final AppUserRepository repository = mock(AppUserRepository.class);

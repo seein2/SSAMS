@@ -64,6 +64,14 @@ public class ParentChildDashboardService {
         );
     }
 
+    @Transactional(readOnly = true)
+    public List<String> findChildNames(Long parentId) {
+        return childRepository.findAllByParent_IdOrderByNameAscIdAsc(requireActiveParent(parentId))
+                .stream()
+                .map(Child::getName)
+                .toList();
+    }
+
     private Long requireActiveParent(Long parentId) {
         Long requiredParentId = Objects.requireNonNull(
                 parentId,

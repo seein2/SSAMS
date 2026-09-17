@@ -28,6 +28,15 @@
     margin-top: 18px;
 }
 
+.settings-account > div:first-child {
+    margin-top: 0;
+}
+
+.settings-parent-name {
+    margin: 0 0 18px;
+    font-weight: 600;
+}
+
 .settings-account dt,
 .settings-help {
     color: var(--app-muted);

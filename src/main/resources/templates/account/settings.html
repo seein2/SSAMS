@@ -2,7 +2,7 @@
 <html lang="ko" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
-    <title th:text="#{settings.title}">내 설정</title>
+    <title th:text="#{settings.title}">내 정보</title>
     <link rel="stylesheet" th:href="@{/css/settings.css}">
     <meta name="_csrf" th:content="${_csrf.token}">
     <meta name="_csrf_header" th:content="${_csrf.headerName}">
@@ -13,11 +13,12 @@
 <div th:replace="~{fragments/app-header :: appHeader(${settingsReturnTo}, false, 'settings', ${parentHomePath})}"></div>
 <main class="page-shell">
     <div class="settings-content">
-        <header class="app-page-heading"><h1 th:text="#{settings.heading}">내 설정</h1></header>
-        <section class="app-panel" aria-labelledby="settings-account-heading">
-            <h2 id="settings-account-heading" th:text="#{settings.account.heading}">내 정보</h2>
+        <header class="app-page-heading"><h1 th:text="#{settings.heading}">내 정보</h1></header>
+        <section class="app-panel" th:attr="aria-label=#{settings.account.heading}">
+            <p th:if="${settings.role.name() == 'PARENT'}" class="settings-parent-name"
+               th:text="${#strings.isEmpty(parentChildNames)} ? #{settings.account.parent} : #{settings.account.parentOf(${parentChildNames})}">홍길동 학부모</p>
             <dl class="settings-account">
-                <div><dt th:text="#{settings.account.name}">이름</dt><dd th:text="${settings.name}">이름</dd></div>
+                <div th:unless="${settings.role.name() == 'PARENT'}"><dt th:text="#{settings.account.name}">이름</dt><dd th:text="${settings.name}">이름</dd></div>
                 <div><dt th:text="#{settings.account.loginId}">아이디</dt><dd th:text="${settings.loginId}">아이디</dd></div>
             </dl>
         </section>
@@ -41,8 +42,7 @@
                 </label>
             </div>
             <p class="settings-help" data-theme-status role="status"
-               th:attr="data-saved=#{settings.appearance.saved},data-unsaved=#{settings.appearance.unsaved}"
-               th:text="#{settings.appearance.help}">선택한 모드는 이 브라우저에 저장됩니다.</p>
+               th:attr="data-saved=#{settings.appearance.saved},data-unsaved=#{settings.appearance.unsaved}"></p>
             <noscript><p class="settings-help" th:text="#{settings.appearance.javascript}">화면 모드를 변경하려면 JavaScript를 켜 주세요.</p></noscript>
         </section>
         <section th:if="${settings.role.name() == 'PARENT'}" class="app-panel settings-notifications"
