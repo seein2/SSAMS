@@ -456,7 +456,6 @@ class AuthenticationIntegrationTest {
 				"auth-app-page auth-login-page",
 				"class=\"site-header\"",
 				"class=\"site-logo\"",
-				"class=\"site-logo-image\"",
 				"alt=\"GU grow up\"",
 				">KO</button>",
 				">EN</button>",
@@ -464,7 +463,9 @@ class AuthenticationIntegrationTest {
 				"href=\"/invitations/complete\"",
 				"초대 코드로 계정 만들기"
 			)
+			.containsPattern("<img\\b[^>]*class=\"(?:[^\"]*\\s)?site-logo-image(?:\\s[^\"]*)?\"[^>]*>")
 			.containsPattern("src=\"/images/gu-logo-[a-f0-9]{32}\\.png\"")
+			.containsPattern("src=\"/images/gu-logo-dark-[a-f0-9]{32}\\.png\"")
 			.doesNotContain(
 				"로그인 ID와 비밀번호를 입력해 주세요.",
 				"language-switcher-label",

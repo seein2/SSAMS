@@ -177,16 +177,16 @@ class PwaHttpIntegrationTest {
     }
 
     @Test
-    void uncachedLoginPagePreloadsTheSameVersionedLogoUsedByItsHeader() throws Exception {
+    void uncachedLoginPagePreloadsTheLightHeaderLogoWithHighPriority() throws Exception {
         // given: 로그인 세션 없이 공통 헤더가 있는 화면을 여는 클라이언트
 
         // when: 실제 HTTP로 로그인 화면을 렌더링
         HttpResponse<String> response = get("/login");
 
-        // then: HTML은 저장하지 않고 헤더와 사전 로드가 같은 콘텐츠 버전의 로고를 우선 요청함
+        // then: HTML은 저장하지 않고 라이트 헤더와 사전 로드가 같은 버전의 로고를 우선 요청함
         assertThat(response.statusCode()).isEqualTo(200);
         assertNoStore(response);
-        String logoUrl = headerLogoUrl(response.body());
+        String logoUrl = headerLogoUrl(response.body(), "light");
         assertThat(logoUrl).matches("/images/gu-logo-[a-f0-9]{32}\\.png");
         String head = response.body().substring(response.body().indexOf("<head>"),
                 response.body().indexOf("</head>"));
@@ -195,15 +195,14 @@ class PwaHttpIntegrationTest {
                 .matcher(head).results().toList();
         assertThat(preloads).hasSize(1);
         assertThat(preloads.getFirst().group(1)).isEqualTo(logoUrl);
-        assertThat(response.body()).containsPattern("<img\\b(?=[^>]*\\bclass=\"site-logo-image\")"
-                + "(?=[^>]*\\bfetchpriority=\"high\")[^>]*>");
+        assertThat(preloads.getFirst().group()).contains("fetchpriority=\"high\"");
     }
 
     @ParameterizedTest
-    @CsvSource({"GET", "HEAD"})
-    void anonymousVersionedLogoCanBeReusedWithoutRevalidation(String method) throws Exception {
-        // given: 익명 로그인 화면이 안내한 콘텐츠 버전이 포함된 로고 주소
-        String logoUrl = headerLogoUrl(get("/login").body());
+    @CsvSource({"GET, light", "HEAD, light", "GET, dark", "HEAD, dark"})
+    void anonymousVersionedLogoCanBeReusedWithoutRevalidation(String method, String theme) throws Exception {
+        // given: 익명 로그인 화면의 라이트 또는 다크 로고에 포함된 콘텐츠 버전 주소
+        String logoUrl = headerLogoUrl(get("/login").body(), theme);
 
         // when: 브라우저가 사용할 로고 주소에 실제 GET 또는 HEAD 요청을 전송
         HttpResponse<byte[]> response = client.send(HttpRequest.newBuilder(uri(logoUrl))
@@ -422,11 +421,18 @@ class PwaHttpIntegrationTest {
         return matcher.group(1);
     }
 
-    private static String headerLogoUrl(String html) {
-        var matcher = Pattern.compile("<img\\b(?=[^>]*\\bclass=\"site-logo-image\")"
-                + "[^>]*\\bsrc=\"([^\"]+)\"[^>]*>").matcher(html);
-        if (!matcher.find()) throw new AssertionError("Expected header logo missing");
-        return matcher.group(1);
+    private static String headerLogoUrl(String html, String theme) {
+        var urls = Pattern.compile("<img\\b(?=[^>]*\\bclass=\"([^\"]*)\")"
+                        + "[^>]*\\bsrc=\"([^\"]+)\"[^>]*>")
+                .matcher(html).results()
+                .filter(image -> {
+                    var classes = Arrays.asList(image.group(1).split("\\s+"));
+                    return classes.contains("site-logo-image") && classes.contains("site-logo-" + theme);
+                })
+                .map(image -> image.group(2))
+                .toList();
+        assertThat(urls).as("%s 테마의 헤더 로고", theme).hasSize(1);
+        return urls.getFirst();
     }
 
     private static void assertAppHead(String html) {
