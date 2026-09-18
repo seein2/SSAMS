@@ -36,6 +36,11 @@
                                   th:classappend="${' swim-level-indicator--' + child.swimLevel.name()}"
                                   th:text="#{swim.level.__${child.swimLevel}__}">미정</span></dd>
                     </div>
+                    <div>
+                        <dt th:text="#{child.management.field.healthNote}">학생 메모</dt>
+                        <dd class="child-health-note"
+                            th:text="${#strings.isEmpty(child.healthNote)} ? #{child.management.healthNote.empty} : ${child.healthNote}">등록된 메모가 없습니다.</dd>
+                    </div>
                 </dl>
             </section>
 

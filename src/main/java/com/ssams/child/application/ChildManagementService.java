@@ -55,6 +55,7 @@ public class ChildManagementService {
                 .orElseThrow(ChildManagementNotFoundException::new);
         validateCommand(command);
         child.changeBasicInformation(command.name(), command.status(), command.swimLevel());
+        child.changeHealthNote(command.healthNote());
     }
 
     private static void validateCommand(ChildUpdateCommand command) {
@@ -63,7 +64,8 @@ public class ChildManagementService {
                 || command.name().strip().isEmpty()
                 || command.name().strip().length() > MAX_NAME_LENGTH
                 || command.status() == null
-                || command.swimLevel() == null) {
+                || command.swimLevel() == null
+                || (command.healthNote() != null && command.healthNote().length() > 1000)) {
             throw new InvalidChildUpdateException();
         }
     }
@@ -87,6 +89,7 @@ public class ChildManagementService {
                 child.getName(),
                 child.getStatus(),
                 child.getSwimLevel(),
+                child.getHealthNote(),
                 parent.getId(),
                 parent.getName(),
                 parent.getStatus(),
@@ -100,6 +103,7 @@ public class ChildManagementService {
             String name,
             ChildStatus status,
             SwimLevel swimLevel,
+            String healthNote,
             long representativeParentId,
             String representativeParentName,
             UserStatus representativeParentStatus,
@@ -109,7 +113,7 @@ public class ChildManagementService {
         @Override
         public String toString() {
             return "ChildProfile{id=[REDACTED], name=[REDACTED], status=" + status
-                    + ", swimLevel=" + swimLevel
+                    + ", healthNote=[REDACTED], swimLevel=" + swimLevel
                     + ", representativeParent=[REDACTED], contact=[REDACTED]}";
         }
     }

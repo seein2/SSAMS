@@ -359,7 +359,7 @@ class ChildManagementServiceIntegrationTest {
         ChildUpdateCommand command = new ChildUpdateCommand(
                 "  변경 후 학생  ",
                 ChildStatus.INACTIVE,
-                SwimLevel.BLACK
+                SwimLevel.BLACK, "메".repeat(1000)
         );
 
         // when: 이름·학생 상태·수영 단계 수정 유스케이스를 실행
@@ -370,6 +370,8 @@ class ChildManagementServiceIntegrationTest {
         assertThat(updated.name()).isEqualTo("변경 후 학생");
         assertThat(updated.status()).isEqualTo(ChildStatus.INACTIVE);
         assertThat(updated.swimLevel()).isEqualTo(SwimLevel.BLACK);
+        assertThat(updated.healthNote()).isEqualTo("메".repeat(1000));
+        assertThat(updated.toString()).doesNotContain("메".repeat(1000));
         assertThat(updated.representativeParentId()).isEqualTo(parent.getId());
         assertThat(updated.representativeParentName()).isEqualTo("유지 학부모");
         assertThat(updated.representativeParentStatus()).isEqualTo(UserStatus.INVITED);
@@ -398,12 +400,12 @@ class ChildManagementServiceIntegrationTest {
                 });
         assertThat(command.toString())
                 .contains("name=[REDACTED]")
-                .doesNotContain("변경 후 학생");
+                .doesNotContain("변경 후 학생", "메".repeat(1000));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidUpdateCommands")
-    void updateRejectsInvalidNameOrMissingEnums(
+    void updateRejectsInvalidFields(
             String scenario,
             ChildUpdateCommand command
     ) {
@@ -413,7 +415,7 @@ class ChildManagementServiceIntegrationTest {
                 Child.create(parent, "원래 학생", ChildStatus.ACTIVE, SwimLevel.WHITE)
         );
 
-        // when: 서버 유스케이스에 잘못된 이름 또는 누락된 Enum을 직접 전달
+        // when: 서버 유스케이스에 잘못된 이름·메모 또는 누락된 Enum을 직접 전달
         // then: 수정 요청을 거부하고 기존 학생 기본정보를 모두 보존
         assertThatThrownBy(() -> childManagementService.update(child.getId(), command))
                 .isInstanceOf(InvalidChildUpdateException.class)
@@ -441,7 +443,7 @@ class ChildManagementServiceIntegrationTest {
         ChildUpdateCommand command = new ChildUpdateCommand(
                 "없는 학생",
                 ChildStatus.ACTIVE,
-                SwimLevel.BLUE
+                SwimLevel.BLUE, null
         );
 
         // when: 존재하지 않는 학생 행을 잠가 수정하려고 시도
@@ -455,29 +457,31 @@ class ChildManagementServiceIntegrationTest {
     private static Stream<Arguments> invalidUpdateCommands() {
         return Stream.of(
                 Arguments.of("명령 누락", null),
+                Arguments.of("메모 1,000자 초과",
+                        new ChildUpdateCommand("학생", ChildStatus.ACTIVE, SwimLevel.WHITE, "메".repeat(1001))),
                 Arguments.of(
                         "이름 누락",
-                        new ChildUpdateCommand(null, ChildStatus.ACTIVE, SwimLevel.WHITE)
+                        new ChildUpdateCommand(null, ChildStatus.ACTIVE, SwimLevel.WHITE, null)
                 ),
                 Arguments.of(
                         "공백 이름",
-                        new ChildUpdateCommand(" \t ", ChildStatus.ACTIVE, SwimLevel.WHITE)
+                        new ChildUpdateCommand(" \t ", ChildStatus.ACTIVE, SwimLevel.WHITE, null)
                 ),
                 Arguments.of(
                         "이름 100자 초과",
                         new ChildUpdateCommand(
                                 "가".repeat(101),
                                 ChildStatus.ACTIVE,
-                                SwimLevel.WHITE
+                                SwimLevel.WHITE, null
                         )
                 ),
                 Arguments.of(
                         "학생 상태 누락",
-                        new ChildUpdateCommand("학생", null, SwimLevel.WHITE)
+                        new ChildUpdateCommand("학생", null, SwimLevel.WHITE, null)
                 ),
                 Arguments.of(
                         "수영 단계 누락",
-                        new ChildUpdateCommand("학생", ChildStatus.ACTIVE, null)
+                        new ChildUpdateCommand("학생", ChildStatus.ACTIVE, null, null)
                 )
         );
     }

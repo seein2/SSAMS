@@ -6,11 +6,12 @@ import com.ssams.child.domain.SwimLevel;
 public record ChildUpdateCommand(
         String name,
         ChildStatus status,
-        SwimLevel swimLevel
+        SwimLevel swimLevel,
+        String healthNote
 ) {
     @Override
     public String toString() {
         return "ChildUpdateCommand{name=[REDACTED], status=" + status
-                + ", swimLevel=" + swimLevel + '}';
+                + ", healthNote=[REDACTED], swimLevel=" + swimLevel + '}';
     }
 }

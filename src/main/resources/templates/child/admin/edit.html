@@ -61,6 +61,15 @@
                         <p id="swimLevel-error" class="field-error" th:if="${#fields.hasErrors('swimLevel')}"
                            th:errors="*{swimLevel}"></p>
                     </div>
+                    <div class="child-registration-field child-edit-field--health-note">
+                        <label for="healthNote" th:text="#{child.management.field.healthNote}">학생 메모</label>
+                        <textarea id="healthNote" th:field="*{healthNote}" rows="5" maxlength="1000"
+                                  th:attr="aria-invalid=${#fields.hasErrors('healthNote')} ? 'true' : null,
+                                           aria-describedby=${#fields.hasErrors('healthNote')} ? 'healthNote-help healthNote-error' : 'healthNote-help'"></textarea>
+                        <p id="healthNote-help" class="field-help" th:text="#{child.management.healthNote.help}">최대 1,000자</p>
+                        <p id="healthNote-error" class="field-error" th:if="${#fields.hasErrors('healthNote')}"
+                           th:errors="*{healthNote}"></p>
+                    </div>
                 </div>
 
                 <div class="admin-form-actions child-edit-actions">

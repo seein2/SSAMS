@@ -745,7 +745,8 @@
     gap: 14px;
 }
 
-.child-edit-field--name {
+.child-edit-field--name,
+.child-edit-field--health-note {
     grid-column: 1 / -1;
 }
 
@@ -975,7 +976,8 @@
     }
 
     .admin-app-page .child-registration-field input,
-    .admin-app-page .child-registration-field select {
+    .admin-app-page .child-registration-field select,
+    .child-edit-field--health-note textarea {
         font-size: 16px;
     }
 
@@ -1036,4 +1038,16 @@
         padding-inline: 12px;
     }
 
+}
+
+.child-edit-field--health-note textarea {
+    min-width: 0;
+    width: 100%;
+    padding: 10px 12px;
+    resize: vertical;
+}
+
+.child-fact-list .child-health-note {
+    white-space: pre-wrap;
+    font-weight: 400;
 }

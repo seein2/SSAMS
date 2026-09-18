@@ -104,6 +104,17 @@ public class Child extends BaseTimeEntity {
         return swimLevel;
     }
 
+    public String getHealthNote() {
+        return healthNote;
+    }
+
+    public void changeHealthNote(String healthNote) {
+        if (healthNote != null && healthNote.length() > 1000) {
+            throw new IllegalArgumentException("health note length is invalid");
+        }
+        this.healthNote = healthNote == null || healthNote.isBlank() ? null : healthNote.strip();
+    }
+
     public ChildStatus getStatus() {
         return status;
     }

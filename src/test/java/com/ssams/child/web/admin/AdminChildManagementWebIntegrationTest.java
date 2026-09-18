@@ -17,6 +17,8 @@ import com.ssams.schedule.repository.RecurringLessonRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -697,6 +699,7 @@ class AdminChildManagementWebIntegrationTest {
         // given: 개인정보인 학생 이름과 수정할 상태·단계가 담긴 Form
         ChildEditForm form = new ChildEditForm();
         form.setName("로그에 남으면 안 되는 학생");
+        form.setHealthNote("민감한 학생 메모");
         form.setStatus(ChildStatus.INACTIVE);
         form.setSwimLevel(SwimLevel.RED);
 
@@ -706,7 +709,78 @@ class AdminChildManagementWebIntegrationTest {
         // then: 이름은 가려지고 민감하지 않은 Enum 값만 진단 정보로 남음
         assertThat(rendered)
                 .contains("name=[REDACTED]", "status=INACTIVE", "swimLevel=RED")
-                .doesNotContain("로그에 남으면 안 되는 학생");
+                .doesNotContain("로그에 남으면 안 되는 학생", "민감한 학생 메모");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "기존 메모"})
+    @DisplayName("학생 메모를 신규 저장하거나 수정하면 상세와 수정 화면에서 안전하게 다시 표시한다")
+    void savesAndReloadsStudentNote(String previousNote) throws Exception {
+        // given: 메모가 없거나 기존 메모가 있는 학생
+        Child child = Child.create(saveActiveParent("note.parent", "학부모", null, null), "메모 학생");
+        child.changeHealthNote(previousNote);
+        childRepository.saveAndFlush(child);
+        String note = "첫째 줄\n<script>alert(1)</script>";
+
+        // when: 관리자가 여러 줄과 HTML 문자가 포함된 메모를 저장
+        mockMvc.perform(post("/admin/children/{childId}", child.getId()).with(admin()).with(csrf())
+                        .param("name", child.getName()).param("status", "ACTIVE")
+                        .param("swimLevel", "UNASSESSED").param("healthNote", note))
+                .andExpect(redirectedUrl("/admin/children/" + child.getId()));
+
+        // then: DB에 저장되고 상세·수정 화면에서 줄바꿈을 유지한 안전한 텍스트로 표시
+        assertThat(childManagementService.find(child.getId()).healthNote()).isEqualTo(note);
+        for (String suffix : new String[]{"", "/edit"}) {
+            String html = mockMvc.perform(get("/admin/children/" + child.getId() + suffix).with(admin()))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(html).contains("학생 메모", "첫째 줄\n&lt;script&gt;alert(1)&lt;/script&gt;")
+                    .doesNotContain("<script>alert(1)</script>");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " \n\t "})
+    @DisplayName("메모를 비우면 저장된 메모를 삭제하고 상세에서 빈 상태를 표시한다")
+    void blankNoteClearsStoredNote(String input) throws Exception {
+        // given: 기존 학생 메모
+        Child child = Child.create(saveActiveParent("clear.parent", "학부모", null, null), "메모 학생");
+        child.changeHealthNote("기존 메모");
+        childRepository.saveAndFlush(child);
+
+        // when: 빈 값 또는 공백만으로 메모를 수정
+        mockMvc.perform(post("/admin/children/{childId}", child.getId()).with(admin()).with(csrf())
+                        .param("name", child.getName()).param("status", "ACTIVE")
+                        .param("swimLevel", "UNASSESSED").param("healthNote", input))
+                .andExpect(redirectedUrl("/admin/children/" + child.getId()));
+
+        // then: 메모를 NULL로 저장하고 상세 화면에 미등록 문구를 표시
+        assertThat(childManagementService.find(child.getId()).healthNote()).isNull();
+        String html = mockMvc.perform(get("/admin/children/{childId}", child.getId()).with(admin()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("등록된 메모가 없습니다.").doesNotContain("기존 메모");
+    }
+
+    @Test
+    @DisplayName("1,000자를 넘는 메모는 오류와 입력값을 유지하고 기존 정보를 보존한다")
+    void oversizedNoteIsRejectedWithoutSaving() throws Exception {
+        // given: 기존 메모와 이름을 가진 학생
+        Child child = Child.create(saveActiveParent("long.parent", "학부모", null, null), "기존 학생");
+        child.changeHealthNote("보존할 메모");
+        childRepository.saveAndFlush(child);
+        String note = "가".repeat(1001);
+
+        // when: 1,001자 메모와 변경된 이름을 제출
+        String html = mockMvc.perform(post("/admin/children/{childId}", child.getId()).with(admin()).with(csrf())
+                        .param("name", "변경 학생").param("status", "ACTIVE")
+                        .param("swimLevel", "UNASSESSED").param("healthNote", note))
+                .andExpect(status().isOk()).andExpect(view().name("child/admin/edit"))
+                .andReturn().getResponse().getContentAsString();
+
+        // then: 오류와 입력값을 다시 표시하고 저장된 이름과 메모는 유지
+        assertThat(html).contains("학생 메모는 1,000자 이하로 입력해 주세요.", note, "healthNote-error");
+        var unchanged = childManagementService.find(child.getId());
+        assertThat(unchanged.name()).isEqualTo("기존 학생");
+        assertThat(unchanged.healthNote()).isEqualTo("보존할 메모");
     }
 
     private AppUser saveActiveParent(

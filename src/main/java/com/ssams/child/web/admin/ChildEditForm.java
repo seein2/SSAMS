@@ -20,16 +20,20 @@ public final class ChildEditForm {
     @NotNull(message = "{validation.childUpdate.swimLevel.required}")
     private SwimLevel swimLevel;
 
+    @Size(max = 1000, message = "{validation.childUpdate.healthNote.max}")
+    private String healthNote;
+
     static ChildEditForm from(ChildManagementService.ChildProfile child) {
         ChildEditForm form = new ChildEditForm();
         form.name = child.name();
         form.status = child.status();
         form.swimLevel = child.swimLevel();
+        form.healthNote = child.healthNote();
         return form;
     }
 
     public ChildUpdateCommand toCommand() {
-        return new ChildUpdateCommand(name, status, swimLevel);
+        return new ChildUpdateCommand(name, status, swimLevel, healthNote);
     }
 
     public String getName() {
@@ -56,9 +60,17 @@ public final class ChildEditForm {
         this.swimLevel = swimLevel;
     }
 
+    public String getHealthNote() {
+        return healthNote;
+    }
+
+    public void setHealthNote(String healthNote) {
+        this.healthNote = healthNote;
+    }
+
     @Override
     public String toString() {
         return "ChildEditForm{name=[REDACTED], status=" + status
-                + ", swimLevel=" + swimLevel + '}';
+                + ", healthNote=[REDACTED], swimLevel=" + swimLevel + '}';
     }
 }

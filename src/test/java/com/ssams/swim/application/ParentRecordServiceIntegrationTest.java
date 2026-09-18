@@ -478,7 +478,7 @@ class ParentRecordServiceIntegrationTest {
         // given: 실제 일괄 등록으로 두 종류의 과거 기록을 남기고 학생 관리에서 INACTIVE로 전환
         registerChildRecords(TODAY.minusDays(2));
         childManagement.update(child.getId(),
-                new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED));
+                new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED, null));
 
         // when: 활성 학부모가 해당 자녀의 메인 및 인터벌을 조회
         MainRecords main = main(0);
@@ -500,7 +500,7 @@ class ParentRecordServiceIntegrationTest {
         // given: 실제 두 종류의 기록 등록 후 학생 관리에서 비활성화한 자녀와 기록이 없는 날짜
         registerChildRecords(TODAY.minusDays(2));
         childManagement.update(child.getId(),
-                new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED));
+                new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED, null));
         LocalDate missingDate = TODAY.minusDays(daysAgo);
         MainRecords mainBefore = main(0);
         List<ChildResult> intervalsBefore = intervalHistory(parent, child);
@@ -527,7 +527,7 @@ class ParentRecordServiceIntegrationTest {
         // given: 실제 메인·인터벌 기록 등록 뒤 학생 관리에서 비활성화한 자녀
         registerChildRecords(TODAY.minusDays(2));
         childManagement.update(child.getId(),
-                new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED));
+                new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED, null));
         var mainRecord = mainManagement.findHistory(0).getContent().getFirst();
         var previousIntervals = intervalHistory(parent, child);
 
@@ -549,7 +549,7 @@ class ParentRecordServiceIntegrationTest {
         // given: 실제 두 종류 기록 등록과 학생 관리의 비활성 전환을 마친 자녀
         registerChildRecords(TODAY.minusDays(2));
         childManagement.update(child.getId(),
-                new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED));
+                new ChildUpdateCommand(child.getName(), ChildStatus.INACTIVE, SwimLevel.UNASSESSED, null));
         var mainRecord = mainManagement.findHistory(0).getContent().getFirst();
         var previousIntervals = intervalHistory(parent, child);
 
