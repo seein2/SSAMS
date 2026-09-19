@@ -59,6 +59,11 @@
     border: 0;
 }
 
+html {
+    /* 스크롤은 유지하고 더블 탭·핀치 확대를 제한한다. */
+    touch-action: pan-x pan-y;
+}
+
 body {
     min-height: 100vh;
     margin: 0;
