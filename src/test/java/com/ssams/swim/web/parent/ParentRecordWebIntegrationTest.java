@@ -419,7 +419,8 @@ class ParentRecordWebIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         // then: 가짜 추세선이나 중복 설명 없이 중앙 점·정확한 값·접근 가능한 그래프 정보를 제공함
-        assertThat(html).contains("left:50.0000%;top:50.0000%", "parent-record-single-value",
+        assertThat(html).containsOnlyOnce("class=\"parent-record-point\"")
+                .contains("left:50.0000%;top:50.0000%", "parent-record-single-value",
                         "1:04.25", "2026-09-03", "그래프 날짜별 기록", "전체 기록 이력",
                         "role=\"img\" aria-labelledby=\"parent-record-graph-title parent-record-graph-description\"")
                 .doesNotContain("<polyline", "NaN", "Infinity", "<details", "<summary",
@@ -428,7 +429,7 @@ class ParentRecordWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("짧은 기록 기간도 첫날과 마지막 날로 확대하고 날짜 간격에 비례한 점을 표시한다")
+    @DisplayName("짧은 기록 기간은 날짜 간격에 비례한 선과 최신 기록의 점만 표시한다")
     void shortDateRangeUsesActualDaySpacing() throws Exception {
         // given: 4일 중 첫날·둘째날·넷째날에 측정한 기록
         when(records.findMain(anyLong(), anyLong(), any(), anyInt(), anyInt())).thenReturn(main(List.of(
@@ -439,9 +440,11 @@ class ParentRecordWebIntegrationTest {
         String html = mvc.perform(get(PATH).with(user(parent))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        // then: 3개월 전체 폭으로 압축하지 않고 실제 3일 간격을 0·1/3·1 위치에 표시함
-        assertThat(html).contains("left:0.0000%;", "left:33.3333%;", "left:100.0000%;", "<polyline")
-                .doesNotContain("NaN", "Infinity");
+        // then: 날짜 간격에 비례한 선을 유지하고 최신 기록만 점으로 표시함
+        assertThat(html).contains("left:100.0000%;", "<polyline",
+                        "points=\"0.0000,50.0000 333.3333,100.0000 1000.0000,150.0000\"")
+                .containsOnlyOnce("class=\"parent-record-point\"")
+                .doesNotContain("left:0.0000%;", "left:33.3333%;", "parent-record-single-value", "NaN", "Infinity");
         String xAxis = html.substring(html.indexOf("class=\"parent-record-x-axis\""),
                 html.indexOf("</div>", html.indexOf("class=\"parent-record-x-axis\"")));
         assertThat(xAxis).contains("2026-08-31", "2026-09-03").doesNotContain("2026-06-03");
@@ -459,8 +462,9 @@ class ParentRecordWebIntegrationTest {
         String html = mvc.perform(get(PATH).with(user(parent))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        // then: 0으로 나누거나 정수 범위를 넘지 않으며 두 점과 추세선을 유지함
-        assertThat(html).contains("left:0.0000%;", "left:100.0000%;", "<polyline")
+        // then: 0으로 나누거나 정수 범위를 넘지 않으며 최신 점과 추세선을 유지함
+        assertThat(html).contains("left:100.0000%;", "<polyline")
+                .containsOnlyOnce("class=\"parent-record-point\"")
                 .doesNotContain("NaN", "Infinity", "top:-");
     }
 

@@ -396,17 +396,19 @@ class ParentChildDashboardWebIntegrationTest {
         assertThat(recordCard).contains(
                         "role=\"img\" aria-labelledby=\"dashboard-record-graph-title dashboard-record-graph-description\"",
                         "2026-09-01", "2026-09-03", "1:04.25", "1:03.12",
-                        "left:0.0000%;", "left:100.0000%;", "<polyline",
+                        "left:100.0000%;", "<polyline",
                         "그래프 날짜별 기록",
                         "href=\"/parent/children/" + selected.getId()
                                 + "/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=0\""
                 )
                 .doesNotContain("2026-06-02", "2026-09-04", "0:11.11", "0:22.22",
                         "parent-record-pb", "parent-record-table", "parent-record-interval");
+        assertThat(recordCard).containsOnlyOnce("class=\"parent-record-point\"")
+                .doesNotContain("left:0.0000%;");
         String detailLink = extractRecordDetailLink(recordCard);
         assertThat(detailLink)
                 .contains("aria-labelledby=\"dashboard-record-detail-label\"", "기록 상세 보기",
-                        "parent-record-graph", "2026-09-01", "1:04.25", "1:03.12")
+                        "parent-record-graph", "2026-09-01", "1:03.12")
                 .doesNotContain("<form", "<select", "dashboard-record-graph-text", "그래프 날짜별 기록",
                         "aria-describedby", "dashboard-record-empty-message");
         assertThat(recordCard.substring(recordCard.indexOf("</a>") + "</a>".length()))

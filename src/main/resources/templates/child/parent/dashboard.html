@@ -113,7 +113,8 @@
                                 <polyline th:if="${#lists.size(recordGraph.points) > 1}"
                                           th:attr="points=${recordGraph.line}" class="parent-record-trend-line"/>
                             </svg>
-                            <span class="parent-record-point" th:each="point : ${recordGraph.points}"
+                            <span class="parent-record-point" th:each="point, pointStatus : ${recordGraph.points}"
+                                  th:if="${pointStatus.last}"
                                   aria-hidden="true" th:style="${'left:' + point.x + '%;top:' + point.y + '%'}"
                                   th:title="${point.date + ' · ' + point.time}"></span>
                             <span class="parent-record-single-value" th:if="${#lists.size(recordGraph.points) == 1}"
