@@ -1,5 +1,7 @@
 # SSAMS Docker 배포 안내
 
+[프로젝트 소개](../README.md) · [로컬 실행·테스트](../docs/development.md)
+
 이 문서는 **Ubuntu의 기존 Nginx·Certbot을 유지하고 Java 앱과 MySQL만 Docker로 실행**하는 구성입니다.
 MySQL 데이터는 Docker 볼륨에, 공지 사진은 **OCI의 비공개 Object Storage 버킷**에 저장합니다.
 명령은 별도 표시가 없으면 인스턴스에 SSH로 접속한 터미널에서, SSAMS 저장소 루트에서 실행합니다.
