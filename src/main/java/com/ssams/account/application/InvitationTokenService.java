@@ -13,8 +13,18 @@ import java.util.HexFormat;
 public class InvitationTokenService {
 
     private static final int TOKEN_BYTES = 32;
+    private static final String CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final int CODE_LENGTH = 6;
 
     private final SecureRandom secureRandom = new SecureRandom();
+
+    public String generateInvitationCode() {
+        char[] code = new char[CODE_LENGTH];
+        for (int index = 0; index < code.length; index++) {
+            code[index] = CODE_CHARACTERS.charAt(secureRandom.nextInt(CODE_CHARACTERS.length()));
+        }
+        return new String(code);
+    }
 
     public String generateRawToken() {
         byte[] bytes = new byte[TOKEN_BYTES];

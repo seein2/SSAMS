@@ -87,7 +87,7 @@ class InvitationWebIntegrationTest {
     private static final String ACCOUNT_PATH = COMPLETION_PATH + "/account";
     private static final String RAW_PASSWORD = "Parent-password-123!";
     private static final Pattern ISSUED_CODE = Pattern.compile(
-            "<code class=\"secret-code\">([A-Za-z0-9_-]{43})</code>"
+            "<code class=\"secret-code\">([A-HJ-NP-Z2-9]{6})</code>"
     );
     private static final Pattern FLOW_ID_INPUT = Pattern.compile(
             "<input\\b[^>]*\\bname=\"flowId\"[^>]*>",

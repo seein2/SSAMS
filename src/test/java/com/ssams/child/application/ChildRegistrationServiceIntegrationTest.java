@@ -254,6 +254,9 @@ class ChildRegistrationServiceIntegrationTest {
 
     @Test
     void newParentRegistrationPersistsChildCredentiallessParentAndOnlyTokenHash() {
+        // given: 별도 사전 조건 없이 신규 학생과 학부모를 등록
+
+        // when: 신규 학부모로 학생 등록
         ChildRegistrationResult result = childRegistrationService.register(
                 newParentCommand(
                         "  신규 학생  ",
@@ -263,6 +266,7 @@ class ChildRegistrationServiceIntegrationTest {
                 )
         );
 
+        // then: 학생과 초대 대기 학부모를 저장하고 6자리 초대의 해시만 보관
         AppUser parent = appUserRepository.findById(result.getParentId()).orElseThrow();
         Child child = childRepository.findById(result.getChildId()).orElseThrow();
         AccountInvitation invitation = invitationRepository.findAll().getFirst();
@@ -287,7 +291,7 @@ class ChildRegistrationServiceIntegrationTest {
         assertThat(child.getSwimLevel()).isEqualTo(SwimLevel.UNASSESSED);
 
         String rawCode = issuedInvitation.getInvitationCode();
-        assertThat(rawCode).matches("[A-Za-z0-9_-]{43}");
+        assertThat(rawCode).matches("[A-HJ-NP-Z2-9]{6}");
         assertThat(invitation.getUserId()).isEqualTo(parent.getId());
         assertThat(invitation.getTokenHash())
                 .isEqualTo(invitationTokenService.hash(rawCode))

@@ -20,6 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
@@ -34,6 +35,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Import({
@@ -49,7 +51,7 @@ class ParentInvitationServiceIntegrationTest {
     @Autowired
     ParentInvitationService parentInvitationService;
 
-    @Autowired
+    @MockitoSpyBean
     InvitationTokenService invitationTokenService;
 
     @Autowired
@@ -80,12 +82,16 @@ class ParentInvitationServiceIntegrationTest {
 
     @Test
     void createsCredentiallessInvitedParentAndStoresOnlyTokenHash() {
+        // given: 별도 사전 조건 없이 신규 학부모를 등록
+
+        // when: 학부모와 초대를 함께 생성
         IssuedInvitation issued = issueParent(
                 "  테스트 학부모  ",
                 "  010-1234-5678  ",
                 "  parent@example.com  "
         );
 
+        // then: 6자리 초대의 해시만 저장하고 계정 설정용 토큰은 긴 길이를 유지
         AppUser parent = findParent(issued.getParentId());
         AccountInvitation invitation = findOnlyInvitation();
 
@@ -98,7 +104,7 @@ class ParentInvitationServiceIntegrationTest {
         assertThat(parent.getEmail()).isEqualTo("parent@example.com");
         assertThat(parent.getPreferredLang()).isEqualTo("ko");
 
-        assertThat(issued.getInvitationCode()).matches("[A-Za-z0-9_-]{43}");
+        assertThat(issued.getInvitationCode()).matches("[A-HJ-NP-Z2-9]{6}");
         assertThat(issued.toString())
                 .contains("invitationCode=[REDACTED]")
                 .doesNotContain(issued.getInvitationCode());
@@ -126,6 +132,84 @@ class ParentInvitationServiceIntegrationTest {
                 .doesNotContain(issued.getInvitationCode())
                 .doesNotContain(invitation.getTokenHash())
                 .doesNotContain(grant.getFlowId());
+    }
+
+    @Test
+    void verificationAcceptsLowercaseCodeWithSurroundingWhitespace() {
+        // given: 영문이 포함된 6자리 초대 코드
+        doReturn("K7M4PX").when(invitationTokenService).generateInvitationCode();
+        IssuedInvitation issued = issueParent();
+
+        // when: 소문자와 앞뒤 공백으로 코드를 확인
+        InvitationCompletionGrant grant = parentInvitationService.verifyInvitation("  k7m4px  ");
+
+        // then: 해당 학부모의 계정 설정 권한을 발급
+        assertThat(grant.parentId()).isEqualTo(issued.getParentId());
+    }
+
+    @Test
+    void verificationRejectsLegacyLongCodeEvenWhenStored() {
+        // given: 기존 형식의 긴 코드 해시가 저장된 초대
+        IssuedInvitation issued = issueParent();
+        String legacyCode = "A".repeat(43);
+        jdbcTemplate.update("UPDATE account_invitation SET token_hash = ? WHERE user_id = ?",
+                invitationTokenService.hash(legacyCode), issued.getParentId());
+
+        // when: 기존 형식의 긴 코드로 확인 요청
+        // then: 6자리 형식이 아니므로 거절
+        assertInvalidInvitation(() -> parentInvitationService.verifyInvitation(legacyCode));
+    }
+
+    @Test
+    void initialIssuanceRegeneratesCodeAlreadyStored() {
+        // given: 이미 발급된 코드가 난수 생성 결과로 다시 나오는 상황
+        doReturn("K7M4PX", "K7M4PX", "N8Q5RY")
+                .when(invitationTokenService).generateInvitationCode();
+        IssuedInvitation original = issueParent();
+
+        // when: 다른 학부모의 초대를 발급
+        IssuedInvitation replacement = issueParent();
+
+        // then: 기존 초대를 유지하고 중복되지 않는 코드를 발급
+        assertThat(replacement.getInvitationCode()).isEqualTo("N8Q5RY");
+        assertThat(parentInvitationService.verifyInvitation(original.getInvitationCode()).parentId())
+                .isEqualTo(original.getParentId());
+        assertThat(parentInvitationService.verifyInvitation(replacement.getInvitationCode()).parentId())
+                .isEqualTo(replacement.getParentId());
+    }
+
+    @Test
+    void reissueRegeneratesCodeAlreadyStoredAndRevokesOriginal() {
+        // given: 재발급 시 기존 코드가 다시 생성되는 상황
+        doReturn("K7M4PX", "K7M4PX", "N8Q5RY")
+                .when(invitationTokenService).generateInvitationCode();
+        IssuedInvitation original = issueParent();
+
+        // when: 같은 학부모의 초대를 재발급
+        IssuedInvitation replacement = parentInvitationService.reissueInvitation(original.getParentId());
+
+        // then: 새 코드만 사용할 수 있고 기존 코드는 폐기
+        assertThat(replacement.getInvitationCode()).isEqualTo("N8Q5RY");
+        assertInvalidInvitation(() -> parentInvitationService.verifyInvitation(original.getInvitationCode()));
+        assertThat(parentInvitationService.verifyInvitation(replacement.getInvitationCode()).parentId())
+                .isEqualTo(original.getParentId());
+    }
+
+    @Test
+    void repeatedCollisionsFailWithoutCreatingAnotherParent() {
+        // given: 항상 이미 저장된 코드만 생성되는 상황
+        doReturn("K7M4PX").when(invitationTokenService).generateInvitationCode();
+        IssuedInvitation original = issueParent();
+
+        // when: 다른 학부모의 초대를 발급
+        // then: 무한 반복 없이 실패하고 기존 학부모와 초대만 유지
+        assertThatThrownBy(this::issueParent)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("사용 가능한 초대 코드를 생성하지 못했습니다.");
+        assertThat(appUserRepository.count()).isEqualTo(1);
+        assertThat(invitationRepository.count()).isEqualTo(1);
+        assertThat(parentInvitationService.verifyInvitation(original.getInvitationCode()).parentId())
+                .isEqualTo(original.getParentId());
     }
 
     @Test

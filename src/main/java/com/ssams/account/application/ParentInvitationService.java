@@ -1,5 +1,6 @@
 package com.ssams.account.application;
 
+import com.ssams.account.repository.AccountInvitationRepository;
 import com.ssams.global.i18n.SupportedLanguage;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,7 +22,7 @@ import java.util.regex.Pattern;
 public class ParentInvitationService {
 
     private static final Pattern INVITATION_CODE =
-            Pattern.compile("[A-Za-z0-9_-]{40,128}");
+            Pattern.compile("[A-HJ-NP-Z2-9]{6}");
     private static final Pattern LOGIN_ID =
             Pattern.compile("[a-z0-9._-]{4,50}");
     private static final int MIN_PASSWORD_CODE_POINTS = 10;
@@ -31,6 +32,7 @@ public class ParentInvitationService {
 
     private final ParentInvitationTransactionService transactionService;
     private final InvitationTokenService tokenService;
+    private final AccountInvitationRepository invitationRepository;
     private final Clock clock;
     private final Duration invitationTtl;
     private final Duration completionGrantTtl;
@@ -38,12 +40,14 @@ public class ParentInvitationService {
     public ParentInvitationService(
             ParentInvitationTransactionService transactionService,
             InvitationTokenService tokenService,
+            AccountInvitationRepository invitationRepository,
             Clock clock,
             @Value("${ssams.invitation.ttl:PT72H}") Duration invitationTtl,
             @Value("${ssams.invitation.completion-grant-ttl:PT10M}") Duration completionGrantTtl
     ) {
         this.transactionService = transactionService;
         this.tokenService = tokenService;
+        this.invitationRepository = invitationRepository;
         this.clock = clock;
         this.invitationTtl = requirePositiveDuration(
                 invitationTtl,
@@ -70,7 +74,7 @@ public class ParentInvitationService {
         String normalizedName = normalizeRequired(name, 100, "name");
         String normalizedPhone = normalizeOptional(phone, 30, "phone");
         String normalizedEmail = normalizeOptional(email, 254, "email");
-        String rawCode = tokenService.generateRawToken();
+        String rawCode = generateUnusedInvitationCode();
 
         ParentInvitationTransactionService.IssuanceReceipt receipt =
                 transactionService.createInvitedParentAndIssue(
@@ -85,7 +89,7 @@ public class ParentInvitationService {
     }
 
     public IssuedInvitation reissueInvitation(long parentId) {
-        String rawCode = tokenService.generateRawToken();
+        String rawCode = generateUnusedInvitationCode();
 
         ParentInvitationTransactionService.IssuanceReceipt receipt =
                 transactionService.reissueInvitation(
@@ -174,6 +178,16 @@ public class ParentInvitationService {
         }
     }
 
+    private String generateUnusedInvitationCode() {
+        for (int attempt = 0; attempt < 10; attempt++) {
+            String code = tokenService.generateInvitationCode();
+            if (invitationRepository.findReferenceByTokenHash(tokenService.hash(code)).isEmpty()) {
+                return code;
+            }
+        }
+        throw new IllegalStateException("사용 가능한 초대 코드를 생성하지 못했습니다.");
+    }
+
     private void requireUsableGrant(InvitationCompletionGrant grant, String flowId) {
         if (grant == null || !grant.matchesFlowId(flowId) || !grant.isUsableAt(now())) {
             throw new InvalidInvitationException();
@@ -184,7 +198,7 @@ public class ParentInvitationService {
         if (invitationCode == null) {
             throw new InvalidInvitationException();
         }
-        String normalized = invitationCode.strip();
+        String normalized = invitationCode.strip().toUpperCase(Locale.ROOT);
         if (!INVITATION_CODE.matcher(normalized).matches()) {
             throw new InvalidInvitationException();
         }

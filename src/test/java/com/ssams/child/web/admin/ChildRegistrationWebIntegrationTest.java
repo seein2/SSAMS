@@ -62,7 +62,7 @@ class ChildRegistrationWebIntegrationTest {
     private static final String FORM_PATH = "/admin/children/new";
     private static final String REGISTRATION_PATH = "/admin/children";
     private static final Pattern ISSUED_CODE = Pattern.compile(
-            "<code class=\"secret-code\">([A-Za-z0-9_-]{43})</code>"
+            "<code class=\"secret-code\">([A-HJ-NP-Z2-9]{6})</code>"
     );
     private static final Pattern SUBMISSION_TOKEN_INPUT = Pattern.compile(
             "<input\\b[^>]*\\bname=\"submissionToken\"[^>]*>",
