@@ -10,7 +10,7 @@
         const imageList = imageEditor.querySelector('[data-notice-image-order]');
         const imageError = imageEditor.querySelector('[data-notice-image-error]');
         const entries = Array.from(imageList.querySelectorAll('[data-existing-image-id]'))
-            .map((item) => ({id: item.dataset.existingImageId}));
+            .map((item) => ({id: item.dataset.existingImageId, preview: item.querySelector('img')}));
         const maxFileBytes = 5 * 1024 * 1024;
         const maxTotalBytes = 25 * 1024 * 1024;
 
@@ -30,6 +30,10 @@
                 const label = document.createElement('span');
                 label.className = 'notice-image-label';
                 const photoLabel = `${imageEditor.dataset.imageLabel} ${index + 1}`;
+                entry.preview.className = 'notice-image-thumbnail';
+                entry.preview.width = 80;
+                entry.preview.height = 80;
+                entry.preview.alt = photoLabel;
                 label.textContent = entry.file
                     ? `${photoLabel} · ${imageEditor.dataset.imageNew}`
                     : photoLabel;
@@ -55,12 +59,15 @@
                 addAction('imageDown', index === entries.length - 1, () => move(index + 1, 'imageDown'));
                 addAction('imageRemove', false, () => {
                     entries.splice(index, 1);
+                    if (entry.file) {
+                        URL.revokeObjectURL(entry.preview.src);
+                    }
                     synchronizeImages(Math.min(index, entries.length - 1), 'imageRemove');
                     if (entries.length === 0) {
                         imageInput.focus();
                     }
                 });
-                item.append(order, label, actions);
+                item.append(order, entry.preview, label, actions);
                 imageList.append(item);
             });
             if (focusIndex >= 0 && focusAction) {
@@ -85,7 +92,11 @@
             imageError.textContent = invalid ? imageEditor.dataset.imageInvalid : '';
             imageInput.setAttribute('aria-invalid', String(invalid));
             if (!invalid) {
-                entries.push(...additions.map((file) => ({file})));
+                entries.push(...additions.map((file) => {
+                    const preview = document.createElement('img');
+                    preview.src = URL.createObjectURL(file);
+                    return {file, preview};
+                }));
             }
             synchronizeImages();
         });

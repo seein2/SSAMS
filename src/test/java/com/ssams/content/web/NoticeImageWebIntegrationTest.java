@@ -33,6 +33,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -81,7 +82,7 @@ class NoticeImageWebIntegrationTest {
         String originalName = "학생-실명-GPS.txt";
         MockMultipartFile upload = new MockMultipartFile("images", originalName, "text/plain", png());
 
-        // when: CSRF를 포함해 공지를 게시하고 상세·목록·이미지를 조회
+        // when: CSRF를 포함해 공지를 게시하고 상세·수정·목록·이미지를 조회
         MvcResult created = mvc.perform(multipart("/admin/notices").file(upload)
                         .with(user(SsamsPrincipal.from(admin))).with(csrf().asHeader())
                         .param("title", "사진 공지").param("audience", "ALL"))
@@ -90,18 +91,52 @@ class NoticeImageWebIntegrationTest {
         String path = imagePath(noticeId);
         String detail = mvc.perform(get("/admin/notices/" + noticeId).with(user(SsamsPrincipal.from(admin))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String edit = mvc.perform(get("/admin/notices/" + noticeId + "/edit").with(user(SsamsPrincipal.from(admin))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String list = mvc.perform(get("/admin/notices").with(user(SsamsPrincipal.from(admin))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        // then: 실제 PNG로 전송하고 상세만 이미지를 요청하며 원본명·저장 키는 화면·URL에 없음
+        // then: 상세·수정 화면에 이미지를 표시하고 목록·화면·URL에 원본명·저장 키를 노출하지 않음
         mvc.perform(get(path).with(user(SsamsPrincipal.from(admin))))
                 .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "private, no-store, max-age=0"))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"));
         String key = storageKey(noticeId);
         assertThat(detail).contains(path).doesNotContain(originalName, key);
+        assertThat(edit).containsPattern("<img[^>]*src=\"" + path + "\"")
+                .contains("alt=\"사진 1\"").doesNotContain(originalName, key);
         assertThat(list).contains("사진 1장").doesNotContain("/notice-images/", originalName, key);
         assertThat(noticeService.findAll(0).getContent().getFirst().imageCount()).isEqualTo(1);
+    }
+
+    @Test
+    void invalidEditRendersThumbnailsInSubmittedOrderWithoutRemovedImages() throws Exception {
+        // given: 기존 사진 세 장에서 둘째를 제거하고 셋째·새 사진·첫째 순서로 바꾼 수정 요청
+        AppUser admin = admin();
+        long noticeId = createWithImages(admin, 3);
+        var notice = noticeService.find(noticeId);
+        String firstId = notice.images().getFirst().id();
+        String thirdId = notice.images().getLast().id();
+
+        // when: 새 사진과 함께 필수 제목을 비운 채 제출해 수정 화면을 재표시
+        String html = mvc.perform(multipart("/admin/notices/" + noticeId)
+                        .file(new MockMultipartFile("images", "photo.png", "image/png", png()))
+                        .with(user(SsamsPrincipal.from(admin))).with(csrf().asHeader())
+                        .param("title", "").param("audience", "ALL")
+                        .param("expectedVersion", Long.toString(notice.version()))
+                        .param("imageOrderPresent", "true")
+                        .param("imageOrder", "existing:" + thirdId, "new:0", "existing:" + firstId))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        // then: 남긴 기존 사진의 미리보기만 요청 순서로 표시하고 새 사진 재선택을 안내하며 저장하지 않음
+        var previewPaths = Pattern.compile("<img[^>]*src=\"(/notice-images/[^\"]+)\"")
+                .matcher(html).results().map(match -> match.group(1)).toList();
+        assertThat(previewPaths).containsExactly(
+                "/notice-images/" + noticeId + "/" + thirdId,
+                "/notice-images/" + noticeId + "/" + firstId
+        );
+        assertThat(html).contains("alt=\"사진 1\"", "alt=\"사진 2\"", "새로 선택한 사진은 다시 선택해 주세요.");
+        assertThat(noticeService.find(noticeId).images()).isEqualTo(notice.images());
     }
 
     @Test
