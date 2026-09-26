@@ -2,6 +2,8 @@ package com.ssams.swim.web;
 
 import com.ssams.account.application.AccountSettingsService;
 import com.ssams.account.domain.AppUser;
+import com.ssams.account.domain.UserStatus;
+import com.ssams.account.repository.AppUserRepository;
 import com.ssams.auth.config.SecurityConfig;
 import com.ssams.child.application.ChildRecordSelectionService;
 import com.ssams.child.domain.ChildStatus;
@@ -17,6 +19,7 @@ import com.ssams.swim.application.IntervalRecordService;
 import com.ssams.swim.application.SwimRecordNotFoundException;
 import com.ssams.swim.application.SwimRecordValidationException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +43,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -76,6 +80,12 @@ class IntervalRecordWebTest {
     @MockitoBean AccountSettingsService languagePreference;
     @MockitoBean IntervalRecordService results;
     @MockitoBean ChildRecordSelectionService children;
+    @MockitoBean AppUserRepository appUserRepository;
+
+    @BeforeEach
+    void allowActiveTestAccounts() {
+        when(appUserRepository.existsByIdAndStatus(anyLong(), any(UserStatus.class))).thenReturn(true);
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"ADMIN", "COACH"})

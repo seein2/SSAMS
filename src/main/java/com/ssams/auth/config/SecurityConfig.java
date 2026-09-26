@@ -1,6 +1,8 @@
 package com.ssams.auth.config;
 
 import com.ssams.auth.security.SsamsPrincipal;
+import com.ssams.account.domain.UserStatus;
+import com.ssams.account.repository.AppUserRepository;
 import com.ssams.auth.web.RoleBasedAuthenticationSuccessHandler;
 import com.ssams.auth.web.SafeAccessDeniedHandler;
 import com.ssams.auth.web.SafeAuthenticationEntryPoint;
@@ -29,6 +31,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationTrustResolver;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -80,6 +83,7 @@ public class SecurityConfig {
 		SafeAuthenticationEntryPoint authenticationEntryPoint,
 		SafeAccessDeniedHandler accessDeniedHandler,
 		ObjectProvider<PushSubscriptionService> pushSubscriptions,
+		ObjectProvider<AppUserRepository> appUsers,
 		ServerProperties serverProperties
 	) throws Exception {
 		return http
@@ -183,7 +187,41 @@ public class SecurityConfig {
 			)
 			.addFilterAfter(new SessionCookieRenewalFilter(
 				serverProperties.getServlet().getSession().getCookie()), AuthorizationFilter.class)
+			.addFilterBefore(new ActiveAccountFilter(appUsers), AuthorizationFilter.class)
 			.build();
+	}
+
+	private static final class ActiveAccountFilter extends OncePerRequestFilter {
+
+		private final ObjectProvider<AppUserRepository> appUsers;
+
+		private ActiveAccountFilter(ObjectProvider<AppUserRepository> appUsers) {
+			this.appUsers = appUsers;
+		}
+
+		@Override
+		protected boolean shouldNotFilter(HttpServletRequest request) {
+			if (request.getDispatcherType() != DispatcherType.REQUEST) return true;
+			String path = request.getRequestURI().substring(request.getContextPath().length());
+			return path.equals("/login") || path.equals("/logout") || path.equals("/access-denied")
+				|| path.equals("/error") || path.equals("/not-found")
+				|| path.startsWith("/css/") || path.startsWith("/js/") || path.startsWith("/images/")
+				|| path.equals("/favicon.ico") || path.equals("/manifest.webmanifest")
+				|| path.equals("/service-worker.js") || path.startsWith("/actuator/")
+				|| path.startsWith("/notice-images/");
+		}
+
+		@Override
+		protected void doFilterInternal(
+			HttpServletRequest request, HttpServletResponse response, FilterChain filterChain
+		) throws ServletException, IOException {
+			if (SecurityContextHolder.getContext().getAuthentication() != null
+					&& SecurityContextHolder.getContext().getAuthentication().getPrincipal() instanceof SsamsPrincipal principal
+					&& !appUsers.getObject().existsByIdAndStatus(principal.getUserId(), UserStatus.ACTIVE)) {
+				throw new AccessDeniedException("Active account is required");
+			}
+			filterChain.doFilter(request, response);
+		}
 	}
 
 	private static String pushDeviceToken(HttpServletRequest request) {

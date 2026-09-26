@@ -2,6 +2,8 @@ package com.ssams.swim.web;
 
 import com.ssams.account.application.AccountSettingsService;
 import com.ssams.account.domain.AppUser;
+import com.ssams.account.domain.UserStatus;
+import com.ssams.account.repository.AppUserRepository;
 import com.ssams.auth.config.SecurityConfig;
 import com.ssams.auth.security.SsamsPrincipal;
 import com.ssams.auth.web.RoleBasedAuthenticationSuccessHandler;
@@ -84,9 +86,11 @@ class SwimRecordWebTest {
     @MockitoBean LanguageSession languageSession;
     @MockitoBean AccountSettingsService languagePreference;
     @MockitoBean SwimRecordService records;
+    @MockitoBean AppUserRepository appUserRepository;
 
     @BeforeEach
     void prepareRecords() {
+        when(appUserRepository.existsByIdAndStatus(anyLong(), any(UserStatus.class))).thenReturn(true);
         when(records.today()).thenReturn(DATE);
         when(records.findRegister(DATE, SwimStroke.FREESTYLE, 50)).thenReturn(register());
         when(records.find(91L)).thenReturn(detail(3));

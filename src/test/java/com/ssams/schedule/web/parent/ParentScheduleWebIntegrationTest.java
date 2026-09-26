@@ -2,6 +2,8 @@ package com.ssams.schedule.web.parent;
 
 import com.ssams.account.application.AccountSettingsService;
 import com.ssams.account.domain.AppUser;
+import com.ssams.account.domain.UserStatus;
+import com.ssams.account.repository.AppUserRepository;
 import com.ssams.auth.config.SecurityConfig;
 import com.ssams.auth.security.SsamsPrincipal;
 import com.ssams.auth.web.RoleBasedAuthenticationSuccessHandler;
@@ -110,11 +112,15 @@ class ParentScheduleWebIntegrationTest {
     @MockitoBean
     ParentScheduleCalendarService calendarService;
 
+    @MockitoBean
+    AppUserRepository appUserRepository;
+
     private SsamsPrincipal parentPrincipal;
 
     @BeforeEach
     void provideCalendarByDefault() {
         reset(calendarService);
+        when(appUserRepository.existsByIdAndStatus(anyLong(), any(UserStatus.class))).thenReturn(true);
         parentPrincipal = parentPrincipal(PARENT_ID);
         when(calendarService.findMonth(anyLong(), anyLong(), any()))
                 .thenReturn(populatedCalendar());
