@@ -20,6 +20,8 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     boolean existsByIdAndRoleAndStatus(Long id, UserRole role, UserStatus status);
 
+    boolean existsByIdAndStatus(Long id, UserStatus status);
+
     List<AppUser> findAllByRoleAndStatusInOrderByNameAscIdAsc(
             UserRole role,
             Collection<UserStatus> statuses

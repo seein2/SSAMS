@@ -3,6 +3,7 @@ package com.ssams.auth;
 import com.ssams.TestcontainersConfiguration;
 import com.ssams.auth.security.SsamsPrincipal;
 import com.ssams.account.domain.AppUser;
+import com.ssams.account.domain.UserRole;
 import com.ssams.account.domain.UserStatus;
 import com.ssams.account.repository.AccountInvitationRepository;
 import com.ssams.account.repository.AppUserRepository;
@@ -341,6 +342,63 @@ class AuthenticationIntegrationTest {
 			.andExpect(status().is3xxRedirection())
 			.andExpect(redirectedUrl("/login?error"))
 			.andExpect(unauthenticated());
+	}
+
+	@ParameterizedTest(name = "[{index}] {0} 계정의 정지된 세션은 접근이 거부된다")
+	@EnumSource(UserRole.class)
+	@DisplayName("로그인 후 계정이 정지되면 모든 역할의 기존 세션은 접근할 수 없다")
+	void suspendedAccountCannotUseExistingSession(UserRole role) throws Exception {
+		// given: 활성 계정으로 로그인한 뒤 DB에서 상태를 정지로 바꾼 기존 세션
+		String loginId = "suspended-session-" + role.name().toLowerCase();
+		String password = "Session-password-123!";
+		AppUser user = switch (role) {
+			case ADMIN -> saveActiveAdmin(loginId, password);
+			case COACH -> saveActiveCoach(loginId, password);
+			case PARENT -> saveActiveParent(loginId, password);
+		};
+		String roleHome = switch (role) {
+			case ADMIN -> "/admin";
+			case COACH -> "/coach";
+			case PARENT -> "/parent";
+		};
+		MockHttpSession session = login(loginId, password, roleHome, role.name());
+		user.suspend();
+		appUserRepository.saveAndFlush(user);
+
+		// when: 기존 세션으로 홈과 역할별 화면 및 설정에 접근
+		// then: 세 경로 모두 상태 검사에서 403으로 거부됨
+		for (String path : new String[] {"/", roleHome, "/settings"}) {
+			mockMvc.perform(get(path).session(session))
+				.andExpect(status().isForbidden())
+				.andExpect(forwardedUrl("/access-denied"));
+		}
+
+		// when: 정지된 세션으로 로그아웃
+		// then: 세션을 종료하고 로그인 화면으로 이동할 수 있음
+		mockMvc.perform(post("/logout").session(session).with(csrf()))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/login?logout"));
+	}
+
+	@Test
+	@DisplayName("로그인 후 탈퇴한 관리자 계정은 기존 세션으로 요청할 수 없다")
+	void withdrawnAdminCannotUseExistingSession() throws Exception {
+		// given: 관리자 로그인 후 DB에서 탈퇴로 바뀐 계정
+		String loginId = "withdrawn-session-admin";
+		String password = "Session-password-123!";
+		AppUser admin = saveActiveAdmin(loginId, password);
+		MockHttpSession session = login(loginId, password, "/admin", "ADMIN");
+		admin.withdraw();
+		appUserRepository.saveAndFlush(admin);
+
+		// when: 기존 세션으로 관리자 화면 조회와 변경 요청을 실행
+		// then: 관리자 역할이 세션에 남아 있어도 두 요청 모두 403으로 거부됨
+		mockMvc.perform(get("/admin").session(session))
+			.andExpect(status().isForbidden())
+			.andExpect(forwardedUrl("/access-denied"));
+		mockMvc.perform(post("/admin/children").session(session).with(csrf()))
+			.andExpect(status().isForbidden())
+			.andExpect(forwardedUrl("/access-denied"));
 	}
 
 	@Test

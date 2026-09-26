@@ -2,6 +2,8 @@ package com.ssams.swim.web.parent;
 
 import com.ssams.account.application.AccountSettingsService;
 import com.ssams.account.domain.AppUser;
+import com.ssams.account.domain.UserStatus;
+import com.ssams.account.repository.AppUserRepository;
 import com.ssams.auth.config.SecurityConfig;
 import com.ssams.auth.security.SsamsPrincipal;
 import com.ssams.auth.web.RoleBasedAuthenticationSuccessHandler;
@@ -100,11 +102,15 @@ class ParentRecordWebIntegrationTest {
     @MockitoBean
     ParentRecordService records;
 
+    @MockitoBean
+    AppUserRepository appUserRepository;
+
     private SsamsPrincipal parent;
 
     @BeforeEach
     void setUp() {
         reset(records);
+        when(appUserRepository.existsByIdAndStatus(anyLong(), any(UserStatus.class))).thenReturn(true);
         AppUser account = AppUser.createInvitedParent("학부모", null, null);
         account.completeInvitation("parent.records", "{noop}password");
         ReflectionTestUtils.setField(account, "id", PARENT_ID);
