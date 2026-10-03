@@ -116,6 +116,13 @@ public class AppUser extends BaseTimeEntity {
         status = UserStatus.ACTIVE;
     }
 
+    public void changePassword(String encodedPassword) {
+        if (status != UserStatus.ACTIVE) {
+            throw new IllegalStateException("Active account is required");
+        }
+        passwordHash = requireText(encodedPassword, "encodedPassword");
+    }
+
     public boolean isInvitedParent() {
         return role == UserRole.PARENT && status == UserStatus.INVITED;
     }

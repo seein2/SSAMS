@@ -1,15 +1,12 @@
 package com.ssams.account.web;
 
+import com.ssams.account.domain.PasswordPolicy;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-import java.nio.charset.StandardCharsets;
-
 public final class InvitationAccountForm {
-
-    private static final int BCRYPT_MAX_PASSWORD_BYTES = 72;
 
     @NotBlank(message = "{validation.invitationAccount.flowId.required}")
     @Size(max = 128, message = "{validation.invitationAccount.flowId.max}")
@@ -74,7 +71,7 @@ public final class InvitationAccountForm {
     @AssertTrue(message = "{validation.invitationAccount.password.byteLimit}")
     public boolean isPasswordWithinByteLimit() {
         return password == null
-                || password.getBytes(StandardCharsets.UTF_8).length <= BCRYPT_MAX_PASSWORD_BYTES;
+                || PasswordPolicy.isWithinByteLimit(password);
     }
 
     @AssertTrue(message = "{validation.invitationAccount.password.codePointLength}")

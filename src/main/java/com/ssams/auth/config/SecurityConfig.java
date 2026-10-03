@@ -92,7 +92,8 @@ public class SecurityConfig {
 			.authorizeHttpRequests(authorize -> authorize
 				.requestMatchers(HttpMethod.GET, "/manifest.webmanifest", "/service-worker.js").permitAll()
 				.requestMatchers(HttpMethod.HEAD, "/manifest.webmanifest", "/service-worker.js").permitAll()
-				.requestMatchers(HttpMethod.GET, "/settings").authenticated()
+				.requestMatchers(HttpMethod.GET, "/settings", "/settings/password").authenticated()
+				.requestMatchers(HttpMethod.POST, "/settings/password").authenticated()
 				.requestMatchers(HttpMethod.POST, "/language").permitAll()
 				.requestMatchers(HttpMethod.GET, "/not-found").permitAll()
 				.requestMatchers(HttpMethod.HEAD, "/not-found").permitAll()

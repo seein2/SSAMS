@@ -24,6 +24,7 @@ public class LanguageController {
             "/",
             "/login",
             "/settings",
+            "/settings/password",
             "/invitations/complete",
             "/invitations/complete/account",
             "/admin",
@@ -50,7 +51,7 @@ public class LanguageController {
             "/access-denied"
     );
     private static final List<Pattern> SAFE_RETURN_PATH_PATTERNS = List.of(
-            "/settings\\?childId=[1-9][0-9]{0,18}",
+            "/settings(?:/password)?\\?childId=[1-9][0-9]{0,18}",
             "/coach/schedule\\?date=\\d{4}-\\d{2}-\\d{2}",
             "/coach/notices(?:\\?page=(?:0|[1-9][0-9]{0,9})|/[1-9][0-9]{0,18})",
             "/parent/children/[1-9][0-9]{0,18}"

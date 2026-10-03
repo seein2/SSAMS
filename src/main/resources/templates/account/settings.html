@@ -21,6 +21,10 @@
                 <div th:unless="${settings.role.name() == 'PARENT'}"><dt th:text="#{settings.account.name}">이름</dt><dd th:text="${settings.name}">이름</dd></div>
                 <div><dt th:text="#{settings.account.loginId}">아이디</dt><dd th:text="${settings.loginId}">아이디</dd></div>
             </dl>
+            <div class="settings-password-action">
+                <a class="button secondary" th:href="${#strings.replace(settingsReturnTo, '/settings', '/settings/password')}"
+                   th:text="#{password.change.title}">비밀번호 변경</a>
+            </div>
         </section>
         <section class="app-panel settings-appearance" aria-labelledby="settings-appearance-heading">
             <h2 id="settings-appearance-heading" th:text="#{settings.appearance.heading}">화면 모드</h2>
