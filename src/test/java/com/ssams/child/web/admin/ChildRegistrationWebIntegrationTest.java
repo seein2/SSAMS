@@ -468,8 +468,10 @@ class ChildRegistrationWebIntegrationTest {
     void newParentRegistrationShowsRawCodeOnlyInNoStoreResponseAndRejectsRefresh(
             CapturedOutput output
     ) throws Exception {
+        // given: 관리자가 신규 학부모와 학생을 등록할 폼과 제출 토큰
         RegistrationFlow flow = openAdminForm();
 
+        // when: 신규 학부모 정보를 포함하여 학생 등록 요청
         MvcResult result = mockMvc.perform(basePost(flow)
                         .param("childName", "  신규 연결 학생  ")
                         .param("childStatus", "ACTIVE")
@@ -484,6 +486,7 @@ class ChildRegistrationWebIntegrationTest {
                 .andExpect(header().doesNotExist(HttpHeaders.LOCATION))
                 .andReturn();
 
+        // then: 초대 코드와 복사 안내는 응답에만 표시되고 같은 요청의 재전송은 거부됨
         String responseBody = result.getResponse().getContentAsString();
         Matcher codeMatcher = ISSUED_CODE.matcher(responseBody);
         assertThat(codeMatcher.find()).isTrue();
@@ -508,7 +511,11 @@ class ChildRegistrationWebIntegrationTest {
 
         assertThat(result.getResponse().getRedirectedUrl()).isNull();
         assertThat(responseBody)
-                .contains(rawCode)
+                .contains(rawCode,
+                        "src=\"/js/account-secret-copy.js\"",
+                        "data-copy-target=\".secret-code\"",
+                        "data-success-ko=\"초대 코드를 복사했습니다.\"",
+                        "data-success-en=\"Invitation code copied.\"")
                 .doesNotContain(tokenHash, flow.submissionToken());
         assertThat(Pattern.compile(Pattern.quote(rawCode)).matcher(responseBody).results().count())
                 .isEqualTo(1);

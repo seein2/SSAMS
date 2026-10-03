@@ -28,6 +28,9 @@ public class AdminInvitationController {
             "invitation.issued.heading",
             "invitation.issued.warning",
             "invitation.code",
+            "invitation.copy",
+            "invitation.copy.success",
+            "invitation.copy.failure",
             "invitation.issued.expiresAt",
             "child.management.backToDetail",
             "common.backToAdmin"

@@ -944,6 +944,10 @@ class InvitationWebIntegrationTest {
                         "href=\"/css/admin-app.css\"",
                         "href=\"/css/admin-child.css\"",
                         "child-result-surface",
+                        "src=\"/js/account-secret-copy.js\"",
+                        "data-copy-target=\".secret-code\"",
+                        "data-success-ko=\"초대 코드를 복사했습니다.\"",
+                        "data-success-en=\"Invitation code copied.\"",
                         "href=\"/admin/children/" + child.getId() + "\"",
                         "value=\"/admin/children/" + child.getId() + "\""
                 )

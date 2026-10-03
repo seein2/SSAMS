@@ -228,7 +228,7 @@ class PasswordWebIntegrationTest {
         // then: 생성값 전달·해시 저장·기존 세션 유지·이전 비밀번호 거부·새로고침 시 결과 미노출
         assertThat(reset.password()).matches("Reset-[A-Za-z2-9]{12}");
         assertThat(reset.toString()).doesNotContain(reset.password(), reset.loginId(), reset.parentName());
-        assertThat(page.getResponse().getContentAsString()).contains(reset.password(), "data-password-copy",
+        assertThat(page.getResponse().getContentAsString()).contains(reset.password(), "data-secret-copy",
                 "/admin/children/" + first.getId()).doesNotContain(parent.getPasswordHash(), "#{");
         assertThat(encoder.matches(reset.password(), parent.getPasswordHash())).isTrue();
         String hash = parent.getPasswordHash();
