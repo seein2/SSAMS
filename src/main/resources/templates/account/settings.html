@@ -21,10 +21,6 @@
                 <div th:unless="${settings.role.name() == 'PARENT'}"><dt th:text="#{settings.account.name}">이름</dt><dd th:text="${settings.name}">이름</dd></div>
                 <div><dt th:text="#{settings.account.loginId}">아이디</dt><dd th:text="${settings.loginId}">아이디</dd></div>
             </dl>
-            <div class="settings-password-action">
-                <a class="button secondary" th:href="${#strings.replace(settingsReturnTo, '/settings', '/settings/password')}"
-                   th:text="#{password.change.title}">비밀번호 변경</a>
-            </div>
         </section>
         <section class="app-panel settings-appearance" aria-labelledby="settings-appearance-heading">
             <h2 id="settings-appearance-heading" th:text="#{settings.appearance.heading}">화면 모드</h2>
@@ -73,11 +69,20 @@
                th:text="#{settings.push.loading}">알림 설정을 확인하고 있어요.</p>
             <noscript><p class="settings-help" th:text="#{settings.push.javascript}">알림 설정을 변경하려면 JavaScript를 켜 주세요.</p></noscript>
         </section>
-        <form th:action="@{/logout}" method="post" class="settings-logout"
-              th:attr="data-confirm-message=#{common.logoutConfirm}"
-              onsubmit="return window.confirm(this.dataset.confirmMessage);">
-            <button class="button secondary" type="submit" th:text="#{common.logout}">로그아웃</button>
-        </form>
+        <section class="app-panel settings-actions" aria-labelledby="settings-actions-heading">
+            <h2 id="settings-actions-heading" th:text="#{settings.actions.heading}">계정 관리</h2>
+            <a class="settings-action-row" th:href="${#strings.replace(settingsReturnTo, '/settings', '/settings/password')}">
+                <span th:text="#{password.change.title}">비밀번호 변경</span>
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+                    <path d="m9 5 7 7-7 7"></path>
+                </svg>
+            </a>
+            <form th:action="@{/logout}" method="post" class="settings-logout"
+                  th:attr="data-confirm-message=#{common.logoutConfirm}"
+                  onsubmit="return window.confirm(this.dataset.confirmMessage);">
+                <button class="settings-action-row" type="submit" th:text="#{common.logout}">로그아웃</button>
+            </form>
+        </section>
     </div>
 </main>
 </body>
