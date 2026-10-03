@@ -327,6 +327,41 @@ class InvitationWebIntegrationTest {
     }
 
     @Test
+    void threeCharacterLoginIdIsRejectedBeforeAccountActivation() throws Exception {
+        // given: 초대 검증을 마친 학부모와 3자 아이디
+        IssuedInvitation issued = issueParent("아이디 길이 검증 학부모");
+        VerifiedFlow flow = verifyInvitation(issued);
+
+        // when: 정상 비밀번호와 3자 아이디로 가입 요청
+        var result = mockMvc.perform(post(ACCOUNT_PATH).session(flow.session()).with(csrf())
+                        .param("flowId", flow.flowId()).param("loginId", "abc")
+                        .param("password", RAW_PASSWORD).param("passwordConfirmation", RAW_PASSWORD))
+                .andExpect(status().isOk()).andExpect(view().name("account/invitation/account")).andReturn();
+
+        // then: 아이디 바로 아래에 길이 오류를 표시하고 계정은 초대 대기로 유지한다
+        assertThat(result.getResponse().getContentAsString()).contains("로그인 ID는 4자 이상 50자 이하로 입력해 주세요.");
+        assertParentIsStillInvited(issued.getParentId());
+    }
+
+    @Test
+    void fourCharacterLoginIdCanCompleteRegistration() throws Exception {
+        // given: 초대 검증을 마친 학부모와 최소 길이인 4자 아이디
+        IssuedInvitation issued = issueParent("최소 길이 아이디 학부모");
+        VerifiedFlow flow = verifyInvitation(issued);
+
+        // when: 정상 비밀번호와 4자 아이디로 가입 요청
+        mockMvc.perform(post(ACCOUNT_PATH).session(flow.session()).with(csrf())
+                        .param("flowId", flow.flowId()).param("loginId", "abcd")
+                        .param("password", RAW_PASSWORD).param("passwordConfirmation", RAW_PASSWORD))
+                .andExpect(redirectedUrl("/login?invitationCompleted"));
+
+        // then: 4자 아이디로 계정이 활성화된다
+        AppUser parent = appUserRepository.findById(issued.getParentId()).orElseThrow();
+        assertThat(parent.getLoginId()).isEqualTo("abcd");
+        assertThat(parent.getStatus()).isEqualTo(UserStatus.ACTIVE);
+    }
+
+    @Test
     void accountValidationErrorsAreProgrammaticallyConnectedToTheirInputs() throws Exception {
         // given: 초대 검증을 마친 학부모와 로그인 ID·비밀번호·확인값 오류를 포함한 입력
         IssuedInvitation issued = issueParent("접근성 검증 학부모");
