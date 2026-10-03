@@ -1,6 +1,7 @@
 package com.ssams.account.application;
 
 import com.ssams.account.repository.AccountInvitationRepository;
+import com.ssams.account.domain.PasswordPolicy;
 import com.ssams.global.i18n.SupportedLanguage;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Value;
@@ -9,7 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -25,8 +25,6 @@ public class ParentInvitationService {
             Pattern.compile("[A-HJ-NP-Z2-9]{6}");
     private static final Pattern LOGIN_ID =
             Pattern.compile("[a-z0-9._-]{4,50}");
-    private static final int MIN_PASSWORD_CODE_POINTS = 10;
-    private static final int MAX_BCRYPT_BYTES = 72;
     private static final Duration MAX_INVITATION_TTL = Duration.ofDays(7);
     private static final Duration MAX_COMPLETION_GRANT_TTL = Duration.ofMinutes(30);
 
@@ -222,9 +220,7 @@ public class ParentInvitationService {
                 || !password.equals(confirmation)) {
             throw new InvalidInvitationInputException();
         }
-        int codePoints = password.codePointCount(0, password.length());
-        int utf8Bytes = password.getBytes(StandardCharsets.UTF_8).length;
-        if (codePoints < MIN_PASSWORD_CODE_POINTS || utf8Bytes > MAX_BCRYPT_BYTES) {
+        if (!PasswordPolicy.isValid(password)) {
             throw new InvalidInvitationInputException();
         }
         return password;

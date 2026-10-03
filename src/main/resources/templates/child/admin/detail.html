@@ -56,6 +56,14 @@
                     <button class="button secondary" type="submit"
                             th:text="#{child.management.parent.reissue}">초대 코드 재발급</button>
                 </form>
+                <form class="child-invitation-reissue-form"
+                      th:if="${child.representativeParentStatus.name() == 'ACTIVE'}"
+                      th:action="@{/admin/parents/{parentId}/password/reset(parentId=${child.representativeParentId})}"
+                      method="post" data-submit-once
+                      th:attr="data-confirm-message=#{password.reset.confirm(${child.representativeParentName})}">
+                    <input type="hidden" name="returnChildId" th:value="${child.id}">
+                    <button class="button secondary" type="submit" th:text="#{password.reset.title}">비밀번호 초기화</button>
+                </form>
             </section>
 
             <section id="lessons" class="child-admin-panel child-detail-lessons"

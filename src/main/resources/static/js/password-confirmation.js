@@ -4,7 +4,7 @@
     const confirmation = document.getElementById('passwordConfirmation');
     const status = document.getElementById('passwordMatchStatus');
 
-    if (!loginId || !password || !confirmation || !status) {
+    if (!password || !confirmation || !status) {
         return;
     }
 
@@ -64,8 +64,14 @@
         }
     };
 
-    loginId.addEventListener('input', () => {
+    loginId?.addEventListener('input', () => {
         dismissServerError(loginId, serverLoginIdError, loginIdHelp);
+    });
+
+    const currentPassword = document.getElementById('currentPassword');
+    const currentPasswordError = document.getElementById('currentPasswordError');
+    currentPassword?.addEventListener('input', () => {
+        dismissServerError(currentPassword, currentPasswordError);
     });
 
     const handlePasswordInput = () => {

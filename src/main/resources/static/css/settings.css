@@ -149,6 +149,8 @@
     text-align: right;
 }
 
+.settings-password-action { margin-top: 20px; }
+
 @media (prefers-reduced-motion: reduce) {
     .settings-switch::before { transition: none; }
 }
