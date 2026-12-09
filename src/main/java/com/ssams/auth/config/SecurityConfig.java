@@ -122,6 +122,7 @@ public class SecurityConfig {
 					.hasRole("ADMIN")
 				.requestMatchers("/records", "/records/**")
 					.hasAnyRole("ADMIN", "COACH")
+				.requestMatchers(HttpMethod.GET, "/internal/analytics").hasRole("ADMIN")
 				.requestMatchers("/admin", "/admin/**").hasRole("ADMIN")
 				.requestMatchers(HttpMethod.GET, "/coach", "/coach/schedule", "/coach/notices", "/coach/notices/*")
 					.hasAnyRole("ADMIN", "COACH")

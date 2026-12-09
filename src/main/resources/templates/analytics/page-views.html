@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/app-head :: base}"></th:block>
+    <title>화면 조회 통계</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/page-view-report.css}">
+    <script defer th:src="@{/js/page-view-report.js}"></script>
+</head>
+<body>
+<main class="page-view-report">
+    <h1>화면 조회 통계</h1>
+    <form class="app-panel report-filter" method="get" th:action="@{/internal/analytics}">
+        <div class="report-date">
+            <label for="report-date">조회 날짜</label>
+            <input id="report-date" name="date" type="date" th:value="${selectedDate}" required>
+        </div>
+        <noscript><button class="button primary" type="submit">조회</button></noscript>
+        <p class="report-error" role="alert" th:if="${dateError}">조회할 날짜를 확인해 주세요.</p>
+    </form>
+
+    <th:block th:if="${report != null}">
+        <section class="app-panel report-summary" aria-labelledby="report-summary-heading">
+            <h2 id="report-summary-heading" th:text="${showingToday ? '오늘 방문 계정 수' : '선택일 방문 계정 수'}">오늘 방문 계정 수</h2>
+            <p class="report-account-count" th:text="|${report.visitedAccounts}/${report.totalAccounts()}|">0/0</p>
+            <p class="report-note">방문한 학부모 / 전체 학부모</p>
+        </section>
+
+        <section class="app-panel" aria-labelledby="parent-views-heading">
+            <h2 id="parent-views-heading">학부모별 이용</h2>
+            <p class="report-note" th:if="${report.parents.empty}">선택일까지 등록된 학부모 계정이 없습니다.</p>
+            <div class="report-table-wrap" th:unless="${report.parents.empty}">
+                <table class="report-table" aria-labelledby="parent-views-heading">
+                    <thead>
+                    <tr>
+                        <th scope="col">학부모</th>
+                        <th scope="col" class="report-visits">방문 횟수</th>
+                        <th scope="col">조회한 화면</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="parent : ${report.parents}">
+                        <th scope="row" th:text="${parent.name}">학부모 이름</th>
+                        <td class="report-visits" th:text="|${parent.visits}회|">0회</td>
+                        <td>
+                            <span class="report-note" th:if="${parent.screens.empty}">조회 없음</span>
+                            <ul class="report-screens" th:unless="${parent.screens.empty}">
+                                <li th:each="screen : ${parent.screens}"
+                                    th:text="|${#messages.msgOrNull('analytics.screen.' + screen.screenCode) ?: '기타 화면'} ${screen.views}회|">홈 1회</li>
+                            </ul>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </th:block>
+</main>
+</body>
+</html>
