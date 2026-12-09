@@ -2,6 +2,7 @@ package com.ssams.swim.application;
 
 import com.ssams.child.application.ParentChildDashboard;
 import com.ssams.child.application.ParentChildDashboardService;
+import com.ssams.swim.application.SwimRecordGraphService.MainEntry;
 import com.ssams.swim.domain.SwimRecord;
 import com.ssams.swim.domain.SwimStroke;
 import com.ssams.swim.repository.SwimRecordRepository;
@@ -11,9 +12,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 
 import static com.ssams.swim.application.SwimRecordValidationException.Reason.INVALID_INPUT;
@@ -22,23 +21,22 @@ import static com.ssams.swim.application.SwimRecordValidationException.Reason.IN
 @Transactional(readOnly = true)
 public class ParentRecordService {
 
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Seoul");
     private static final int HISTORY_PAGE_SIZE = 25;
     private static final int MAX_HISTORY_PAGE = Integer.MAX_VALUE / HISTORY_PAGE_SIZE;
 
     private final ParentChildDashboardService dashboardService;
     private final SwimRecordRepository mainRepository;
     private final IntervalRecordService intervalRecords;
-    private final Clock clock;
+    private final SwimRecordGraphService graphs;
 
     public ParentRecordService(ParentChildDashboardService dashboardService,
                                SwimRecordRepository mainRepository,
                                IntervalRecordService intervalRecords,
-                               Clock clock) {
+                               SwimRecordGraphService graphs) {
         this.dashboardService = dashboardService;
         this.mainRepository = mainRepository;
         this.intervalRecords = intervalRecords;
-        this.clock = clock;
+        this.graphs = graphs;
     }
 
     public MainRecords findMain(long parentId, long childId, SwimStroke stroke, int distanceM, int page) {
@@ -51,16 +49,13 @@ public class ParentRecordService {
         Page<MainEntry> history = mainRepository.findChildHistory(childId, stroke, distanceM,
                         PageRequest.of(page, HISTORY_PAGE_SIZE,
                                 Sort.by(Sort.Order.desc("measuredOn"), Sort.Order.desc("id"))))
-                .map(ParentRecordService::mainEntry);
+                .map(MainEntry::from);
         return new MainRecords(mainGraph.dashboard(), mainGraph.today(), mainGraph.graphFrom(),
                 mainGraph.stroke(), mainGraph.distanceM(), personalBest, mainGraph.graph(), history);
     }
 
     public MainGraph findMainGraph(long parentId, long childId, SwimStroke stroke, int distanceM) {
         ParentChildDashboard dashboard = dashboardService.findDashboard(parentId, childId);
-        if (stroke == null || !SwimRecord.supportsDistance(distanceM)) {
-            throw new SwimRecordValidationException(INVALID_INPUT);
-        }
         return loadMainGraph(dashboard, childId, stroke, distanceM);
     }
 
@@ -69,31 +64,14 @@ public class ParentRecordService {
         return new IntervalRecords(dashboard, intervalRecords.findChildHistory(childId, page));
     }
 
-    private static MainEntry mainEntry(SwimRecord record) {
-        return new MainEntry(record.getMeasuredOn(), record.getElapsedMs());
-    }
-
     private MainGraph loadMainGraph(ParentChildDashboard dashboard, long childId,
                                     SwimStroke stroke, int distanceM) {
-        LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
-        LocalDate graphFrom = today.minusMonths(3);
-        List<MainEntry> graph = mainRepository.findChildGraph(
-                        childId, stroke, distanceM, graphFrom, today)
-                .stream()
-                .map(ParentRecordService::mainEntry)
-                .toList();
-        return new MainGraph(dashboard, today, graphFrom, stroke, distanceM, graph);
+        var graph = graphs.findRecent(childId, stroke, distanceM);
+        return new MainGraph(dashboard, graph.through(), graph.from(), stroke, distanceM, graph.entries());
     }
 
     private static boolean validPage(int page) {
         return page >= 0 && page <= MAX_HISTORY_PAGE;
-    }
-
-    public record MainEntry(LocalDate measuredOn, int elapsedMs) {
-        @Override
-        public String toString() {
-            return "MainEntry{record=[REDACTED]}";
-        }
     }
 
     public record MainGraph(ParentChildDashboard dashboard, LocalDate today, LocalDate graphFrom,

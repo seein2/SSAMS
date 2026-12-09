@@ -341,7 +341,7 @@ class ParentChildDashboardWebIntegrationTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"))
                 .andReturn();
 
-        // then: 요약 카드 없이 자유형 50m 빈 상태를 상세 링크의 접근 가능한 설명으로 제공함
+        // then: 자유형 50m의 빈 상태를 상세 링크의 접근 가능한 설명으로 제공함
         String body = result.getResponse().getContentAsString();
         String recordCard = extractRecordCard(body);
         assertThat(body).contains("href=\"/css/parent-record-chart.css\"")
@@ -349,7 +349,7 @@ class ParentChildDashboardWebIntegrationTest {
         assertSelectedOption(recordCard, "FREESTYLE", "자유형");
         assertSelectedOption(recordCard, "50", "50 m");
         assertThat(recordCard).contains(
-                        "최근 3개월에 측정한 기록이 없습니다.",
+                        "최근 3개월간 자유형 50m 기록이 없습니다.",
                         "href=\"/parent/children/" + child.getId()
                                 + "/records?tab=main&amp;stroke=FREESTYLE&amp;distanceM=50&amp;page=0\"",
                         "기록 상세 보기"
@@ -361,7 +361,7 @@ class ParentChildDashboardWebIntegrationTest {
                 .contains("aria-labelledby=\"dashboard-record-detail-label\"",
                         "aria-describedby=\"dashboard-record-empty-message\"",
                         "id=\"dashboard-record-empty-message\"",
-                        "최근 3개월에 측정한 기록이 없습니다.", "기록 상세 보기")
+                        "최근 3개월간 자유형 50m 기록이 없습니다.", "기록 상세 보기")
                 .doesNotContain("<form", "<select");
     }
 

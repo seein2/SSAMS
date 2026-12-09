@@ -18,7 +18,7 @@ import com.ssams.schedule.repository.ScheduleEventRepository;
 import com.ssams.swim.domain.SwimRecord;
 import com.ssams.swim.domain.SwimStroke;
 import com.ssams.swim.repository.SwimRecordRepository;
-import com.ssams.swim.web.parent.ParentRecordGraph;
+import com.ssams.swim.web.SwimRecordGraph;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -26,6 +26,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -137,7 +139,7 @@ class ParentHomeIntegrationTest {
 
         // then: 세 카드가 같은 자녀를 가리키고 사진은 개수만 표시하며 본문·파일·타대상 내용은 노출하지 않음
         assertThat(nextSchedule(result).entry().title()).isEqualTo("선택 자녀의 다음 일정");
-        assertThat(graph(result).points()).extracting(ParentRecordGraph.Point::time)
+        assertThat(graph(result).points()).extracting(SwimRecordGraph.Point::time)
                 .containsExactly("1:04.25", "1:03.12");
         assertThat(latest.id()).isEqualTo(visible.getId());
         assertThat(latest.createdAt()).isEqualTo(NOW);
@@ -152,6 +154,34 @@ class ParentHomeIntegrationTest {
                         "전체 기록 이력", "인터벌 기록");
         assertThat(html.indexOf("선택 자녀의 다음 일정")).isLessThan(html.indexOf("dashboard-record-card"));
         assertThat(html.indexOf("dashboard-record-card")).isLessThan(html.indexOf("선택 자녀 최신 사진 공지"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"39200, 0.80초 단축", "40800, 0.80초 증가", "40000, 이전 기록과 동일"})
+    void latestRecordSummaryComparesWithThePreviousMeasurement(int elapsedMs, String comparison) throws Exception {
+        // given: 자유형 50m에서 날짜가 다른 두 기록
+        saveRecord(selected, TODAY.minusDays(1), FREESTYLE, 50, 40_000);
+        saveRecord(selected, TODAY, FREESTYLE, 50, elapsedMs);
+
+        // when: 학부모가 자유형 50m 기록 카드를 확인
+        String html = home(selected, FREESTYLE, 50).getResponse().getContentAsString();
+
+        // then: 카드 상단에 측정일과 직전 기록 대비 변화가 표시됨
+        assertThat(html).contains("dashboard-record-time", "dashboard-record-date", comparison);
+        assertThat(html.indexOf("dashboard-record-summary")).isLessThan(html.indexOf("dashboard-record-filters"));
+    }
+
+    @Test
+    void singleRecordSummaryShowsTimeAndDateWithoutAComparison() throws Exception {
+        // given: 선택 종목의 최근 기록이 한 건뿐임
+        saveRecord(selected, TODAY, FREESTYLE, 50, 32_400);
+
+        // when: 학부모가 기록 카드를 확인
+        String html = home(selected, FREESTYLE, 50).getResponse().getContentAsString();
+
+        // then: 기록과 측정일을 표시하고 비교 결과는 표시하지 않음
+        assertThat(html).contains("class=\"dashboard-record-time\">0:32.40", "class=\"dashboard-record-date\"")
+                .doesNotContain("dashboard-record-difference");
     }
 
     @Test
@@ -290,8 +320,8 @@ class ParentHomeIntegrationTest {
         return (LatestNotice) result.getModelAndView().getModel().get("latestNotice");
     }
 
-    private static ParentRecordGraph graph(MvcResult result) {
-        return (ParentRecordGraph) result.getModelAndView().getModel().get("recordGraph");
+    private static SwimRecordGraph graph(MvcResult result) {
+        return (SwimRecordGraph) result.getModelAndView().getModel().get("recordGraph");
     }
 
     private static NextSchedule nextSchedule(MvcResult result) {

@@ -101,6 +101,33 @@
     margin-top: var(--space-section);
 }
 
+.dashboard-record-summary {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 12px;
+}
+
+.dashboard-record-event {
+    flex-basis: 100%;
+    margin: 0;
+    font-weight: 600;
+}
+
+.dashboard-record-time {
+    color: var(--app-text-strong);
+    font-size: clamp(1.65rem, 5vw, 2.2rem);
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-record-date,
+.dashboard-record-difference {
+    margin: 0;
+    color: var(--app-muted);
+    font-size: var(--font-size-label);
+}
+
 .dashboard-record-filters {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;

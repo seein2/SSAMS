@@ -10,8 +10,10 @@ import com.ssams.global.web.SensitiveResponseHeaders;
 import com.ssams.schedule.application.ParentScheduleCalendarService;
 import com.ssams.swim.application.ParentRecordService;
 import com.ssams.swim.application.SwimRecordValidationException;
+import com.ssams.swim.domain.SwimRecord;
 import com.ssams.swim.domain.SwimStroke;
-import com.ssams.swim.web.parent.ParentRecordGraph;
+import com.ssams.swim.web.SwimRecordGraph;
+import com.ssams.swim.web.SwimRecordTime;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,7 +29,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.io.IOException;
-import java.util.List;
 
 @Controller
 public class ParentChildDashboardController {
@@ -35,8 +36,6 @@ public class ParentChildDashboardController {
     private static final Logger log = LoggerFactory.getLogger(
             ParentChildDashboardController.class
     );
-    private static final List<Integer> RECORD_DISTANCES = List.of(25, 50, 100, 200);
-
     private final ParentChildDashboardService dashboardService;
     private final ParentScheduleCalendarService calendarService;
     private final ParentRecordService recordService;
@@ -94,11 +93,21 @@ public class ParentChildDashboardController {
             model.addAttribute("latestNotice", noticeService.findLatest(
                     principal.getUserId(), childId
             ).orElse(null));
-            model.addAttribute("recordGraph", ParentRecordGraph.from(mainGraph.graph()));
+            var entries = mainGraph.graph();
+            var recordGraph = SwimRecordGraph.from(entries);
+            model.addAttribute("recordGraph", recordGraph);
+            if (!entries.isEmpty()) {
+                model.addAttribute("latestRecord", recordGraph.points().getLast());
+            }
+            if (entries.size() > 1) {
+                int difference = entries.getLast().elapsedMs() - entries.get(entries.size() - 2).elapsedMs();
+                model.addAttribute("recordDifference", difference);
+                model.addAttribute("recordDifferenceSeconds", SwimRecordTime.formatSeconds(Math.abs(difference)));
+            }
             model.addAttribute("recordStroke", stroke);
             model.addAttribute("recordDistance", distanceM);
             model.addAttribute("recordStrokes", SwimStroke.values());
-            model.addAttribute("recordDistances", RECORD_DISTANCES);
+            model.addAttribute("recordDistances", SwimRecord.DISTANCES);
             model.addAttribute("parentHomeReturnTo", homePath + homeSectionSuffix);
             model.addAttribute("parentHomeSectionSuffix", homeSectionSuffix);
             model.addAttribute("parentRecordDetailPath", homePath + "/records?tab=main&stroke="

@@ -205,12 +205,12 @@ class SwimRecordVolumeIntegrationTest {
         assertThat(first.graph()).hasSize(graphDays).hasSizeLessThanOrEqualTo(94)
                 .allSatisfy(entry -> assertThat(entry.elapsedMs()).isEqualTo(elapsedMs(
                         SELECTED_STUDENT, FREESTYLE, Math.toIntExact(ChronoUnit.DAYS.between(entry.measuredOn(), TODAY)))));
-        assertThat(first.graph()).extracting(ParentRecordService.MainEntry::measuredOn)
+        assertThat(first.graph()).extracting(SwimRecordGraphService.MainEntry::measuredOn)
                 .doesNotHaveDuplicates().isSorted().startsWith(TODAY.minusMonths(3)).endsWith(TODAY);
         assertThat(first.personalBestMs()).isEqualTo(elapsedMs(SELECTED_STUDENT, FREESTYLE, DAYS - 1));
         assertThat(first.history().getTotalElements()).isEqualTo(DAYS);
         assertThat(first.history().getContent()).hasSize(PAGE_SIZE);
-        assertThat(first.history().getContent()).extracting(ParentRecordService.MainEntry::measuredOn)
+        assertThat(first.history().getContent()).extracting(SwimRecordGraphService.MainEntry::measuredOn)
                 .isSortedAccordingTo(java.util.Comparator.reverseOrder())
                 .startsWith(TODAY).endsWith(TODAY.minusDays(PAGE_SIZE - 1));
         assertThat(last.graph()).isEqualTo(first.graph());
@@ -218,7 +218,7 @@ class SwimRecordVolumeIntegrationTest {
         assertThat(last.history().getTotalElements()).isEqualTo(DAYS);
         assertThat(last.history().getContent()).hasSize(DAYS % PAGE_SIZE);
         assertThat(last.history().isLast()).isTrue();
-        assertThat(last.history().getContent()).extracting(ParentRecordService.MainEntry::measuredOn)
+        assertThat(last.history().getContent()).extracting(SwimRecordGraphService.MainEntry::measuredOn)
                 .isSortedAccordingTo(java.util.Comparator.reverseOrder())
                 .startsWith(TODAY.minusDays((long) lastPage * PAGE_SIZE)).endsWith(TODAY.minusDays(DAYS - 1));
         assertThat(statistics.getPrepareStatementCount()).isPositive().isLessThanOrEqualTo(14);

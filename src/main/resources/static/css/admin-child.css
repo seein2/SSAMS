@@ -469,8 +469,33 @@
     border-top: 1px solid var(--admin-border);
 }
 
-.child-detail-lessons {
+.child-detail-lessons,
+.child-detail-records {
     grid-column: 1 / -1;
+}
+
+#child-records-heading {
+    scroll-margin-top: calc(var(--site-header-height) + 16px);
+}
+
+.child-record-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.child-record-filters .form-field {
+    display: grid;
+    flex: 1 1 8rem;
+    min-width: 0;
+    gap: 4px;
+}
+
+.child-record-period {
+    color: var(--admin-muted);
+    font-size: var(--font-size-label);
 }
 
 .child-lessons-heading h2,
@@ -1025,6 +1050,10 @@
 }
 
 @media (max-width: 480px) {
+    .child-record-filters .button {
+        flex-basis: 100%;
+    }
+
     .child-registration-form {
         padding-inline: 12px;
     }

@@ -6,6 +6,7 @@ import com.ssams.child.application.ParentChildDashboard;
 import com.ssams.child.application.UnavailableParentAccountException;
 import com.ssams.global.web.SensitiveResponseHeaders;
 import com.ssams.swim.application.ParentRecordService;
+import com.ssams.swim.web.SwimRecordGraph;
 import com.ssams.swim.application.SwimRecordValidationException;
 import com.ssams.swim.domain.SwimStroke;
 import com.ssams.swim.web.IntervalRecordTime;
@@ -77,7 +78,7 @@ public class ParentRecordController {
                 Map<Integer, String> times = new HashMap<>();
                 main.history().forEach(entry -> times.put(entry.elapsedMs(), SwimRecordTime.format(entry.elapsedMs())));
                 model.addAttribute("mainTimes", times);
-                model.addAttribute("recordGraph", ParentRecordGraph.from(main.graph()));
+                model.addAttribute("recordGraph", SwimRecordGraph.from(main.graph()));
             } else {
                 var intervals = records.findIntervals(principal.getUserId(), childId, page);
                 dashboard = intervals.dashboard();

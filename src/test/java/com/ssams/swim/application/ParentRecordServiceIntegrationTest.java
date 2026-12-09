@@ -13,7 +13,7 @@ import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.repository.ChildRepository;
 import com.ssams.swim.application.IntervalRecordService.ChildResult;
 import com.ssams.swim.application.IntervalRecordService.ChildTrainingDay;
-import com.ssams.swim.application.ParentRecordService.MainEntry;
+import com.ssams.swim.application.SwimRecordGraphService.MainEntry;
 import com.ssams.swim.application.ParentRecordService.MainGraph;
 import com.ssams.swim.application.ParentRecordService.MainRecords;
 import com.ssams.swim.domain.SwimRecord;

@@ -19,9 +19,10 @@ import com.ssams.global.i18n.LanguageSession;
 import com.ssams.global.i18n.LocalizedMessages;
 import com.ssams.global.web.SafeHtmlNotFoundForwarder;
 import com.ssams.swim.application.ParentRecordService;
+import com.ssams.swim.web.SwimRecordGraph;
 import com.ssams.swim.application.IntervalRecordService;
 import com.ssams.swim.application.ParentRecordService.IntervalRecords;
-import com.ssams.swim.application.ParentRecordService.MainEntry;
+import com.ssams.swim.application.SwimRecordGraphService.MainEntry;
 import com.ssams.swim.application.ParentRecordService.MainRecords;
 import com.ssams.swim.application.SwimRecordValidationException;
 import com.ssams.swim.domain.SwimStroke;
@@ -166,15 +167,15 @@ class ParentRecordWebIntegrationTest {
 
         // then: 공용 그래프 모델로 좌표를 전달하되 문자열 표현에는 기록 원문을 노출하지 않음
         Object model = result.getModelAndView().getModel().get("recordGraph");
-        assertThat(model).isInstanceOf(ParentRecordGraph.class);
-        ParentRecordGraph graph = (ParentRecordGraph) model;
+        assertThat(model).isInstanceOf(SwimRecordGraph.class);
+        SwimRecordGraph graph = (SwimRecordGraph) model;
         assertThat(graph.points()).hasSize(2);
-        assertThat(graph.toString()).isEqualTo("ParentRecordGraph{records=[REDACTED]}")
+        assertThat(graph.toString()).isEqualTo("SwimRecordGraph{records=[REDACTED]}")
                 .doesNotContain(TODAY.toString(), "1:04.25");
         assertThat(graph.points().getFirst().toString()).isEqualTo("Point{record=[REDACTED]}")
                 .doesNotContain(TODAY.minusDays(1).toString(), "1:05.01");
         var sourcePoints = new ArrayList<>(graph.points());
-        var copiedGraph = new ParentRecordGraph(sourcePoints, graph.line(), graph.upperTime(), graph.middleTime(),
+        var copiedGraph = new SwimRecordGraph(sourcePoints, graph.line(), graph.upperTime(), graph.middleTime(),
                 graph.lowerTime(), graph.firstDate(), graph.lastDate());
         sourcePoints.clear();
         assertThat(copiedGraph.points()).hasSize(2);

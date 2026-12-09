@@ -118,7 +118,7 @@ class ParentRecordQueryCountIntegrationTest {
         int graphDays = Math.toIntExact(ChronoUnit.DAYS.between(TODAY.minusMonths(3), TODAY) + 1);
         assertThat(small.graph()).hasSize(30);
         assertThat(large.graph()).hasSize(graphDays).hasSizeLessThanOrEqualTo(94);
-        assertThat(large.graph()).extracting(ParentRecordService.MainEntry::measuredOn)
+        assertThat(large.graph()).extracting(SwimRecordGraphService.MainEntry::measuredOn)
                 .doesNotHaveDuplicates().isSorted()
                 .startsWith(TODAY.minusMonths(3)).endsWith(TODAY);
         assertThat(large.graph()).allSatisfy(entry -> {
@@ -166,7 +166,7 @@ class ParentRecordQueryCountIntegrationTest {
         assertThat(largeQueryCount).isEqualTo(smallQueryCount);
         assertThat(small.graph()).hasSize(30);
         assertThat(large.graph()).hasSize(graphDays).hasSizeLessThanOrEqualTo(94);
-        assertThat(large.graph()).extracting(ParentRecordService.MainEntry::measuredOn)
+        assertThat(large.graph()).extracting(SwimRecordGraphService.MainEntry::measuredOn)
                 .doesNotHaveDuplicates().isSorted()
                 .startsWith(TODAY.minusMonths(3)).endsWith(TODAY);
         assertThat(large.graph()).allSatisfy(entry -> {
