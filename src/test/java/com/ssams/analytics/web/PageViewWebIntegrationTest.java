@@ -64,21 +64,37 @@ class PageViewWebIntegrationTest {
         // given: 로그인한 학부모에게 표시되는 공지 한 건
         Notice notice = notices.saveAndFlush(Notice.publish("수업 공지", "공지 내용", Notice.Audience.ALL, List.of()));
 
-        // when: 학부모가 홈에서 일정·기록·공지 목록·공지 상세를 차례대로 엶
+        // when: 학부모가 홈·일정·기록·공지 목록·공지 상세·마이페이지를 차례대로 엶
         for (String url : List.of(
                 home + "?stroke=FREESTYLE&distanceM=50", home + "/schedule", home + "/records",
-                home + "/notices", home + "/notices/" + notice.getId())) {
+                home + "/notices", home + "/notices/" + notice.getId(), "/settings")) {
             mvc.perform(get(url).with(asParent()))
                     .andExpect(status().isOk())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML));
         }
 
-        // then: 조회 다섯 건이 화면 코드와 동일한 방문 번호로 저장됨
+        // then: 조회 여섯 건이 화면 코드와 동일한 방문 번호로 저장됨
         assertThat(screenCodes()).containsExactly(
-                "parent_home", "parent_schedule", "parent_records", "parent_notices", "parent_notice_detail");
+                "parent_home", "parent_schedule", "parent_records", "parent_notices", "parent_notice_detail",
+                "parent_settings");
         assertThat(jdbc.queryForList("""
                 SELECT DISTINCT visit_no FROM page_view WHERE user_id = ?
                 """, Long.class, parent.getId())).containsExactly(1L);
+    }
+
+    @Test
+    void administratorSettingsRequestDoesNotRecordAParentView() throws Exception {
+        // given: 로그인한 관리자 계정
+        AppUser admin = users.saveAndFlush(AppUser.createAdmin("page-view-admin", "{noop}password", "관리자"));
+
+        // when: 관리자가 마이페이지를 엶
+        mvc.perform(get("/settings").with(user(SsamsPrincipal.from(admin))))
+                .andExpect(status().isOk());
+
+        // then: 학부모 화면 조회 기록을 남기지 않음
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM page_view WHERE user_id = ?
+                """, Long.class, admin.getId())).isZero();
     }
 
     @Test
@@ -130,7 +146,7 @@ class PageViewWebIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/settings", "/manifest.webmanifest", "/actuator/health"})
+    @ValueSource(strings = {"/settings/password", "/manifest.webmanifest", "/actuator/health"})
     void requestsOutsideTrackedScreensDoNotRecordAView(String path) throws Exception {
         // given: 기록 대상에 포함하지 않은 주소
 

@@ -1,5 +1,6 @@
 package com.ssams.analytics.web;
 
+import com.ssams.account.domain.UserRole;
 import com.ssams.analytics.application.PageViewService;
 import com.ssams.auth.security.SsamsPrincipal;
 import jakarta.servlet.DispatcherType;
@@ -30,7 +31,8 @@ public class PageViewWebConfiguration {
             "/parent/children/{childId}/schedule", "parent_schedule",
             "/parent/children/{childId}/records", "parent_records",
             "/parent/children/{childId}/notices", "parent_notices",
-            "/parent/children/{childId}/notices/{noticeId}", "parent_notice_detail"
+            "/parent/children/{childId}/notices/{noticeId}", "parent_notice_detail",
+            "/settings", "parent_settings"
     );
 
     @Bean
@@ -53,6 +55,7 @@ public class PageViewWebConfiguration {
 
                 if (!(request.getUserPrincipal() instanceof Authentication authentication)
                         || !(authentication.getPrincipal() instanceof SsamsPrincipal principal)
+                        || principal.getRole() != UserRole.PARENT
                         || !(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) instanceof String pattern)) {
                     return;
                 }
