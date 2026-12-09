@@ -131,6 +131,7 @@
                     childId=${selectedChildId},noticeId=${latestNotice.id})}">
                 <h2 id="latest-notice-heading" th:text="#{parent.dashboard.notice.heading}">최근 공지</h2>
                 <p class="latest-notice-meta">
+                    <span class="notice-new-badge" th:if="${latestNotice.unread}" th:text="#{parentNotice.new}">새 공지</span>
                     <time th:datetime="${latestNotice.createdAt}"
                           th:text="${#temporals.format(latestNotice.createdAt,
                               #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')}">2026-09-10 10:00</time>

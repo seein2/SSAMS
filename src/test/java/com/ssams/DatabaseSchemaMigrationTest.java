@@ -31,6 +31,7 @@ class DatabaseSchemaMigrationTest {
             "notice_image_deletion",
             "notice_target_child",
             "page_view",
+            "parent_notice_read",
             "push_subscription",
             "recurring_lesson",
             "recurring_lesson_attendance",
@@ -115,6 +116,7 @@ class DatabaseSchemaMigrationTest {
             notice|06|created_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
             notice|07|updated_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
             notice|08|image_count|int|NO|0||<NULL>|<NULL>
+            notice|09|show_as_new|tinyint(1)|NO|0||<NULL>|<NULL>
             notice_image|01|image_id|varchar(36)|NO|<NULL>||utf8mb4|utf8mb4_0900_ai_ci
             notice_image|02|notice_id|bigint|NO|<NULL>||<NULL>|<NULL>
             notice_image|03|storage_key|varchar(50)|NO|<NULL>||utf8mb4|utf8mb4_0900_ai_ci
@@ -132,6 +134,9 @@ class DatabaseSchemaMigrationTest {
             page_view|03|visit_no|bigint|NO|<NULL>||<NULL>|<NULL>
             page_view|04|screen_code|varchar(50)|NO|<NULL>||utf8mb4|utf8mb4_0900_ai_ci
             page_view|05|viewed_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
+            parent_notice_read|01|parent_id|bigint|NO|<NULL>||<NULL>|<NULL>
+            parent_notice_read|02|notice_id|bigint|NO|<NULL>||<NULL>|<NULL>
+            parent_notice_read|03|read_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
             push_subscription|01|id|bigint|NO|<NULL>|auto_increment|<NULL>|<NULL>
             push_subscription|02|user_id|bigint|NO|<NULL>||<NULL>|<NULL>
             push_subscription|03|device_token|varchar(43)|NO|<NULL>||ascii|ascii_bin
@@ -226,6 +231,8 @@ class DatabaseSchemaMigrationTest {
             "page_view:PRIMARY:UNIQUE:id",
             "page_view:idx_page_view_user_visit:NON_UNIQUE:user_id,visit_no,viewed_at",
             "page_view:idx_page_view_viewed_at:NON_UNIQUE:viewed_at",
+            "parent_notice_read:PRIMARY:UNIQUE:parent_id,notice_id",
+            "parent_notice_read:idx_parent_notice_read_notice:NON_UNIQUE:notice_id",
             "push_subscription:PRIMARY:UNIQUE:id",
             "push_subscription:idx_push_user:NON_UNIQUE:user_id",
             "push_subscription:uk_push_device_token:UNIQUE:device_token",
@@ -266,6 +273,8 @@ class DatabaseSchemaMigrationTest {
             "fk_notice_target_child:notice_target_child(child_id)->child(id):NONE:NO ACTION:RESTRICT",
             "fk_notice_target_notice:notice_target_child(notice_id)->notice(id):NONE:NO ACTION:CASCADE",
             "fk_page_view_user:page_view(user_id)->app_user(id):NONE:NO ACTION:CASCADE",
+            "fk_parent_notice_read_notice:parent_notice_read(notice_id)->notice(id):NONE:NO ACTION:CASCADE",
+            "fk_parent_notice_read_parent:parent_notice_read(parent_id)->app_user(id):NONE:NO ACTION:CASCADE",
             "fk_push_user:push_subscription(user_id)->app_user(id):NONE:NO ACTION:CASCADE",
             "fk_recurring_lesson_attendance_child:recurring_lesson_attendance(child_id)"
                     + "->child(id):NONE:NO ACTION:RESTRICT",
@@ -342,6 +351,9 @@ class DatabaseSchemaMigrationTest {
             page_view|chk_page_view_visit_no|CHECK|YES
             page_view|fk_page_view_user|FOREIGN KEY|YES
             page_view|PRIMARY|PRIMARY KEY|YES
+            parent_notice_read|fk_parent_notice_read_notice|FOREIGN KEY|YES
+            parent_notice_read|fk_parent_notice_read_parent|FOREIGN KEY|YES
+            parent_notice_read|PRIMARY|PRIMARY KEY|YES
             push_subscription|fk_push_user|FOREIGN KEY|YES
             push_subscription|PRIMARY|PRIMARY KEY|YES
             push_subscription|uk_push_device_token|UNIQUE|YES
@@ -448,16 +460,16 @@ class DatabaseSchemaMigrationTest {
     }
 
     @Test
-    void emptyDatabaseCreatesExactCurrentTablesAndColumnsThroughV14() {
+    void emptyDatabaseCreatesExactCurrentTablesAndColumnsThroughV15() {
         // given: 애플리케이션 테이블이 하나도 없는 빈 MySQL 스키마
         Flyway flyway = latestFlyway();
 
-        // when: 마이그레이션 V1부터 V14까지 실행
+        // when: 마이그레이션 V1부터 V15까지 실행
         flyway.migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
-        // then: 화면 조회 테이블을 포함한 최종 스키마와 마이그레이션 이력이 일치
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("14");
+        // then: 공지 읽음 테이블을 포함한 최종 스키마와 마이그레이션 이력이 일치
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("15");
         assertThat(jdbcTemplate.queryForList("""
                 SELECT version
                 FROM flyway_schema_history
@@ -465,18 +477,18 @@ class DatabaseSchemaMigrationTest {
                   AND version IS NOT NULL
                 ORDER BY installed_rank
                 """, String.class)).containsExactly(
-                "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"
+                "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"
         );
         assertThat(readApplicationTables(jdbcTemplate))
                 .containsExactlyElementsOf(EXPECTED_TABLES);
         assertThat(readApplicationColumns(jdbcTemplate))
                 .containsExactlyElementsOf(expectedColumnNames());
-        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(148);
+        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(152);
     }
 
     @Test
     void everyApplicationTableAndColumnHasNonBlankComment() {
-        // given: V14까지 적용한 MySQL 데이터베이스
+        // given: V15까지 적용한 MySQL 데이터베이스
         latestFlyway().migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
@@ -498,16 +510,16 @@ class DatabaseSchemaMigrationTest {
                 ORDER BY table_name, ordinal_position
                 """, String.class);
 
-        // then: 22개 테이블과 148개 컬럼 모두에 설명이 있음
-        assertThat(readApplicationTables(jdbcTemplate)).hasSize(22);
-        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(148);
+        // then: 23개 테이블과 152개 컬럼 모두에 설명이 있음
+        assertThat(readApplicationTables(jdbcTemplate)).hasSize(23);
+        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(152);
         assertThat(tablesWithoutComment).isEmpty();
         assertThat(columnsWithoutComment).isEmpty();
     }
 
     @Test
     void currentSchemaKeepsExactMetadataAndGuardSeed() {
-        // given: V14까지 적용한 MySQL 데이터베이스
+        // given: V15까지 적용한 MySQL 데이터베이스
         latestFlyway().migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
@@ -589,19 +601,41 @@ class DatabaseSchemaMigrationTest {
                 .map(value -> value.replace("\\", ""))
                 .toList();
 
-        // then: 화면 조회를 포함한 최종 컬럼·제약·인덱스와 잠금 행이 기대값과 일치
+        // then: 공지 읽음을 포함한 최종 컬럼·제약·인덱스와 잠금 행이 기대값과 일치
         assertThat(storageSummary)
-                .containsExactly("InnoDB:utf8mb4_0900_ai_ci:22");
+                .containsExactly("InnoDB:utf8mb4_0900_ai_ci:23");
         assertThat(columnMetadataSnapshot)
                 .containsExactlyElementsOf(EXPECTED_COLUMN_METADATA);
         assertThat(constraintMetadataSnapshot)
                 .containsExactlyElementsOf(EXPECTED_CONSTRAINT_METADATA);
         assertThat(checkMetadataSnapshot)
                 .containsExactlyElementsOf(EXPECTED_CHECK_METADATA);
-        assertThat(indexes).hasSize(59);
+        assertThat(indexes).hasSize(61);
         assertThat(indexes).containsExactlyInAnyOrderElementsOf(EXPECTED_INDEXES);
         assertThat(foreignKeys).containsExactlyInAnyOrderElementsOf(EXPECTED_FOREIGN_KEYS);
         assertThat(guardIds).containsExactly(1);
+    }
+
+    @Test
+    void upgradingV14PreservesNoticesWithoutMarkingThemAsNew() {
+        // given: V14에서 이미 게시한 공지
+        Flyway.configure().dataSource(dataSource).locations("classpath:db/migration")
+                .target("14").load().migrate();
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        jdbcTemplate.update("""
+                INSERT INTO notice (id, title, body, audience, created_at, updated_at)
+                VALUES (901, '기존 공지', '본문', 'ALL', '2026-09-01 00:00:00', '2026-09-01 00:00:00')
+                """);
+
+        // when: 읽음 상태를 추가하는 V15를 적용
+        latestFlyway().migrate();
+
+        // then: 기존 공지는 유지하고 새 공지 표시 대상에서 제외함
+        assertThat(jdbcTemplate.queryForMap("SELECT title, body, show_as_new FROM notice WHERE id = 901"))
+                .containsEntry("title", "기존 공지").containsEntry("body", "본문");
+        assertThat(jdbcTemplate.queryForObject("SELECT show_as_new FROM notice WHERE id = 901", Boolean.class))
+                .isFalse();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM parent_notice_read", Long.class)).isZero();
     }
 
     @Test

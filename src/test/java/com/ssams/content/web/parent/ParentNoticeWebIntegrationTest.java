@@ -9,6 +9,8 @@ import com.ssams.child.domain.Child;
 import com.ssams.child.domain.ChildStatus;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.repository.ChildRepository;
+import com.ssams.content.application.AdminNoticeService;
+import com.ssams.content.application.NoticeCommand;
 import com.ssams.content.domain.Notice;
 import com.ssams.content.repository.NoticeRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -20,6 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -27,14 +30,20 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 import static com.ssams.content.domain.Notice.Audience.ALL;
 import static com.ssams.content.domain.Notice.Audience.SELECTED_CHILDREN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -59,6 +68,9 @@ class ParentNoticeWebIntegrationTest {
     NoticeRepository noticeRepository;
 
     @Autowired
+    AdminNoticeService noticeManagement;
+
+    @Autowired
     ChildRepository childRepository;
 
     @Autowired
@@ -66,6 +78,9 @@ class ParentNoticeWebIntegrationTest {
 
     @Autowired
     AccountInvitationRepository invitationRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @BeforeEach
     void cleanDatabaseBeforeTest() {
@@ -110,6 +125,98 @@ class ParentNoticeWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("content/detail"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"));
+    }
+
+    @Test
+    void readingANewNoticeFollowsTheAccountAcrossChildren() throws Exception {
+        // given: 두 자녀를 둔 학부모와 별도의 학부모에게 모두 보이는 새 공지
+        AppUser reader = saveActiveParent("reader-parent", "읽는 학부모");
+        Child first = saveChild(reader, "첫 자녀", ChildStatus.ACTIVE);
+        Child second = saveChild(reader, "다른 자녀", ChildStatus.ACTIVE);
+        AppUser otherParent = saveActiveParent("other-reader", "다른 학부모");
+        Child otherChild = saveChild(otherParent, "다른 집 자녀", ChildStatus.ACTIVE);
+        Notice notice = publish("새로 게시한 공지", null, ALL);
+        mockMvc.perform(get(noticeListPath(second)).with(parent(reader)))
+                .andExpect(content().string(containsString("notice-new-badge")));
+
+        // when: 첫 자녀 화면에서 새 공지 상세를 엶
+        mockMvc.perform(get(noticeListPath(first) + "/{noticeId}", notice.getId()).with(parent(reader)))
+                .andExpect(status().isOk());
+
+        // then: 같은 계정의 다른 자녀 목록에서 표시가 사라지고 다른 학부모에게는 남아 있음
+        mockMvc.perform(get(noticeListPath(second)).with(parent(reader)))
+                .andExpect(content().string(not(containsString("notice-new-badge"))));
+        mockMvc.perform(get(noticeListPath(otherChild)).with(parent(otherParent)))
+                .andExpect(content().string(containsString("notice-new-badge")));
+    }
+
+    @Test
+    void listHeadAndDeniedDetailDoNotSaveAReadReceipt() throws Exception {
+        // given: 본인 자녀 중 한 명에게만 공개한 새 공지
+        AppUser reader = saveActiveParent("notice-read-scope", "학부모");
+        Child target = saveChild(reader, "대상 자녀", ChildStatus.ACTIVE);
+        Child other = saveChild(reader, "대상이 아닌 자녀", ChildStatus.ACTIVE);
+        Notice notice = publish("대상 공지", null, SELECTED_CHILDREN, target.getId());
+
+        // when: 목록을 열고 상세 HEAD 및 공개 대상이 아닌 자녀의 상세 GET을 요청
+        mockMvc.perform(get(noticeListPath(target)).with(parent(reader))).andExpect(status().isOk());
+        mockMvc.perform(head(noticeListPath(target) + "/{noticeId}", notice.getId()).with(parent(reader)))
+                .andExpect(status().isOk());
+        mockMvc.perform(get(noticeListPath(other) + "/{noticeId}", notice.getId()).with(parent(reader)))
+                .andExpect(status().isNotFound());
+
+        // then: 읽음 기록이 없고 대상 자녀의 목록에 새 공지 표시가 남아 있음
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM parent_notice_read", Long.class)).isZero();
+        mockMvc.perform(get(noticeListPath(target)).with(parent(reader)))
+                .andExpect(content().string(containsString("notice-new-badge")));
+    }
+
+    @Test
+    void concurrentDetailRequestsStoreOnlyOneReceipt() throws Exception {
+        // given: 한 학부모에게 보이는 새 공지와 동시에 출발하는 두 요청
+        AppUser reader = saveActiveParent("notice-parallel-reader", "학부모");
+        Child child = saveChild(reader, "학생", ChildStatus.ACTIVE);
+        Notice notice = publish("동시 조회 공지", null, ALL);
+        CyclicBarrier start = new CyclicBarrier(2);
+        Callable<Integer> open = () -> {
+            start.await(10, TimeUnit.SECONDS);
+            return mockMvc.perform(get(noticeListPath(child) + "/{noticeId}", notice.getId()).with(parent(reader)))
+                    .andReturn().getResponse().getStatus();
+        };
+
+        // when: 같은 계정으로 공지 상세를 동시에 엶
+        int firstStatus;
+        int secondStatus;
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(open);
+            var second = executor.submit(open);
+            firstStatus = first.get(15, TimeUnit.SECONDS);
+            secondStatus = second.get(15, TimeUnit.SECONDS);
+        }
+
+        // then: 두 응답이 성공하고 읽음 기록은 한 건만 저장됨
+        assertThat(firstStatus).isEqualTo(200);
+        assertThat(secondStatus).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM parent_notice_read", Long.class)).isEqualTo(1L);
+    }
+
+    @Test
+    void editingANoticePublishedBeforeTheUpgradeDoesNotShowANewBadge() throws Exception {
+        // given: V15 이전에 게시된 공지와 열람 대상 학부모
+        AppUser reader = saveActiveParent("legacy-notice-reader", "학부모");
+        Child child = saveChild(reader, "학생", ChildStatus.ACTIVE);
+        Notice notice = publish("기존 공지", null, ALL);
+        AppUser admin = appUserRepository.saveAndFlush(AppUser.createAdmin("legacy-notice-admin", "{noop}password", "관리자"));
+        jdbc.update("UPDATE notice SET show_as_new = FALSE WHERE id = ?", notice.getId());
+
+        // when: 공지를 수정하고 학부모 목록을 엶
+        noticeManagement.update(admin.getId(), notice.getId(), notice.getVersion(),
+                new NoticeCommand("수정한 기존 공지", null, ALL, List.of(), false));
+        String html = mockMvc.perform(get(noticeListPath(child)).with(parent(reader)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        // then: 수정된 제목을 표시하고 새 공지 표시는 붙이지 않음
+        assertThat(html).contains("수정한 기존 공지").doesNotContain("notice-new-badge");
     }
 
     @Test

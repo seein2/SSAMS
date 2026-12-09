@@ -185,6 +185,23 @@ class ParentHomeIntegrationTest {
     }
 
     @Test
+    void latestNoticeBadgeDisappearsFromHomeAfterReading() throws Exception {
+        // given: 학부모가 아직 열지 않은 최근 공지
+        Notice notice = saveNotice("아직 읽지 않은 공지", selected, 0);
+        String before = home(selected, FREESTYLE, 50).getResponse().getContentAsString();
+
+        // when: 홈에서 연결되는 공지 상세를 열고 다시 홈을 확인
+        mockMvc.perform(get("/parent/children/{childId}/notices/{noticeId}", selected.getId(), notice.getId())
+                        .with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk());
+        String after = home(selected, FREESTYLE, 50).getResponse().getContentAsString();
+
+        // then: 최근 공지는 계속 표시하고 새 공지 표시만 사라짐
+        assertThat(before).contains("notice-new-badge");
+        assertThat(after).contains("아직 읽지 않은 공지").doesNotContain("notice-new-badge");
+    }
+
+    @Test
     void deletingLatestNoticesUpdatesTheHomeThenShowsAnExplicitEmptyNoticeCard() throws Exception {
         // given: 전체 공지와 그보다 최근인 선택 자녀 전용 공지가 홈에 표시되는 상태
         Notice older = saveNotice("남아 있는 전체 공지", null, 0);

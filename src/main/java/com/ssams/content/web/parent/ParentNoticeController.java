@@ -7,9 +7,11 @@ import com.ssams.content.application.NoticeNotFoundException;
 import com.ssams.content.application.NoticeValidationException;
 import com.ssams.content.application.ParentNoticeService;
 import com.ssams.global.web.SensitiveResponseHeaders;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -79,15 +81,14 @@ public class ParentNoticeController {
             @PathVariable long noticeId,
             @AuthenticationPrincipal SsamsPrincipal principal,
             Model model,
+            HttpServletRequest request,
             HttpServletResponse response
     ) {
         SensitiveResponseHeaders.preventCaching(response);
         try {
-            var result = noticeService.findDetail(
-                    principal.getUserId(),
-                    childId,
-                    noticeId
-            );
+            var result = HttpMethod.GET.matches(request.getMethod())
+                    ? noticeService.openDetail(principal.getUserId(), childId, noticeId)
+                    : noticeService.findDetail(principal.getUserId(), childId, noticeId);
             addNavigationModel(model, childId, 0);
             model.addAttribute("dashboard", result.dashboard());
             model.addAttribute("selectedChildId", childId);

@@ -942,6 +942,17 @@ textarea:focus-visible {
     overflow-wrap: anywhere;
 }
 
+.notice-new-badge {
+    display: inline-block;
+    width: fit-content;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--app-primary-soft);
+    color: var(--app-primary-strong);
+    font-size: var(--font-size-caption);
+    font-weight: 700;
+}
+
 /* 패널의 기본 표면을 공유하고, 모바일 여백은 각 화면에서 유지한다. */
 .app-panel,
 .admin-dashboard-card,

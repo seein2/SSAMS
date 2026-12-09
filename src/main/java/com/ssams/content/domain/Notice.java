@@ -78,6 +78,9 @@ public class Notice extends BaseTimeEntity {
     @Column(name = "image_count", nullable = false)
     private int imageCount;
 
+    @Column(name = "show_as_new", nullable = false, updatable = false)
+    private boolean showAsNew;
+
     protected Notice() {
     }
 
@@ -89,6 +92,7 @@ public class Notice extends BaseTimeEntity {
     ) {
         Notice notice = new Notice();
         notice.revise(title, body, audience, targetChildIds);
+        notice.showAsNew = true;
         return notice;
     }
 
@@ -144,6 +148,10 @@ public class Notice extends BaseTimeEntity {
 
     public int getImageCount() {
         return imageCount;
+    }
+
+    public boolean showsAsNew() {
+        return showAsNew;
     }
 
     public void replaceImages(List<NoticeImage> orderedImages) {
