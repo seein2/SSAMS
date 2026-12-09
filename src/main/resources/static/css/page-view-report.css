@@ -1,0 +1,107 @@
+.page-view-report {
+    display: grid;
+    gap: 16px;
+    width: min(100% - 32px, 56rem);
+    margin: 36px auto;
+}
+
+.page-view-report h1,
+.page-view-report h2 {
+    margin: 0;
+}
+
+.page-view-report h1 {
+    font-size: clamp(1.6rem, 4vw, 2.25rem);
+}
+
+.page-view-report h2 {
+    font-size: var(--font-size-section-title);
+    margin-bottom: 12px;
+}
+
+.report-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.report-date {
+    display: grid;
+    gap: 4px;
+}
+
+.report-date input {
+    min-height: var(--control-target-size);
+    padding: 6px 10px;
+    border: 1px solid var(--app-control-border);
+    border-radius: var(--radius-control);
+    background: var(--app-surface);
+    color: var(--app-text);
+}
+
+.report-note {
+    margin: 0;
+    font-size: var(--font-size-help);
+    color: var(--app-muted);
+}
+
+.report-error {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--app-danger);
+    font-size: var(--font-size-help);
+}
+
+.report-summary h2 {
+    margin-bottom: 4px;
+}
+
+.report-account-count {
+    margin: 0 0 4px;
+    font-size: clamp(1.5rem, 4vw, 2.25rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.report-table-wrap {
+    overflow-x: auto;
+}
+
+.report-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.report-table :is(th, td) {
+    padding: 10px;
+    border-bottom: 1px solid var(--app-border);
+    text-align: left;
+    vertical-align: top;
+}
+
+.report-table .report-visits {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.report-table thead {
+    background: var(--app-surface-soft);
+}
+
+.report-screens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.report-screens li {
+    padding: 2px 7px;
+    border-radius: var(--radius-control);
+    background: var(--app-surface-soft);
+    white-space: nowrap;
+}

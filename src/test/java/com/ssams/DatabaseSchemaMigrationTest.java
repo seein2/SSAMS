@@ -30,6 +30,7 @@ class DatabaseSchemaMigrationTest {
             "notice_image",
             "notice_image_deletion",
             "notice_target_child",
+            "page_view",
             "push_subscription",
             "recurring_lesson",
             "recurring_lesson_attendance",
@@ -126,6 +127,11 @@ class DatabaseSchemaMigrationTest {
             notice_image_deletion|02|created_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
             notice_target_child|01|notice_id|bigint|NO|<NULL>||<NULL>|<NULL>
             notice_target_child|02|child_id|bigint|NO|<NULL>||<NULL>|<NULL>
+            page_view|01|id|bigint|NO|<NULL>|auto_increment|<NULL>|<NULL>
+            page_view|02|user_id|bigint|NO|<NULL>||<NULL>|<NULL>
+            page_view|03|visit_no|bigint|NO|<NULL>||<NULL>|<NULL>
+            page_view|04|screen_code|varchar(50)|NO|<NULL>||utf8mb4|utf8mb4_0900_ai_ci
+            page_view|05|viewed_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
             push_subscription|01|id|bigint|NO|<NULL>|auto_increment|<NULL>|<NULL>
             push_subscription|02|user_id|bigint|NO|<NULL>||<NULL>|<NULL>
             push_subscription|03|device_token|varchar(43)|NO|<NULL>||ascii|ascii_bin
@@ -217,6 +223,9 @@ class DatabaseSchemaMigrationTest {
             "notice_image_deletion:PRIMARY:UNIQUE:storage_key",
             "notice_target_child:PRIMARY:UNIQUE:notice_id,child_id",
             "notice_target_child:idx_notice_target_child:NON_UNIQUE:child_id,notice_id",
+            "page_view:PRIMARY:UNIQUE:id",
+            "page_view:idx_page_view_user_visit:NON_UNIQUE:user_id,visit_no,viewed_at",
+            "page_view:idx_page_view_viewed_at:NON_UNIQUE:viewed_at",
             "push_subscription:PRIMARY:UNIQUE:id",
             "push_subscription:idx_push_user:NON_UNIQUE:user_id",
             "push_subscription:uk_push_device_token:UNIQUE:device_token",
@@ -256,6 +265,7 @@ class DatabaseSchemaMigrationTest {
             "fk_notice_image_notice:notice_image(notice_id)->notice(id):NONE:NO ACTION:CASCADE",
             "fk_notice_target_child:notice_target_child(child_id)->child(id):NONE:NO ACTION:RESTRICT",
             "fk_notice_target_notice:notice_target_child(notice_id)->notice(id):NONE:NO ACTION:CASCADE",
+            "fk_page_view_user:page_view(user_id)->app_user(id):NONE:NO ACTION:CASCADE",
             "fk_push_user:push_subscription(user_id)->app_user(id):NONE:NO ACTION:CASCADE",
             "fk_recurring_lesson_attendance_child:recurring_lesson_attendance(child_id)"
                     + "->child(id):NONE:NO ACTION:RESTRICT",
@@ -329,6 +339,9 @@ class DatabaseSchemaMigrationTest {
             notice_target_child|fk_notice_target_child|FOREIGN KEY|YES
             notice_target_child|fk_notice_target_notice|FOREIGN KEY|YES
             notice_target_child|PRIMARY|PRIMARY KEY|YES
+            page_view|chk_page_view_visit_no|CHECK|YES
+            page_view|fk_page_view_user|FOREIGN KEY|YES
+            page_view|PRIMARY|PRIMARY KEY|YES
             push_subscription|fk_push_user|FOREIGN KEY|YES
             push_subscription|PRIMARY|PRIMARY KEY|YES
             push_subscription|uk_push_device_token|UNIQUE|YES
@@ -397,6 +410,7 @@ class DatabaseSchemaMigrationTest {
             notice_image|chk_notice_image_format|(`format` in (_utf8mb4'image/jpeg',_utf8mb4'image/png'))
             notice_image|chk_notice_image_order|(`display_order` between 0 and 4)
             notice_image|chk_notice_image_size|(`size_bytes` > 0)
+            page_view|chk_page_view_visit_no|(`visit_no` > 0)
             recurring_lesson|chk_recurring_lesson_date_range|((`end_date` is null) or (`start_date` <= `end_date`))
             recurring_lesson_attendance|chk_recurring_lesson_attendance_status|(`status` in (_utf8mb4'PRESENT',_utf8mb4'ABSENT'))
             recurring_lesson_conflict_guard|chk_recurring_lesson_conflict_guard_singleton|(`guard_id` = 1)
@@ -434,16 +448,16 @@ class DatabaseSchemaMigrationTest {
     }
 
     @Test
-    void emptyDatabaseCreatesExactCurrentTablesAndColumnsThroughV13() {
+    void emptyDatabaseCreatesExactCurrentTablesAndColumnsThroughV14() {
         // given: 애플리케이션 테이블이 하나도 없는 빈 MySQL 스키마
         Flyway flyway = latestFlyway();
 
-        // when: 최종 마이그레이션 V1부터 V13까지 실행
+        // when: 마이그레이션 V1부터 V14까지 실행
         flyway.migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
-        // then: 열세 버전과 21개 테이블·143개 컬럼이 최종 계약과 정확히 일치
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("13");
+        // then: 화면 조회 테이블을 포함한 최종 스키마와 마이그레이션 이력이 일치
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("14");
         assertThat(jdbcTemplate.queryForList("""
                 SELECT version
                 FROM flyway_schema_history
@@ -451,18 +465,18 @@ class DatabaseSchemaMigrationTest {
                   AND version IS NOT NULL
                 ORDER BY installed_rank
                 """, String.class)).containsExactly(
-                "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"
+                "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"
         );
         assertThat(readApplicationTables(jdbcTemplate))
                 .containsExactlyElementsOf(EXPECTED_TABLES);
         assertThat(readApplicationColumns(jdbcTemplate))
                 .containsExactlyElementsOf(expectedColumnNames());
-        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(143);
+        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(148);
     }
 
     @Test
     void everyApplicationTableAndColumnHasNonBlankComment() {
-        // given: 빈 MySQL 스키마에 최종 V1부터 V13까지 적용한 데이터베이스
+        // given: V14까지 적용한 MySQL 데이터베이스
         latestFlyway().migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
@@ -484,16 +498,16 @@ class DatabaseSchemaMigrationTest {
                 ORDER BY table_name, ordinal_position
                 """, String.class);
 
-        // then: 21개 테이블과 143개 컬럼 모두 비어 있지 않은 설명을 보유
-        assertThat(readApplicationTables(jdbcTemplate)).hasSize(21);
-        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(143);
+        // then: 22개 테이블과 148개 컬럼 모두에 설명이 있음
+        assertThat(readApplicationTables(jdbcTemplate)).hasSize(22);
+        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(148);
         assertThat(tablesWithoutComment).isEmpty();
         assertThat(columnsWithoutComment).isEmpty();
     }
 
     @Test
     void currentSchemaKeepsExactMetadataAndGuardSeed() {
-        // given: 빈 MySQL 스키마에 최종 V1부터 V13까지 적용한 데이터베이스
+        // given: V14까지 적용한 MySQL 데이터베이스
         latestFlyway().migrate();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
 
@@ -575,16 +589,16 @@ class DatabaseSchemaMigrationTest {
                 .map(value -> value.replace("\\", ""))
                 .toList();
 
-        // then: 143개 컬럼·91개 제약·56개 인덱스·19개 FK와 저장 설정·잠금 행이 유지
+        // then: 화면 조회를 포함한 최종 컬럼·제약·인덱스와 잠금 행이 기대값과 일치
         assertThat(storageSummary)
-                .containsExactly("InnoDB:utf8mb4_0900_ai_ci:21");
+                .containsExactly("InnoDB:utf8mb4_0900_ai_ci:22");
         assertThat(columnMetadataSnapshot)
                 .containsExactlyElementsOf(EXPECTED_COLUMN_METADATA);
         assertThat(constraintMetadataSnapshot)
                 .containsExactlyElementsOf(EXPECTED_CONSTRAINT_METADATA);
         assertThat(checkMetadataSnapshot)
                 .containsExactlyElementsOf(EXPECTED_CHECK_METADATA);
-        assertThat(indexes).hasSize(56);
+        assertThat(indexes).hasSize(59);
         assertThat(indexes).containsExactlyInAnyOrderElementsOf(EXPECTED_INDEXES);
         assertThat(foreignKeys).containsExactlyInAnyOrderElementsOf(EXPECTED_FOREIGN_KEYS);
         assertThat(guardIds).containsExactly(1);
