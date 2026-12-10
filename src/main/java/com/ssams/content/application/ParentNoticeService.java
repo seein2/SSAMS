@@ -48,10 +48,10 @@ public class ParentNoticeService {
         ParentChildDashboard dashboard = dashboardService.findDashboard(parentId, childId);
         Page<Notice> notices = noticeRepository.findVisibleToChild(
                 childId, PageRequest.of(page, PAGE_SIZE, PUBLISHED_ORDER));
-        List<Long> trackedIds = notices.stream().filter(Notice::showsAsNew).map(Notice::getId).toList();
-        Set<Long> readIds = noticeReads.findReadNoticeIds(parentId, trackedIds);
+        List<Long> noticeIds = notices.map(Notice::getId).getContent();
+        Set<Long> readIds = noticeReads.findReadNoticeIds(parentId, noticeIds);
         return new ParentNoticePage(dashboard,
-                notices.map(notice -> summary(notice, notice.showsAsNew() && !readIds.contains(notice.getId()))));
+                notices.map(notice -> summary(notice, !readIds.contains(notice.getId()))));
     }
 
     public ParentDetail findDetail(long parentId, long childId, long noticeId) {
@@ -68,7 +68,7 @@ public class ParentNoticeService {
         Notice notice = noticeRepository.findVisibleById(noticeId, childId)
                 .orElseThrow(NoticeNotFoundException::new);
         ParentDetail result = new ParentDetail(dashboard, detail(notice));
-        if (markRead && notice.showsAsNew()) {
+        if (markRead) {
             noticeReads.markRead(parentId, noticeId);
         }
         return result;
@@ -87,7 +87,7 @@ public class ParentNoticeService {
                         notice.getTitle(),
                         notice.getCreatedAt(),
                         notice.getImageCount(),
-                        notice.showsAsNew() && noticeReads.findReadNoticeIds(parentId, List.of(notice.getId())).isEmpty()
+                        noticeReads.findReadNoticeIds(parentId, List.of(notice.getId())).isEmpty()
                 ));
     }
 

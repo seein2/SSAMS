@@ -116,7 +116,6 @@ class DatabaseSchemaMigrationTest {
             notice|06|created_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
             notice|07|updated_at|datetime(6)|NO|<NULL>||<NULL>|<NULL>
             notice|08|image_count|int|NO|0||<NULL>|<NULL>
-            notice|09|show_as_new|tinyint(1)|NO|0||<NULL>|<NULL>
             notice_image|01|image_id|varchar(36)|NO|<NULL>||utf8mb4|utf8mb4_0900_ai_ci
             notice_image|02|notice_id|bigint|NO|<NULL>||<NULL>|<NULL>
             notice_image|03|storage_key|varchar(50)|NO|<NULL>||utf8mb4|utf8mb4_0900_ai_ci
@@ -483,7 +482,7 @@ class DatabaseSchemaMigrationTest {
                 .containsExactlyElementsOf(EXPECTED_TABLES);
         assertThat(readApplicationColumns(jdbcTemplate))
                 .containsExactlyElementsOf(expectedColumnNames());
-        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(152);
+        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(151);
     }
 
     @Test
@@ -510,9 +509,9 @@ class DatabaseSchemaMigrationTest {
                 ORDER BY table_name, ordinal_position
                 """, String.class);
 
-        // then: 23개 테이블과 152개 컬럼 모두에 설명이 있음
+        // then: 23개 테이블과 151개 컬럼 모두에 설명이 있음
         assertThat(readApplicationTables(jdbcTemplate)).hasSize(23);
-        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(152);
+        assertThat(readApplicationColumns(jdbcTemplate)).hasSize(151);
         assertThat(tablesWithoutComment).isEmpty();
         assertThat(columnsWithoutComment).isEmpty();
     }
@@ -617,7 +616,7 @@ class DatabaseSchemaMigrationTest {
     }
 
     @Test
-    void upgradingV14PreservesNoticesWithoutMarkingThemAsNew() {
+    void upgradingV14PreservesNoticesAndCreatesAnEmptyReadTable() {
         // given: V14에서 이미 게시한 공지
         Flyway.configure().dataSource(dataSource).locations("classpath:db/migration")
                 .target("14").load().migrate();
@@ -630,11 +629,9 @@ class DatabaseSchemaMigrationTest {
         // when: 읽음 상태를 추가하는 V15를 적용
         latestFlyway().migrate();
 
-        // then: 기존 공지는 유지하고 새 공지 표시 대상에서 제외함
-        assertThat(jdbcTemplate.queryForMap("SELECT title, body, show_as_new FROM notice WHERE id = 901"))
+        // then: 기존 공지를 보존하고 읽음 테이블을 비워 둠
+        assertThat(jdbcTemplate.queryForMap("SELECT title, body FROM notice WHERE id = 901"))
                 .containsEntry("title", "기존 공지").containsEntry("body", "본문");
-        assertThat(jdbcTemplate.queryForObject("SELECT show_as_new FROM notice WHERE id = 901", Boolean.class))
-                .isFalse();
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM parent_notice_read", Long.class)).isZero();
     }
 

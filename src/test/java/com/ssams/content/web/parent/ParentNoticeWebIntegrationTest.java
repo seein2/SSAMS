@@ -201,13 +201,36 @@ class ParentNoticeWebIntegrationTest {
     }
 
     @Test
-    void editingANoticePublishedBeforeTheUpgradeDoesNotShowANewBadge() throws Exception {
-        // given: V15 이전에 게시된 공지와 열람 대상 학부모
+    void noticesPublishedBeforeTheUpgradeShowABadgeUntilOpened() throws Exception {
+        // given: 읽음 기록이 없는 기존 공지와 열람 대상 학부모
         AppUser reader = saveActiveParent("legacy-notice-reader", "학부모");
         Child child = saveChild(reader, "학생", ChildStatus.ACTIVE);
         Notice notice = publish("기존 공지", null, ALL);
+        jdbc.update("UPDATE notice SET created_at = '2025-01-01 00:00:00' WHERE id = ?", notice.getId());
+
+        // when: 기존 공지의 목록과 상세 화면을 순서대로 열람
+        String before = mockMvc.perform(get(noticeListPath(child)).with(parent(reader)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        mockMvc.perform(get(noticeListPath(child) + "/{noticeId}", notice.getId()).with(parent(reader)))
+                .andExpect(status().isOk());
+
+        // then: 목록에서는 새 공지로 표시하고 상세를 열면 읽음 기록이 생김
+        assertThat(before).contains("기존 공지", "notice-new-badge");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM parent_notice_read WHERE notice_id = ?",
+                Long.class, notice.getId())).isEqualTo(1);
+        mockMvc.perform(get(noticeListPath(child)).with(parent(reader)))
+                .andExpect(content().string(not(containsString("notice-new-badge"))));
+    }
+
+    @Test
+    void editingAnAlreadyReadNoticeDoesNotResetTheReceipt() throws Exception {
+        // given: 열람 대상 학부모가 상세 화면을 이미 연 공지
+        AppUser reader = saveActiveParent("edited-notice-reader", "학부모");
+        Child child = saveChild(reader, "학생", ChildStatus.ACTIVE);
+        Notice notice = publish("기존 공지", null, ALL);
         AppUser admin = appUserRepository.saveAndFlush(AppUser.createAdmin("legacy-notice-admin", "{noop}password", "관리자"));
-        jdbc.update("UPDATE notice SET show_as_new = FALSE WHERE id = ?", notice.getId());
+        mockMvc.perform(get(noticeListPath(child) + "/{noticeId}", notice.getId()).with(parent(reader)))
+                .andExpect(status().isOk());
 
         // when: 공지를 수정하고 학부모 목록을 엶
         noticeManagement.update(admin.getId(), notice.getId(), notice.getVersion(),
@@ -215,7 +238,7 @@ class ParentNoticeWebIntegrationTest {
         String html = mockMvc.perform(get(noticeListPath(child)).with(parent(reader)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        // then: 수정된 제목을 표시하고 새 공지 표시는 붙이지 않음
+        // then: 수정된 제목을 표시하고 이전에 읽은 상태를 유지함
         assertThat(html).contains("수정한 기존 공지").doesNotContain("notice-new-badge");
     }
 

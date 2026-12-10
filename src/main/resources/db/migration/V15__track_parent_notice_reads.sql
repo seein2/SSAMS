@@ -1,6 +1,3 @@
-ALTER TABLE notice
-    ADD COLUMN show_as_new BOOLEAN NOT NULL DEFAULT FALSE COMMENT '새 공지 표시 대상';
-
 CREATE TABLE parent_notice_read (
     parent_id BIGINT      NOT NULL COMMENT '공지를 읽은 학부모 계정',
     notice_id BIGINT      NOT NULL COMMENT '읽은 공지',
