@@ -7,22 +7,20 @@
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <link rel="stylesheet" th:href="@{/css/schedule-calendar.css}">
     <link rel="stylesheet" th:href="@{/css/parent-schedule.css}">
-    <script defer th:src="@{/js/schedule/parent-calendar.js}"></script>
 </head>
 <body class="app-layout parent-app-page parent-schedule-page schedule-calendar-page">
 <div th:replace="~{fragments/app-header :: appHeader(
         ${parentScheduleReturnTo}, false, 'parent-schedule', ${parentHomePath})}"></div>
 <main class="page-shell parent-schedule-shell">
     <section class="app-page-content parent-schedule-content">
-        <header class="app-page-heading">
-            <h1 th:text="#{parentSchedule.heading}">일정</h1>
-        </header>
+        <h1 class="visually-hidden" th:text="#{parentSchedule.heading}">일정</h1>
+        <div class="parent-child-bar">
+            <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
+                    ${calendar.selectableChildren}, ${calendar.selectedChildId},
+                    ${parentScheduleSectionSuffix})}"></div>
+        </div>
 
-        <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
-                ${calendar.selectableChildren}, ${calendar.selectedChildId},
-                ${parentScheduleSectionSuffix})}"></div>
-
-        <section class="app-panel" aria-labelledby="parent-calendar-month-heading">
+        <section class="app-panel parent-calendar" aria-labelledby="parent-calendar-month-heading">
             <div class="parent-calendar-toolbar">
                 <nav class="parent-calendar-month-navigation schedule-calendar-month-navigation"
                      th:attr="aria-label=#{parentSchedule.monthNavigation}">
@@ -61,118 +59,86 @@
                     <article class="parent-calendar-day schedule-calendar-day" th:each="day : ${week.days}"
                              th:classappend="${(!day.inDisplayMonth ? ' is-outside-month' : '')
                                  + (day.today ? ' is-today' : '')
-                                 + (day.focused ? ' is-focused' : '')
-                                 + (day.closureDay ? ' is-closure-day' : '')}">
+                                 + (day.focused ? ' is-focused' : '')}">
                         <a class="parent-calendar-day-link"
                            th:href="@{/parent/children/{childId}/schedule(
                                 childId=${calendar.selectedChildId},date=${day.date})} + '#parent-schedule-agenda'"
-                           th:attr="aria-label=#{parentSchedule.selectDate(
-                                ${#temporals.format(day.date, #messages.msg('parentSchedule.dateFullPattern'))})},
-                                aria-current=${day.focused} ? 'date' : null">
-                            <header class="parent-calendar-day-header schedule-calendar-day-header">
+                           th:attr="aria-current=${day.focused} ? 'date' : null">
+                            <span class="visually-hidden" th:text="#{parentSchedule.selectDate(
+                                ${#temporals.format(day.date, #messages.msg('parentSchedule.dateFullPattern'))})}"></span>
+                            <header class="parent-calendar-day-header schedule-calendar-day-header"
+                                    aria-hidden="true">
                                 <time class="parent-calendar-day-number schedule-calendar-day-number"
                                       th:datetime="${day.date}"
                                       th:text="${#temporals.format(day.date, 'd')}">10</time>
                             </header>
 
-                            <div class="parent-calendar-closures"
-                                 th:unless="${#lists.isEmpty(day.closures)}">
-                                <span class="parent-calendar-closure-preview"
-                                      th:each="closure : ${day.closures}">
-                                    <strong th:text="#{parentSchedule.closure.badge}">휴관</strong>
-                                    <span th:text="${closure.name}">추석</span>
-                                </span>
-                            </div>
-
-                            <ul class="parent-calendar-entry-previews"
-                                th:unless="${#lists.isEmpty(day.entries)}">
-                                <li th:each="entry, state : ${day.entries}"
-                                    th:if="${state.index < 3}"
-                                    th:classappend="${' entry-' + #strings.toLowerCase(entry.kind.name())}">
-                                    <span class="parent-calendar-entry-kind"
-                                          th:text="#{parentSchedule.entry.kind.__${entry.kind}__}">수업</span>
-                                    <span class="parent-calendar-entry-title"
-                                          th:if="${entry.kind.name() == 'EVENT'}"
-                                          th:text="${entry.title}">일정 제목</span>
-                                    <time th:datetime="${entry.time}"
-                                          th:text="${#temporals.format(entry.time, 'HH:mm')}">17:00</time>
-                                </li>
-                            </ul>
-                            <span class="parent-calendar-entry-overflow"
-                                  th:if="${#lists.size(day.entries) > 3}"
-                                  th:text="${'+' + (#lists.size(day.entries) - 3)}">+1</span>
+                            <span class="parent-calendar-marks">
+                                <span class="mark-regular" th:if="${day.entries.^[kind.name() == 'REGULAR'] != null}"
+                                      th:text="#{parentSchedule.entry.kind.REGULAR}">수업</span>
+                                <span class="mark-event" th:if="${day.entries.^[kind.name() == 'EVENT'] != null}"
+                                      th:text="#{parentSchedule.entry.kind.EVENT}">특별 일정</span>
+                                <span class="mark-closure" th:if="${day.closureDay}"
+                                      th:text="#{parentSchedule.closure.badge}">휴관</span>
+                            </span>
                         </a>
                     </article>
                 </div>
             </div>
+            <div class="parent-calendar-legend">
+                <span class="mark-regular" th:text="#{parentSchedule.entry.kind.REGULAR}">수업</span>
+                <span class="mark-event" th:text="#{parentSchedule.entry.kind.EVENT}">특별 일정</span>
+                <span class="mark-closure" th:text="#{parentSchedule.closure.badge}">휴관</span>
+            </div>
         </section>
 
-        <section id="parent-schedule-agenda" class="parent-schedule-agenda"
-                 data-parent-calendar-agenda
-                 aria-labelledby="parent-schedule-agenda-heading">
-            <header class="parent-schedule-agenda-heading">
-                <h2 id="parent-schedule-agenda-heading" tabindex="-1"
-                    th:text="${#temporals.format(
-                        calendar.focusDate,
-                        #messages.msg('parentSchedule.dateFullPattern'))}">2026년 9월 10일 목요일</h2>
-                <button class="button secondary compact-button parent-calendar-dialog-close" type="button"
-                        data-parent-calendar-dialog-close
-                        th:text="#{parentSchedule.dialog.close}">닫기</button>
-            </header>
+        <section id="parent-schedule-agenda" class="app-panel parent-schedule-agenda"
+                 aria-labelledby="parent-schedule-agenda-heading" th:with="day=${calendar.focusedDay()},
+                    emptyDay=${#lists.isEmpty(day.closures) and #lists.isEmpty(day.entries)}">
+            <h2 id="parent-schedule-agenda-heading"
+                th:text="${#temporals.format(day.date, #messages.msg('parentSchedule.agendaPattern'))}">9월 10일 목요일</h2>
 
             <p class="parent-schedule-empty"
-               th:if="${#lists.isEmpty(calendar.focusedDay().closures)
-                    and #lists.isEmpty(calendar.focusedDay().entries)}"
+               th:if="${emptyDay}"
                th:text="#{parentSchedule.entry.empty}">이 날짜에는 일정이 없습니다.</p>
 
             <ol class="parent-schedule-entry-list"
-                th:if="${!#lists.isEmpty(calendar.focusedDay().closures)
-                    or !#lists.isEmpty(calendar.focusedDay().entries)}">
+                th:unless="${emptyDay}">
                 <li class="entry-closure"
-                    th:each="closure : ${calendar.focusedDay().closures}">
+                    th:each="closure : ${day.closures}">
                     <article>
-                        <span class="parent-schedule-entry-badge"
+                        <span class="parent-schedule-time"
                               th:text="#{parentSchedule.closure.badge}">휴관</span>
                         <div class="parent-schedule-entry-summary">
                             <h3 th:text="${closure.name}">추석</h3>
                         </div>
                     </article>
                 </li>
-                <li th:each="entry : ${calendar.focusedDay().entries}"
+                <li th:each="entry : ${day.entries}"
                     th:classappend="${' entry-' + #strings.toLowerCase(entry.kind.name())}">
                     <article>
-                        <span class="parent-schedule-entry-badge"
-                              th:text="#{parentSchedule.entry.kind.__${entry.kind}__}">수업</span>
+                        <time class="parent-schedule-time" th:datetime="${entry.time}"
+                              th:text="${#temporals.format(entry.time, 'HH:mm')}">18:00</time>
                         <div class="parent-schedule-entry-summary">
-                            <h3 th:if="${entry.kind.name() == 'EVENT'}"
-                                th:text="${entry.title}">일정 제목</h3>
-                            <h3 class="parent-schedule-lesson-label"
-                                th:if="${entry.kind.name() == 'REGULAR'}">
+                            <h3 th:if="${entry.kind.name() == 'EVENT'}" th:text="${entry.title}">일정 제목</h3>
+                            <th:block th:if="${entry.kind.name() == 'REGULAR'}">
+                                <h3 th:text="#{parentSchedule.regularLesson}">정규 수업</h3>
                                 <span th:each="weekday, state : ${entry.lessonLabel.weekdays}">
                                     <span th:text="#{parentSchedule.weekday.__${weekday}__}">월</span><span
                                         th:unless="${state.last}"> · </span>
                                 </span>
-                            </h3>
-                            <time th:datetime="${entry.time}"
-                                  th:text="${#temporals.format(entry.time, 'HH:mm')}">18:00</time>
-                            <span class="parent-schedule-attendance"
-                                  th:if="${entry.kind.name() == 'REGULAR'
-                                      and entry.attendanceState.name() != 'UNRECORDED'}"
-                                  th:classappend="${' is-' + #strings.toLowerCase(entry.attendanceState.name())}">
-                                <strong th:text="#{parentSchedule.attendance.__${entry.attendanceState}__}">출석</strong>
-                            </span>
+                            </th:block>
                         </div>
+                        <span class="parent-schedule-attendance"
+                              th:if="${entry.kind.name() == 'REGULAR'
+                                  and entry.attendanceState.name() != 'UNRECORDED'}"
+                              th:classappend="${' is-' + #strings.toLowerCase(entry.attendanceState.name())}">
+                            <strong th:text="#{parentSchedule.attendance.__${entry.attendanceState}__}">출석</strong>
+                        </span>
                     </article>
                 </li>
             </ol>
         </section>
-
-        <dialog id="parent-schedule-dialog" class="parent-calendar-day-dialog"
-                data-parent-calendar-day-dialog
-                aria-labelledby="parent-schedule-agenda-heading">
-            <div class="parent-calendar-day-dialog-content"
-                 data-parent-calendar-dialog-content></div>
-        </dialog>
     </section>
 </main>
 </body>

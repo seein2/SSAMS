@@ -1,78 +1,57 @@
 .parent-schedule-page {
-    --schedule-calendar-panel-radius: var(--radius-panel);
-    --parent-calendar-lesson: var(--schedule-calendar-lesson);
-    --parent-calendar-lesson-soft: var(--schedule-calendar-lesson-soft);
-    --parent-calendar-event: var(--schedule-calendar-event);
-    --parent-calendar-event-soft: var(--schedule-calendar-event-soft);
-    --parent-calendar-closure: var(--schedule-calendar-closure);
-    --parent-calendar-closure-soft: var(--schedule-calendar-closure-soft);
+    --radius-panel: 16px;
+}
+
+.parent-calendar {
+    padding: 8px 10px 0;
 }
 
 .parent-calendar-toolbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: 8px;
+    display: flex;
     align-items: center;
-    margin-bottom: 12px;
+    justify-content: space-between;
 }
 
 .parent-calendar-month-navigation {
-    grid-column: 2;
+    gap: 0;
 }
 
-.parent-calendar-today-button {
-    grid-column: 3;
-    justify-self: end;
-    white-space: nowrap;
-}
-
-/* 원은 작게 표시하고, 월 이동 링크의 44px 터치 영역은 유지한다. */
 .parent-calendar-month-button {
-    position: relative;
-    isolation: isolate;
     border: 0;
     background: transparent;
-    font-size: 1.3rem;
 }
 
-.parent-calendar-month-button::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: 4px;
-    border: 1px solid var(--app-control-border);
-    border-radius: 50%;
-    background: var(--app-surface-soft);
+.parent-calendar-grid,
+.parent-calendar-weekdays,
+.parent-calendar-week + .parent-calendar-week,
+.parent-calendar-day + .parent-calendar-day {
+    border: 0;
 }
 
-.parent-calendar-month-button:hover,
-.parent-calendar-month-button:focus-visible {
+.parent-calendar-weekdays,
+.parent-calendar-day.is-outside-month {
     background: transparent;
 }
 
-.parent-calendar-month-button:hover::before,
-.parent-calendar-month-button:focus-visible::before {
-    border-color: var(--app-control-hover-border);
-    background: var(--app-primary-soft);
+.parent-calendar-weekdays > span {
+    font-size: var(--font-size-caption);
 }
 
-.parent-calendar-day.is-outside-month .parent-calendar-day-link > :not(.parent-calendar-day-header) {
-    opacity: 0.5;
+.parent-calendar-day {
+    min-height: 0;
 }
 
 .parent-calendar-day-link {
-    min-width: 0;
-    height: 100%;
-    min-height: inherit;
-    display: block;
-    padding: 6px;
-    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: clamp(46px, 7svh, 60px);
     color: var(--app-text);
     text-decoration: none;
-}
-
-.parent-calendar-day-link:hover {
-    background: var(--app-primary-soft);
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
 }
 
 .parent-calendar-day-link:focus-visible {
@@ -80,377 +59,210 @@
     outline-offset: -3px;
 }
 
-.parent-calendar-closures,
-.parent-calendar-entry-previews {
-    min-width: 0;
-    display: grid;
-    gap: 3px;
+.parent-calendar-day-link:hover {
+    background: var(--app-primary-soft);
+    border-radius: var(--radius-control);
 }
 
-.parent-calendar-closure-preview,
-.parent-calendar-entry-previews > li {
-    min-width: 0;
+.is-outside-month .parent-calendar-day-link {
+    opacity: 0.55;
+}
+
+.parent-calendar-day-header {
+    min-height: 0;
+}
+
+.parent-calendar-day-number {
+    font-weight: 600;
+}
+
+.parent-calendar-marks,
+.parent-calendar-legend,
+.parent-calendar-legend span {
     display: flex;
-    gap: 4px;
-    align-items: baseline;
-    padding: 3px 5px;
-    overflow: hidden;
-    border-radius: 6px;
-    font-size: 0.72rem;
-    line-height: 1.25;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
 }
 
-.parent-calendar-closure-preview {
-    color: var(--parent-calendar-closure);
-    background: var(--parent-calendar-closure-soft);
+.parent-calendar-marks {
+    height: 8px;
+    font-size: 0;
 }
 
-.parent-calendar-closure-preview strong,
-.parent-calendar-entry-kind {
-    flex: 0 0 auto;
-    font-weight: 800;
-}
-
-.parent-calendar-closure-preview span,
-.parent-calendar-entry-title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.parent-calendar-entry-previews {
-    margin: 3px 0 0;
-    padding: 0;
-    list-style: none;
-}
-
-.parent-calendar-entry-previews > li {
-    color: var(--parent-calendar-lesson);
-    background: var(--parent-calendar-lesson-soft);
-}
-
-.parent-calendar-entry-previews > li.entry-event {
-    color: var(--parent-calendar-event);
-    background: var(--parent-calendar-event-soft);
-}
-
-.parent-calendar-entry-previews time {
-    flex: 0 0 auto;
-    margin-left: auto;
-}
-
-.parent-calendar-entry-overflow {
-    display: block;
-    margin-top: 2px;
+.parent-calendar-legend {
+    margin-top: 6px;
+    padding: 10px 0;
+    border-top: 1px solid var(--app-border);
     color: var(--app-muted);
-    font-size: 0.68rem;
-    font-weight: 800;
-    text-align: right;
+    font-size: var(--font-size-caption);
+    gap: 16px;
+}
+
+.mark-regular::before,
+.mark-event::before,
+.mark-closure::before {
+    content: "";
+    display: block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--app-primary);
+}
+
+.mark-event::before {
+    background: var(--schedule-calendar-event);
+    border-radius: 1px;
+    transform: rotate(45deg);
+}
+
+.mark-closure::before {
+    width: 10px;
+    height: 4px;
+    background: var(--schedule-calendar-closure);
+    border-radius: 2px;
 }
 
 .parent-schedule-agenda {
-    margin-top: 24px;
+    margin-top: 12px;
+    padding: 16px;
+    scroll-margin-top: max(80px, 100svh - 260px - env(safe-area-inset-bottom));
 }
 
-.parent-schedule-agenda-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.parent-schedule-agenda-heading h2 {
+.parent-schedule-agenda :is(h2, h3) {
     margin: 0;
     color: var(--app-text-strong);
-    font-size: var(--font-size-section-title);
 }
 
-.parent-schedule-agenda-heading h2:focus-visible {
-    outline: 3px solid var(--focus-ring-color);
-    outline-offset: 3px;
-    border-radius: 4px;
-}
-
-.parent-calendar-dialog-close {
-    display: none;
-}
-
-.parent-schedule-empty {
-    margin: 12px 0 0;
-    padding: 18px;
-    border: 1px dashed var(--app-border);
-    border-radius: var(--radius-panel);
-    color: var(--app-muted);
-    background: var(--app-surface-soft);
-}
-
+.parent-schedule-empty,
 .parent-schedule-entry-list {
-    margin: 14px 0 0;
+    margin: 12px 0 0;
     padding: 0;
-    display: grid;
-    gap: 10px;
+    color: var(--app-muted);
     list-style: none;
 }
 
-.parent-schedule-entry-list > li > article {
-    min-width: 0;
+.parent-schedule-entry-list {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 9px 12px;
-    padding: 16px;
-    border: 1px solid var(--app-border);
-    border-left: 4px solid var(--parent-calendar-lesson);
-    border-radius: var(--radius-panel);
-    background: var(--app-surface);
+    gap: 12px;
 }
 
-.parent-schedule-entry-list > li.entry-event > article {
-    border-left-color: var(--parent-calendar-event);
+.parent-schedule-entry-list article {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 38px;
 }
 
-.parent-schedule-entry-list > li.entry-closure > article {
-    border-left-color: var(--parent-calendar-closure);
-}
-
-.parent-schedule-entry-badge {
-    align-self: start;
-    padding: 4px 8px;
-    border-radius: 999px;
-    color: var(--parent-calendar-lesson);
-    background: var(--parent-calendar-lesson-soft);
-    font-size: var(--font-size-caption);
-    font-weight: 800;
-}
-
-.entry-event .parent-schedule-entry-badge {
-    color: var(--parent-calendar-event);
-    background: var(--parent-calendar-event-soft);
-}
-
-.entry-closure .parent-schedule-entry-badge {
-    color: var(--parent-calendar-closure);
-    background: var(--parent-calendar-closure-soft);
+.parent-schedule-time {
+    min-width: 3.4em;
+    font-size: 1.125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--app-primary-strong);
 }
 
 .parent-schedule-entry-summary {
-    min-width: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px 12px;
-    align-items: baseline;
+    border-left: 3px solid var(--app-primary);
+    padding-left: 10px;
+    font-size: var(--font-size-caption);
+    line-height: 1.5;
 }
 
 .parent-schedule-entry-summary h3 {
-    min-width: 0;
-    margin: 0;
-    overflow-wrap: anywhere;
-    color: var(--app-text-strong);
-    font-size: 1rem;
+    font-size: var(--font-size-body);
 }
 
-.parent-schedule-entry-summary time {
-    flex: 0 0 auto;
-    color: var(--app-muted);
-    font-size: var(--font-size-label);
-    font-weight: 700;
+.entry-event .parent-schedule-entry-summary {
+    border-color: var(--schedule-calendar-event);
+}
+
+.entry-closure .parent-schedule-entry-summary {
+    border-color: var(--schedule-calendar-closure);
+}
+
+.entry-closure .parent-schedule-time,
+.parent-schedule-attendance.is-absent {
+    color: var(--app-danger);
 }
 
 .parent-schedule-attendance {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 8px;
-    border-radius: 999px;
-    color: var(--app-muted);
-    background: var(--app-surface-soft);
-    font-size: var(--font-size-caption);
-}
-
-.parent-schedule-attendance strong {
-    color: inherit;
-}
-
-.parent-schedule-attendance.is-present {
+    margin-left: auto;
+    font-size: var(--font-size-label);
+    white-space: nowrap;
     color: var(--app-success);
-    background: var(--app-success-soft);
-}
-
-.parent-schedule-attendance.is-absent {
-    color: var(--app-danger);
-    background: var(--app-danger-soft);
-}
-
-.parent-calendar-day-dialog {
-    position: fixed;
-    inset: 0;
-    width: min(calc(100% - 32px), 620px);
-    max-width: 620px;
-    max-height: min(82svh, 720px);
-    margin: auto;
-    padding: 0;
-    overflow: hidden;
-    border: 0;
-    border-radius: 20px;
-    color: var(--app-text);
-    background: var(--app-surface);
-    box-shadow: 0 24px 70px rgba(18, 51, 75, 0.3);
-}
-
-.parent-calendar-day-dialog::backdrop {
-    background: rgba(14, 37, 53, 0.48);
-    backdrop-filter: blur(2px);
-}
-
-.parent-calendar-day-dialog-content {
-    max-height: min(82svh, 720px);
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-}
-
-.parent-calendar-day-dialog .parent-schedule-agenda {
-    margin: 0;
-    padding: 0 18px 18px;
-    border: 0;
-}
-
-.parent-calendar-day-dialog .parent-schedule-agenda-heading {
-    position: sticky;
-    z-index: 1;
-    top: 0;
-    margin: 0 -18px;
-    padding: 13px 18px;
-    border-bottom: 1px solid var(--app-border);
-    background: var(--app-surface);
-}
-
-.parent-calendar-day-dialog .parent-calendar-dialog-close {
-    min-width: 44px;
-    min-height: 44px;
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
-}
-
-body.has-parent-calendar-dialog {
-    overflow: hidden;
 }
 
 @media (max-width: 767px) {
-    .parent-calendar-day-header {
-        min-height: 38px;
-        justify-content: center;
-    }
-
-    .parent-calendar-day {
-        height: 80px;
-        min-height: 80px;
-    }
-
-    .parent-calendar-day-link {
-        height: 100%;
-        min-height: 0;
-        padding: 2px 1px 3px;
-        font-size: 0.82rem;
-    }
-
-    .parent-calendar-closures,
-    .parent-calendar-entry-previews {
-        gap: 1px;
-    }
-
-    .parent-calendar-closure-preview,
-    .parent-calendar-entry-previews > li {
-        min-height: 13px;
-        display: block;
-        padding: 1px 2px;
-        border-radius: 3px;
-        font-size: 0.58rem;
-        line-height: 1.12;
-        text-align: center;
-    }
-
-    .parent-calendar-closure-preview strong,
-    .parent-calendar-closure-preview span,
-    .parent-calendar-entry-kind {
-        display: block;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .parent-calendar-entry-previews time,
-    .parent-calendar-entry-title {
-        display: none;
-    }
-
-    .parent-calendar-entry-overflow {
-        padding-right: 2px;
-        font-size: 0.58rem;
-    }
-
-    .parent-schedule-entry-list > li > article {
-        padding: 13px 11px;
-        grid-template-columns: 1fr;
-        gap: 9px;
-    }
-
-    .parent-schedule-entry-badge {
-        width: max-content;
-    }
-
-    .parent-calendar-day-dialog {
-        inset: auto 8px max(8px, env(safe-area-inset-bottom));
-        width: auto;
-        max-width: 600px;
-        max-height: 76svh;
-        margin: 0 auto;
-        border-radius: 18px;
-    }
-
-    .parent-calendar-day-dialog-content {
-        max-height: 76svh;
-    }
-
-    .parent-calendar-day-dialog .parent-schedule-agenda {
-        padding: 0 12px 14px;
-    }
-
-    .parent-calendar-day-dialog .parent-schedule-agenda-heading {
-        margin: 0 -12px;
-        padding: 11px 12px;
-    }
-}
-
-@media (max-width: 480px) {
-    .parent-calendar-toolbar {
-        row-gap: 4px;
-    }
-
-    .parent-calendar-month-navigation:lang(en) {
-        grid-column: 1 / -1;
-    }
-
-    .parent-calendar-today-button:lang(en) {
-        grid-row: 2;
+    .parent-calendar-grid:has(.parent-calendar-week:nth-last-child(6)) .parent-calendar-day-link {
+        min-height: clamp(46px, 6svh, 56px);
     }
 }
 
 @media (max-width: 360px) {
-    .parent-calendar-month-navigation {
-        grid-column: 1 / -1;
+    .parent-calendar-month-navigation h2 {
+        font-size: 1rem;
     }
 
-    .parent-calendar-today-button {
-        grid-row: 2;
+    .parent-calendar-toolbar .button.parent-calendar-today-button {
+        padding-inline: 6px;
     }
 }
 
-@media (max-width: 390px) {
-    .parent-calendar-day {
-        height: 76px;
-        min-height: 76px;
+@media (min-width: 768px) {
+    .parent-schedule-content {
+        display: grid;
+        grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
+        column-gap: 20px;
+        align-items: start;
+    }
+
+    .parent-schedule-content .parent-child-bar {
+        grid-column: 1 / -1;
+    }
+
+    .parent-calendar {
+        padding: 16px 18px 4px;
+    }
+
+    .parent-calendar-toolbar {
+        margin-bottom: 8px;
+    }
+
+    .parent-calendar-month-navigation h2 {
+        font-size: 1.25rem;
+    }
+
+    .parent-calendar-day-link {
+        min-height: clamp(64px, 9svh, 88px);
+        font-size: 1rem;
+    }
+
+    .parent-calendar-week + .parent-calendar-week,
+    .parent-schedule-entry-list li + li {
+        border-top: 1px solid var(--app-border);
+    }
+
+    .parent-calendar-legend {
+        padding-block: 14px;
+        gap: 24px;
+    }
+
+    .parent-schedule-agenda {
+        margin-top: 0;
+        padding: 20px;
+    }
+
+    .parent-schedule-agenda h2 {
+        font-size: 1.125rem;
+    }
+
+    .parent-schedule-entry-list,
+    .parent-schedule-empty {
+        margin-top: 20px;
+    }
+
+    .parent-schedule-entry-list li + li {
+        padding-top: 12px;
     }
 }

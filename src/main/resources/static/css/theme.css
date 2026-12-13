@@ -88,14 +88,6 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
 }
 
-:root[data-theme="dark"] .parent-calendar-day-dialog {
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4);
-}
-
-:root[data-theme="dark"] .parent-calendar-day-dialog::backdrop {
-    background: rgba(3, 9, 16, 0.72);
-}
-
 /* 등급의 흰색·검정색 의미와 원본 로고·공지 사진의 색상은 유지한다. */
 :root[data-theme="dark"] .swim-level-indicator::before {
     box-shadow: 0 0 0 1px var(--app-muted);
