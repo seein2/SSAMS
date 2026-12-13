@@ -243,6 +243,27 @@ class ParentNoticeWebIntegrationTest {
     }
 
     @Test
+    @DisplayName("학부모는 수정된 공지의 상세에서만 작성일 옆에 수정 표시를 본다")
+    void editedNoticeShowsUpdateOnlyInDetail() throws Exception {
+        // given: 작성일과 수정일이 다른 공지
+        AppUser reader = saveActiveParent("notice-update-label", "학부모");
+        Child child = saveChild(reader, "학생", ChildStatus.ACTIVE);
+        Notice notice = publish("보강 안내", "변경된 시간", ALL);
+        jdbc.update("UPDATE notice SET created_at = updated_at - INTERVAL 1 DAY WHERE id = ?", notice.getId());
+
+        // when: 학부모가 공지 목록과 상세를 차례로 조회
+        String list = mockMvc.perform(get(noticeListPath(child)).with(parent(reader)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String detail = mockMvc.perform(get(noticeListPath(child) + "/{noticeId}", notice.getId()).with(parent(reader)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        // then: 목록에서 수정 표시를 숨기고 상세 카드 안에 작성일, 수정 표시, 본문을 함께 표시
+        assertThat(list).contains("보강 안내").doesNotContain("수정됨");
+        assertThat(detail).containsSubsequence("notice-reader-detail app-panel", "보강 안내", "<time",
+                "수정됨", "변경된 시간", "</article>");
+    }
+
+    @Test
     @DisplayName("제목만 있는 공지의 상세는 자녀 선택과 빈 본문 영역을 생략한다")
     void titleOnlyNoticeForSingleChildOmitsSelectorControlsAndBodySection() throws Exception {
         // given: ACTIVE 학부모의 유일한 자녀와 본문 없이 제목만 있는 전체 공지
@@ -264,7 +285,8 @@ class ParentNoticeWebIntegrationTest {
                 .contains("class=\"child-selector child-selector-current\"", ">단일 자녀 학생</p>")
                 .doesNotContain("class=\"child-selector-list\"", "class=\"selector-label\"");
         assertThat(detailResult.getResponse().getContentAsString())
-                .contains("제목만 있는 공지")
+                .containsSubsequence("notice-reader-detail app-panel", "제목만 있는 공지", "<time", "</article>")
+                .doesNotContain("notice-reader-content")
                 .doesNotContain(
                         "class=\"child-selector",
                         "aria-label=\"자녀 선택\"",
@@ -323,6 +345,10 @@ class ParentNoticeWebIntegrationTest {
         String currentHtml = currentList.getResponse().getContentAsString();
         assertThat(currentHtml)
                 .contains(
+                        "parent-child-bar",
+                        "dashboard-card-detail",
+                        "is-unread",
+                        "notice-reader-preview",
                         all.getTitle(),
                         "&lt;script&gt;alert(1)&lt;/script&gt;",
                         "첫 줄\n&lt;img src=x onerror=alert(1)&gt;",
@@ -350,7 +376,7 @@ class ParentNoticeWebIntegrationTest {
                         "class=\"selector-label\""
                 );
         assertThat(currentDetail.getResponse().getContentAsString())
-                .contains("&lt;script&gt;alert(1)&lt;/script&gt;")
+                .contains("notice-reader-back", "&lt;script&gt;alert(1)&lt;/script&gt;")
                 .doesNotContain(
                         "class=\"child-selector",
                         "aria-label=\"자녀 선택\"",
