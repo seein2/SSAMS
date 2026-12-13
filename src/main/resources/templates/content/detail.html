@@ -17,41 +17,46 @@
 <div th:replace="~{fragments/app-header :: appHeader(
         ${noticeReturnTo}, false, ${noticeActiveNav}, ${parentHomePath})}"></div>
 <main class="page-shell">
-    <article class="app-page-content notice-reader-detail">
-        <header class="app-page-heading">
-            <h1 th:text="${notice.title}">공지 제목</h1>
-        </header>
-        <p class="notice-reader-detail-meta">
-            <time th:datetime="${notice.createdAt}"
-                  th:text="${#temporals.format(notice.createdAt, #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')}">2026-09-04 10:00</time>
-            <span th:if="${notice.createdAt != notice.updatedAt}" th:text="#{parentNotice.updated}">수정됨</span>
-        </p>
+    <div class="app-page-content" th:with="parentView=${noticeActiveNav == 'parent-notices'}">
+        <a class="notice-reader-back" th:if="${parentView}" th:href="${noticeListPath}">
+            <span aria-hidden="true">‹</span><span th:text="#{notice.backToList}">목록으로 돌아가기</span>
+        </a>
+        <article class="notice-reader-detail" th:classappend="${parentView} ? 'app-panel'">
+            <header class="app-page-heading">
+                <h1 th:text="${notice.title}">공지 제목</h1>
+            </header>
+            <p class="notice-reader-detail-meta">
+                <time th:datetime="${notice.createdAt}"
+                      th:text="${#temporals.format(notice.createdAt, #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')}">2026-09-04 10:00</time>
+                <span th:if="${notice.createdAt != notice.updatedAt}" th:text="#{parentNotice.updated}">수정됨</span>
+            </p>
 
-        <div class="app-panel notice-reader-content"
-             th:if="${(notice.body != null and !#strings.isEmpty(notice.body)) or !#lists.isEmpty(notice.images)}">
-            <section class="notice-reader-body" aria-labelledby="notice-reader-body-heading"
-                     th:if="${notice.body != null and !#strings.isEmpty(notice.body)}">
-                <h2 id="notice-reader-body-heading" class="visually-hidden" th:text="#{notice.detail.body}">본문</h2>
-                <p th:text="${notice.body}">공지 본문</p>
-            </section>
+            <div class="notice-reader-content" th:classappend="${!parentView} ? 'app-panel'"
+                 th:if="${(notice.body != null and !#strings.isEmpty(notice.body)) or !#lists.isEmpty(notice.images)}">
+                <section class="notice-reader-body" aria-labelledby="notice-reader-body-heading"
+                         th:if="${notice.body != null and !#strings.isEmpty(notice.body)}">
+                    <h2 id="notice-reader-body-heading" class="visually-hidden" th:text="#{notice.detail.body}">본문</h2>
+                    <p th:text="${notice.body}">공지 본문</p>
+                </section>
 
-            <section class="notice-image-gallery" th:unless="${#lists.isEmpty(notice.images)}"
-                     th:attr="aria-label=#{notice.images.heading}">
-                <img th:each="image, state : ${notice.images}"
-                     th:src="${selectedChildId != null}
-                            ? @{/notice-images/{noticeId}/{imageId}(noticeId=${notice.id},imageId=${image.id},childId=${selectedChildId})}
-                            : @{/notice-images/{noticeId}/{imageId}(noticeId=${notice.id},imageId=${image.id})}"
-                     th:width="${image.width}" th:height="${image.height}"
-                     th:alt="#{notice.images.item(${state.count})}"
-                     th:loading="${state.first} ? 'eager' : 'lazy'" decoding="async">
-            </section>
-        </div>
+                <section class="notice-image-gallery" th:unless="${#lists.isEmpty(notice.images)}"
+                         th:attr="aria-label=#{notice.images.heading}">
+                    <img th:each="image, state : ${notice.images}"
+                         th:src="${selectedChildId != null}
+                                ? @{/notice-images/{noticeId}/{imageId}(noticeId=${notice.id},imageId=${image.id},childId=${selectedChildId})}
+                                : @{/notice-images/{noticeId}/{imageId}(noticeId=${notice.id},imageId=${image.id})}"
+                         th:width="${image.width}" th:height="${image.height}"
+                         th:alt="#{notice.images.item(${state.count})}"
+                         th:loading="${state.first} ? 'eager' : 'lazy'" decoding="async">
+                </section>
+            </div>
+        </article>
 
-        <div class="app-page-actions">
+        <div class="app-page-actions" th:unless="${parentView}">
             <a class="button secondary" th:href="${noticeListPath}"
                th:text="#{notice.backToList}">목록으로 돌아가기</a>
         </div>
-    </article>
+    </div>
 </main>
 </body>
 </html>

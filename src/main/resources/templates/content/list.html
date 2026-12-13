@@ -16,37 +16,44 @@
 <div th:replace="~{fragments/app-header :: appHeader(
         ${noticeReturnTo}, false, ${noticeActiveNav}, ${parentHomePath})}"></div>
 <main class="page-shell">
-    <section class="app-page-content">
-        <header class="app-page-heading">
+    <section class="app-page-content" th:with="parentView=${noticeActiveNav == 'parent-notices'}">
+        <header th:class="${parentView} ? 'visually-hidden' : 'app-page-heading'">
             <h1 th:text="#{parentNotice.heading}">공지</h1>
         </header>
-        <th:block th:if="${dashboard != null}">
+        <div class="parent-child-bar" th:if="${parentView}">
             <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
                     ${dashboard.selectableChildren}, ${selectedChildId}, ${parentNoticeSectionSuffix})}"></div>
-        </th:block>
+        </div>
 
         <p class="app-panel notice-reader-empty" th:if="${noticePage.empty}"
            th:text="#{parentNotice.empty}">표시할 공지가 없습니다.</p>
 
         <ol class="app-panel notice-reader-list" th:unless="${noticePage.empty}">
-            <li th:each="notice : ${noticePage.content}">
+            <li th:each="notice : ${noticePage.content}"
+                th:with="unread=${parentView and notice.unread}"
+                th:classappend="${unread} ? 'is-unread'">
                 <a class="notice-reader-link"
                    th:href="${noticeListPath + '/' + notice.id}">
                     <div class="notice-reader-list-meta">
-                        <span class="notice-new-badge" th:if="${noticeActiveNav == 'parent-notices' and notice.unread}"
+                        <span class="notice-new-badge" th:if="${unread}"
                               th:text="#{parentNotice.new}">새 공지</span>
                         <time th:datetime="${notice.createdAt}"
-                              th:text="${#temporals.format(notice.createdAt, #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')}">2026-09-04 10:00</time>
+                              th:text="${#temporals.format(notice.createdAt,
+                                      #messages.msg(parentView ? 'parentRecord.datePattern' : 'notice.dateTimePattern'),
+                                      'Asia/Seoul')}">2026-09-04 10:00</time>
                     </div>
                     <h2 th:text="${notice.title}">공지 제목</h2>
                     <p class="notice-reader-preview"
                        th:if="${notice.body != null and !#strings.isEmpty(notice.body)}"
                        th:text="${notice.body}">공지 본문 미리보기</p>
-                    <span class="notice-reader-updated" th:if="${notice.createdAt != notice.updatedAt}"
+                    <span class="notice-reader-updated" th:if="${!parentView and notice.createdAt != notice.updatedAt}"
                           th:text="#{parentNotice.updated}">수정됨</span>
                     <span class="notice-reader-image-count" th:if="${notice.imageCount > 0}"
                           th:text="#{notice.images.count(${notice.imageCount})}">사진 2장</span>
-                    <span class="notice-reader-open" aria-hidden="true">→</span>
+                    <span class="notice-reader-open" th:unless="${parentView}" aria-hidden="true">→</span>
+                    <span class="dashboard-card-detail" th:if="${parentView}" aria-hidden="true">
+                        <span th:text="#{parent.dashboard.detail}">상세</span><span>›</span>
+                    </span>
                 </a>
             </li>
         </ol>
