@@ -541,13 +541,12 @@ class SwimRecordWebTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andReturn().getResponse().getContentAsString();
 
-        // then: 검색값을 서비스·입력칸에 유지하고 페이지 이동·언어 전환도 같은 조건을 사용
+        // then: 검색값을 서비스·입력칸에 유지하고 페이지 이동도 같은 조건을 사용
         verify(records).findHistory(1, DATE, "김", 50, stroke);
         assertThat(html).contains("name=\"measuredOn\"", "name=\"childName\"", "value=\"김\"",
                         "name=\"distanceM\"", "name=\"stroke\"")
                 .contains("href=\"" + PATH + "/history?page=0" + query.replace("&", "&amp;") + "\"",
                         "href=\"" + PATH + "/history?page=2" + query.replace("&", "&amp;") + "\"",
-                        "value=\"" + PATH + "/history?page=1" + query.replace("&", "&amp;") + "\"",
                         "href=\"" + PATH + "/history\"");
     }
 
@@ -566,10 +565,9 @@ class SwimRecordWebTest {
                 .andExpect(model().attribute("recordReturnTo", returnTo))
                 .andReturn().getResponse().getContentAsString();
 
-        // then: 검색어를 그대로 전달하되 입력값은 HTML 이스케이프하고 복귀 URL은 인코딩
+        // then: 검색어를 그대로 전달하고 입력값을 HTML 이스케이프함
         verify(records).findHistory(0, null, name, null, null);
         assertThat(html).contains("value=\"&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;\"")
-                .contains(returnTo.replace("&", "&amp;"))
                 .doesNotContain("<script>alert(1)</script>");
     }
 

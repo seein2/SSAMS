@@ -26,9 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -55,12 +53,10 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -217,10 +213,8 @@ class ParentChildDashboardWebIntegrationTest {
                 .isEqualTo(inactiveChild.getId());
         assertThat(inactiveDashboard.getResponse().getContentAsString())
                 .contains(
-                        "href=\"/parent/children/" + activeChild.getId()
-                                + "?stroke=FREESTYLE&amp;distanceM=50\"",
-                        "href=\"/parent/children/" + inactiveChild.getId()
-                                + "?stroke=FREESTYLE&amp;distanceM=50\"",
+                        "href=\"/parent/children/" + activeChild.getId() + "\"",
+                        "href=\"/parent/children/" + inactiveChild.getId() + "\"",
                         "aria-label=\"자녀 선택\"",
                         "aria-current=\"page\""
                 )
@@ -284,7 +278,7 @@ class ParentChildDashboardWebIntegrationTest {
         // then: 단일 자녀 이름은 정적으로 표시하고 메뉴는 모두 같은 자녀 컨텍스트의 링크로 제공함
         assertThat(html)
                 .contains(
-                        "<h1>홈</h1>",
+                        "<h1 class=\"visually-hidden\">홈</h1>",
                         "class=\"child-selector child-selector-current\"",
                         ">메뉴 확인 학생</p>"
                 )
@@ -297,8 +291,7 @@ class ParentChildDashboardWebIntegrationTest {
         assertThat(navigation)
                 .contains(
                         "aria-label=\"주요 메뉴\"",
-                        "href=\"/parent/children/" + child.getId()
-                                + "?stroke=FREESTYLE&amp;distanceM=50\"",
+                        "href=\"/parent/children/" + child.getId() + "\"",
                         "href=\"/parent/children/" + child.getId() + "/schedule\"",
                         "href=\"/parent/children/" + child.getId() + "/records\"",
                         "href=\"/parent/children/" + child.getId() + "/notices\"",
@@ -328,59 +321,52 @@ class ParentChildDashboardWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("홈 기록 카드는 자유형 50m를 기본으로 두고 빈 그래프에서도 상세 링크를 제공한다")
-    void recordCardUsesFreestyleFiftyDefaultAndKeepsExplicitEmptyState() throws Exception {
+    @DisplayName("기록이 없으면 홈 카드에 최근 기록 제목과 상세 링크를 표시한다")
+    void emptyRecordCardShowsRecentRecordHeadingAndDetailLink() throws Exception {
         // given: 최근 메인 기록이 없는 본인 자녀
         AppUser parent = saveActiveParent("empty.record.parent", "기록 없음 학부모");
         Child child = childRepository.saveAndFlush(Child.create(parent, "기록 없음 학생"));
 
-        // when: 기록 필터 없이 자녀 홈을 조회
+        // when: 자녀 홈을 조회
         MvcResult result = mockMvc.perform(get(CHILDREN_PATH + "/{childId}", child.getId())
                         .with(user(SsamsPrincipal.from(parent))))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"))
                 .andReturn();
 
-        // then: 요약 카드 없이 자유형 50m 빈 상태를 상세 링크의 접근 가능한 설명으로 제공함
+        // then: 최근 기록 제목과 빈 상태 안내를 표시하고 카드 링크에 설명을 연결함
         String body = result.getResponse().getContentAsString();
         String recordCard = extractRecordCard(body);
         assertThat(body).contains("href=\"/css/parent-record-chart.css\"")
                 .doesNotContain("dashboard-overview", "summary-label", "dashboard-level");
-        assertSelectedOption(recordCard, "FREESTYLE", "자유형");
-        assertSelectedOption(recordCard, "50", "50 m");
         assertThat(recordCard).contains(
-                        "최근 3개월에 측정한 기록이 없습니다.",
+                        "<h2 id=\"dashboard-record-heading\">최근 기록</h2>",
+                        "등록된 수영 기록이 없습니다.",
                         "href=\"/parent/children/" + child.getId()
-                                + "/records?tab=main&amp;stroke=FREESTYLE&amp;distanceM=50&amp;page=0\"",
-                        "기록 상세 보기"
+                                + "/records\"", "기록 상세 보기"
                 )
-                .doesNotContain("parent-record-line", "parent-record-pb", "전체 기록 이력", "인터벌 기록");
-        assertThat(body).contains("name=\"returnTo\" value=\"/parent/children/" + child.getId()
-                + "?stroke=FREESTYLE&amp;distanceM=50\"");
-        assertThat(extractRecordDetailLink(recordCard))
-                .contains("aria-labelledby=\"dashboard-record-detail-label\"",
-                        "aria-describedby=\"dashboard-record-empty-message\"",
-                        "id=\"dashboard-record-empty-message\"",
-                        "최근 3개월에 측정한 기록이 없습니다.", "기록 상세 보기")
+                .doesNotContain("<form", "<select", "parent-record-line", "parent-record-pb", "전체 기록 이력", "인터벌 기록");
+        assertThat(recordCard)
+                .contains("aria-label=\"기록 상세 보기\"", "aria-describedby=\"dashboard-record-empty-message\"")
                 .doesNotContain("<form", "<select");
     }
 
     @Test
-    @DisplayName("홈 개인혼영 필터는 선택 자녀 그래프와 홈 메뉴·자녀·상세 이동 조건에 유지된다")
-    void recordFiltersRenderOnlySelectedChildRecentGraphAndPersistAcrossLinks() throws Exception {
-        // given: 선택 자녀와 형제 자녀의 기간 안팎 개인혼영 기록 및 자유형 기록
+    @DisplayName("이전 홈 필터 URL을 열어도 선택 자녀의 가장 최근 측정 종목만 표시한다")
+    void bookmarkedHomeFilterShowsTheLatestMeasurementForTheSelectedChild() throws Exception {
+        // given: 선택 자녀와 형제 자녀의 기간 안팎 자유형 기록 및 다른 종목 기록
         AppUser parent = saveActiveParent("filtered.record.parent", "기록 조회 학부모");
         Child selected = childRepository.saveAndFlush(Child.create(parent, "선택 학생"));
         Child sibling = childRepository.saveAndFlush(Child.create(parent, "형제 학생"));
-        saveMain(parent, selected, TODAY.minusDays(2), SwimStroke.IM, 100, 64_250);
-        saveMain(parent, selected, TODAY, SwimStroke.IM, 100, 63_120);
+        saveMain(parent, selected, TODAY.minusDays(2), SwimStroke.FREESTYLE, 50, 64_250);
         saveMain(parent, selected, TODAY.minusMonths(3).minusDays(1),
-                SwimStroke.IM, 100, 80_000);
-        saveMain(parent, selected, TODAY.plusDays(1), SwimStroke.IM, 100, 81_000);
-        saveMain(parent, selected, TODAY, SwimStroke.FREESTYLE, 100, 11_110);
-        saveMain(parent, sibling, TODAY, SwimStroke.IM, 100, 22_220);
+                SwimStroke.FREESTYLE, 50, 80_000);
+        saveMain(parent, selected, TODAY.plusDays(1), SwimStroke.FREESTYLE, 50, 81_000);
+        saveMain(parent, selected, TODAY, SwimStroke.IM, 100, 11_110);
+        saveMain(parent, selected, TODAY, SwimStroke.FREESTYLE, 50, 63_120);
+        saveMain(parent, sibling, TODAY, SwimStroke.FREESTYLE, 50, 22_220);
 
-        // when: 개인혼영 100m 조건으로 선택 자녀의 홈을 조회
+        // when: 개인혼영 100m 조건이 남아 있는 기존 홈 주소를 엶
         MvcResult result = mockMvc.perform(get(CHILDREN_PATH + "/{childId}", selected.getId())
                         .queryParam("stroke", "IM")
                         .queryParam("distanceM", "100")
@@ -388,44 +374,33 @@ class ParentChildDashboardWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
 
-        // then: 본인 자녀·조건의 그래프와 링크 밖 대체 설명을 제공하고 모든 이동 링크도 조건을 보존함
+        // then: 가장 최근에 측정한 자유형 50m 그래프와 대체 설명을 하나의 카드 링크로 제공함
         String body = result.getResponse().getContentAsString();
         String recordCard = extractRecordCard(body);
-        assertSelectedOption(recordCard, "IM", "IM(개인혼영)");
-        assertSelectedOption(recordCard, "100", "100 m");
         assertThat(recordCard).contains(
                         "role=\"img\" aria-labelledby=\"dashboard-record-graph-title dashboard-record-graph-description\"",
-                        "2026-09-01", "2026-09-03", "1:04.25", "1:03.12",
+                        "<time datetime=\"2026-09-01\">9월 1일</time>", "<time datetime=\"2026-09-03\">9월 3일</time>",
+                        "1:04.25", "1:03.12",
                         "left:100.0000%;", "<polyline",
                         "그래프 날짜별 기록",
                         "href=\"/parent/children/" + selected.getId()
-                                + "/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=0\""
+                                + "/records?tab=main&amp;stroke=FREESTYLE&amp;distanceM=50&amp;measuredOn=2026-09-03\""
                 )
                 .doesNotContain("2026-06-02", "2026-09-04", "0:11.11", "0:22.22",
-                        "parent-record-pb", "parent-record-table", "parent-record-interval");
+                        "parent-record-pb", "parent-record-table", "parent-record-interval", "<form", "<select");
         assertThat(recordCard).containsOnlyOnce("class=\"parent-record-point\"")
                 .doesNotContain("left:0.0000%;");
-        String detailLink = extractRecordDetailLink(recordCard);
-        assertThat(detailLink)
-                .contains("aria-labelledby=\"dashboard-record-detail-label\"", "기록 상세 보기",
-                        "parent-record-graph", "2026-09-01", "1:03.12")
-                .doesNotContain("<form", "<select", "dashboard-record-graph-text", "그래프 날짜별 기록",
-                        "aria-describedby", "dashboard-record-empty-message");
-        assertThat(recordCard.substring(recordCard.indexOf("</a>") + "</a>".length()))
-                .contains("class=\"visually-hidden\" id=\"dashboard-record-graph-text\"",
+        assertThat(recordCard).containsOnlyOnce("<a ")
+                .contains("aria-label=\"기록 상세 보기\"", ">상세</span>");
+        assertThat(recordCard)
+                .contains("<figcaption class=\"visually-hidden\"",
                         "최근 3개월 기록 변화", "가로축은 측정일, 세로축은 실제 기록 시간입니다.", "그래프 날짜별 기록",
                         "<time datetime=\"2026-09-01\">2026-09-01</time>", "<span>1:04.25</span>",
                         "<time datetime=\"2026-09-03\">2026-09-03</time>", "<span>1:03.12</span>");
-        assertThat(body).contains(
-                "href=\"/parent/children/" + sibling.getId()
-                        + "?stroke=IM&amp;distanceM=100\"",
-                "name=\"returnTo\" value=\"/parent/children/" + selected.getId()
-                        + "?stroke=IM&amp;distanceM=100\""
-        );
+        assertThat(body).contains("href=\"/parent/children/" + sibling.getId() + "\"")
+                .doesNotContain("?stroke=IM&amp;distanceM=100");
         assertThat(extractAppNavigation(body))
-                .contains("href=\"/parent/children/" + selected.getId()
-                        + "?stroke=IM&amp;distanceM=100\"")
-                .doesNotContain("href=\"/parent/children/" + selected.getId() + "\"");
+                .contains("href=\"/parent/children/" + selected.getId() + "\"");
     }
 
     @ParameterizedTest(name = "{0} 언어의 공지 빈 상태")
@@ -451,35 +426,12 @@ class ParentChildDashboardWebIntegrationTest {
         // then: 공지 이미지 없이 빈 상태를 알리고 동일 자녀의 공지 목록으로 이동할 수 있음
         String card = extractLatestNoticeCard(result.getResponse().getContentAsString());
         assertThat(card)
-                .contains("latest-notice-empty",
+                .contains("dashboard-card-detail",
                         "href=\"/parent/children/" + child.getId() + "/notices\"",
                         language.equals("ko") ? "최근 공지" : "Latest notice",
                         language.equals("ko") ? "공지사항 없음" : "No notices",
                         language.equals("ko") ? "공지 목록 보기" : "View notices")
                 .doesNotContain("<img", "/notice-images/");
-    }
-
-    @ParameterizedTest(name = "영법={0}, 거리={1}")
-    @MethodSource("invalidRecordFilters")
-    @DisplayName("홈 기록 그래프는 비정규 영법·거리 쿼리를 400으로 거부한다")
-    void invalidRecordFiltersReturnSafeBadRequest(String stroke, String distanceM) throws Exception {
-        // given: 본인 자녀와 허용 목록에 없는 영법 또는 거리 문자열
-        AppUser parent = saveActiveParent("invalid.record.parent", "잘못된 기록 조회 학부모");
-        Child child = childRepository.saveAndFlush(Child.create(parent, "필터 확인 학생"));
-
-        // when: 비정규 기록 조건으로 자녀 홈을 요청
-        MvcResult result = mockMvc.perform(get(CHILDREN_PATH + "/{childId}", child.getId())
-                        .queryParam("stroke", stroke)
-                        .queryParam("distanceM", distanceM)
-                        .with(user(SsamsPrincipal.from(parent))))
-                .andExpect(status().isBadRequest())
-                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"))
-                .andReturn();
-
-        // then: 홈 정보나 일정을 조회하지 않고 보안 헤더가 있는 오류만 반환함
-        assertThat(result.getResponse().getContentAsString())
-                .doesNotContain(child.getName(), "dashboard-record-card", "다음 일정");
-        verify(calendarService, never()).findNext(parent.getId(), child.getId());
     }
 
     @ParameterizedTest(name = "{0} 언어의 정규수업 카드")
@@ -508,7 +460,7 @@ class ParentChildDashboardWebIntegrationTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"))
                 .andReturn();
 
-        // then: 날짜·시간과 요일을 표시하고 카드 전체 링크는 같은 자녀·날짜의 기존 모달을 가리킴
+        // then: 다음 수업 날짜·시간을 표시하고 우측 상세 링크로 같은 자녀의 일정을 열 수 있음
         String body = result.getResponse().getContentAsString();
         String card = extractNextScheduleCard(body);
         String recordCard = extractRecordCard(body);
@@ -521,13 +473,11 @@ class ParentChildDashboardWebIntegrationTest {
                 "datetime=\"2026-09-10\"", "datetime=\"2026-09-10T17:30\"", "17:30"
         ).doesNotContain("미입력", "Unrecorded", "next-schedule-empty", "휴관", "Closed");
         if (language.equals("ko")) {
-            assertThat(card).contains("다음 일정", "2026년 9월 10일 (목)", "수업",
-                    "<span>월</span>", "<span>수</span>", "<span>금</span>", "일정 상세 보기");
-            assertThat(recordCard).contains("기록", "aria-label=\"기록 그래프 조건\"", "기록 상세 보기");
+            assertThat(card).contains("다음 수업", "9월 10일 목요일", "일정 상세 보기");
+            assertThat(recordCard).contains("기록", "등록된 수영 기록이 없습니다.", "기록 상세 보기");
         } else {
-            assertThat(card).contains("Next schedule", "Thu, Sep 10, 2026", "Lesson",
-                    "<span>Mon</span>", "<span>Wed</span>", "<span>Fri</span>", "View schedule details");
-            assertThat(recordCard).contains("Records", "aria-label=\"Record chart filters\"", "View record details");
+            assertThat(card).contains("Next lesson", "Thu, Sep 10, 2026", "View schedule details");
+            assertThat(recordCard).contains("Recent record", "No swim records yet.", "View record details");
         }
         verify(calendarService).findNext(parent.getId(), child.getId());
     }
@@ -574,7 +524,7 @@ class ParentChildDashboardWebIntegrationTest {
 
         // then: 빈 상태 안내와 오늘 달력 버튼을 유지하되 날짜 상세 모달을 자동으로 열지 않음
         String card = extractNextScheduleCard(result.getResponse().getContentAsString());
-        assertThat(card).contains("다음 일정", "예정된 일정이 없습니다.", "일정 보기",
+        assertThat(card).contains("다음 수업", "예정된 일정이 없습니다.", "일정 보기",
                 "href=\"/parent/children/" + child.getId() + "/schedule?date=2026-09-03\"")
                 .doesNotContain("#parent-schedule-agenda", "class=\"next-schedule-when\"");
     }
@@ -733,18 +683,6 @@ class ParentChildDashboardWebIntegrationTest {
                 .doesNotContain("<script>alert('xss')</script>");
     }
 
-    private static Stream<Arguments> invalidRecordFilters() {
-        return Stream.of(
-                Arguments.of("", "50"),
-                Arguments.of("freestyle", "50"),
-                Arguments.of("FREESTYLE_KICK", "50"),
-                Arguments.of("FREESTYLE", ""),
-                Arguments.of("FREESTYLE", "050"),
-                Arguments.of("FREESTYLE", "75"),
-                Arguments.of("FREESTYLE", "2147483648")
-        );
-    }
-
     private MvcResult performNotFoundRequest(AppUser currentParent, Long childId, MockHttpSession session)
             throws Exception {
         return mockMvc.perform(get(CHILDREN_PATH + "/{childId}", childId)
@@ -771,7 +709,7 @@ class ParentChildDashboardWebIntegrationTest {
 
     private String extractNextScheduleCard(String html) {
         var matcher = Pattern.compile(
-                "<section class=\"dashboard-next-schedule\"[^>]*>.*?</section>", Pattern.DOTALL
+                "<a class=\"dashboard-next-schedule dashboard-card app-panel\"[^>]*>.*?</a>", Pattern.DOTALL
         ).matcher(html);
         assertThat(matcher.find()).isTrue();
         return matcher.group();
@@ -779,7 +717,7 @@ class ParentChildDashboardWebIntegrationTest {
 
     private String extractRecordCard(String html) {
         var matcher = Pattern.compile(
-                "<section class=\"dashboard-record-card(?: [^\"]+)?\"[^>]*>.*?</section>", Pattern.DOTALL
+                "<a class=\"dashboard-record-card dashboard-card app-panel\"[^>]*>.*?</a>", Pattern.DOTALL
         ).matcher(html);
         assertThat(matcher.find()).isTrue();
         return matcher.group();
@@ -787,30 +725,10 @@ class ParentChildDashboardWebIntegrationTest {
 
     private String extractLatestNoticeCard(String html) {
         var matcher = Pattern.compile(
-                "<section class=\"dashboard-latest-notice\"[^>]*>.*?</section>", Pattern.DOTALL
+                "<a class=\"dashboard-latest-notice dashboard-card app-panel\"[^>]*>.*?</a>", Pattern.DOTALL
         ).matcher(html);
         assertThat(matcher.find()).isTrue();
         return matcher.group();
-    }
-
-    private String extractRecordDetailLink(String html) {
-        var matcher = Pattern.compile(
-                "<a class=\"dashboard-record-detail\"[^>]*>.*?</a>", Pattern.DOTALL
-        ).matcher(html);
-        assertThat(matcher.find()).isTrue();
-        return matcher.group();
-    }
-
-    private void assertSelectedOption(String html, String value, String label) {
-        Pattern selectedOption = Pattern.compile(
-                "<option\\b(?=[^>]*\\bvalue=\"" + Pattern.quote(value)
-                        + "\")(?=[^>]*\\bselected(?:=\"selected\")?)[^>]*>\\s*"
-                        + Pattern.quote(label) + "\\s*</option>",
-                Pattern.CASE_INSENSITIVE | Pattern.DOTALL
-        );
-        assertThat(selectedOption.matcher(html).find())
-                .as("selected option %s", value)
-                .isTrue();
     }
 
     private void assertHeadersEqual(MvcResult first, MvcResult second) {

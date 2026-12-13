@@ -10,172 +10,99 @@
 </head>
 <body class="app-layout parent-app-page parent-home-page">
 <div th:replace="~{fragments/app-header :: appHeader(
-        ${parentHomeReturnTo}, false, 'parent-home',
-        ${'/parent/children/' + selectedChildId})}"></div>
+        ${parentHomePath}, false, 'parent-home', ${parentHomePath})}"></div>
 <main class="page-shell">
     <section class="app-page-content">
-        <header class="app-page-heading">
-            <h1 th:text="#{parent.dashboard.heading}">홈</h1>
-        </header>
+        <h1 class="visually-hidden" th:text="#{parent.dashboard.heading}">홈</h1>
+        <div class="parent-child-bar">
+            <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
+                    ${dashboard.selectableChildren}, ${selectedChildId}, '')}"></div>
+        </div>
 
-        <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
-                ${dashboard.selectableChildren}, ${selectedChildId}, ${parentHomeSectionSuffix})}"></div>
+        <a class="dashboard-next-schedule dashboard-card app-panel" th:with="entry=${nextSchedule.entry}"
+           th:href="@{/parent/children/{childId}/schedule(
+                childId=${selectedChildId},date=${entry != null ? entry.date : nextSchedule.today})}
+                + (${entry != null} ? '#parent-schedule-agenda' : '')"
+           th:attr="aria-label=${entry != null} ? #{parent.dashboard.nextSchedule.detail} : #{parent.dashboard.nextSchedule.viewSchedule}">
+            <header class="dashboard-card-heading">
+                <h2 id="next-schedule-heading"
+                    th:text="${entry != null and entry.kind.name() == 'EVENT'}
+                            ? #{parent.dashboard.nextSchedule.heading} : #{parent.dashboard.nextSchedule.lessonHeading}">다음 수업</h2>
+                <span class="dashboard-card-detail" aria-hidden="true">
+                    <span th:text="#{parent.dashboard.detail}">상세</span><span>›</span>
+                </span>
+            </header>
+            <div class="next-schedule-when" th:if="${entry != null}">
+                <time class="next-schedule-date" th:datetime="${entry.date}"
+                      th:text="${#temporals.format(entry.date, #messages.msg('parent.dashboard.nextSchedule.datePattern'))}">12월 14일 월요일</time>
+                <time class="next-schedule-time"
+                      th:datetime="${#temporals.format(entry.date, 'yyyy-MM-dd') + 'T' + #temporals.format(entry.time, 'HH:mm')}"
+                      th:text="${#temporals.format(entry.time, 'HH:mm')}">17:00</time>
+            </div>
+            <p class="dashboard-secondary" th:if="${entry != null and entry.kind.name() == 'EVENT'}"
+               th:text="${entry.title}">일정 제목</p>
+            <p class="dashboard-secondary" th:unless="${entry != null}"
+               th:text="#{parent.dashboard.nextSchedule.empty}">예정된 일정이 없습니다.</p>
+        </a>
 
-        <section class="dashboard-next-schedule" aria-labelledby="next-schedule-heading">
-            <a class="next-schedule-card next-schedule-link app-panel"
-               th:if="${nextSchedule.entry != null}"
-               th:with="entry=${nextSchedule.entry}"
-               th:href="@{/parent/children/{childId}/schedule(
-                    childId=${selectedChildId},date=${entry.date})} + '#parent-schedule-agenda'">
-                <header class="next-schedule-header">
-                    <h2 id="next-schedule-heading" th:text="#{parent.dashboard.nextSchedule.heading}">다음 일정</h2>
-                    <span class="next-schedule-kind"
-                          th:text="#{parentSchedule.entry.kind.__${entry.kind}__}">수업</span>
-                </header>
-                <div class="next-schedule-when">
-                    <time class="next-schedule-date" th:datetime="${entry.date}"
-                          th:text="${#temporals.format(
-                              entry.date, #messages.msg('parent.dashboard.nextSchedule.datePattern'))}">2026년 9월 10일 (목)</time>
-                    <time class="next-schedule-time"
-                          th:datetime="${#temporals.format(entry.date, 'yyyy-MM-dd')
-                              + 'T' + #temporals.format(entry.time, 'HH:mm')}"
-                          th:text="${#temporals.format(entry.time, 'HH:mm')}">17:00</time>
+        <a class="dashboard-record-card dashboard-card app-panel"
+           th:href="${recordSummary != null} ? @{/parent/children/{childId}/records(
+                    childId=${selectedChildId},tab='main',stroke=${recordStroke},
+                    distanceM=${recordDistance},measuredOn=${recordSummary.date})}
+                    : @{/parent/children/{childId}/records(childId=${selectedChildId})}"
+           th:attr="aria-label=#{parent.dashboard.record.detail},
+                    aria-describedby=${recordSummary == null} ? 'dashboard-record-empty-message' : null">
+            <header class="dashboard-card-heading">
+                <h2 id="dashboard-record-heading"
+                    th:text="${recordSummary == null} ? #{parent.dashboard.record.heading}
+                            : |${#messages.msg('swim.stroke.' + recordStroke)} ${recordDistance}m|">최근 기록</h2>
+                <span class="dashboard-card-detail" aria-hidden="true">
+                    <span th:text="#{parent.dashboard.detail}">상세</span><span>›</span>
+                </span>
+            </header>
+            <div class="dashboard-record-summary" th:if="${recordSummary != null}">
+                <time class="dashboard-secondary" th:datetime="${recordSummary.date}"
+                      th:text="${#temporals.format(recordSummary.date, #messages.msg('parentRecord.datePattern'))}">12월 10일</time>
+                <div class="dashboard-record-readout">
+                    <strong class="dashboard-record-time" th:text="${recordSummary.time}">0:32.40</strong>
+                    <th:block th:replace="~{swim/fragments/record-chart :: difference(${recordSummary})}"></th:block>
                 </div>
-                <p class="next-schedule-title" th:if="${entry.kind.name() == 'EVENT'}"
-                   th:text="${entry.title}">일정 제목</p>
-                <p class="next-schedule-title" th:if="${entry.kind.name() == 'REGULAR'}">
-                    <span th:each="weekday, state : ${entry.lessonLabel.weekdays}"><span
-                            th:text="#{parentSchedule.weekday.__${weekday}__}">월</span><span
-                            th:unless="${state.last}"> · </span></span>
+                <p class="dashboard-record-best" th:if="${newPersonalBest}">
+                    <span aria-hidden="true">🏆</span>
+                    <span th:text="#{parent.dashboard.record.newBest}">개인 최고 기록</span>
                 </p>
-                <span class="next-schedule-action">
-                    <span th:text="#{parent.dashboard.nextSchedule.detail}">일정 상세 보기</span>
-                    <span aria-hidden="true">→</span>
-                </span>
-            </a>
-            <div class="next-schedule-card next-schedule-empty app-panel" th:unless="${nextSchedule.entry != null}">
-                <h2 id="next-schedule-heading" th:text="#{parent.dashboard.nextSchedule.heading}">다음 일정</h2>
-                <p th:text="#{parent.dashboard.nextSchedule.empty}">예정된 일정이 없습니다.</p>
-                <a class="button secondary"
-                   th:href="@{/parent/children/{childId}/schedule(
-                        childId=${selectedChildId},date=${nextSchedule.today})}"
-                   th:text="#{parent.dashboard.nextSchedule.viewSchedule}">일정 보기</a>
             </div>
-        </section>
+            <p id="dashboard-record-empty-message" class="dashboard-secondary dashboard-record-empty" th:if="${recordSummary == null}"
+               th:text="#{parent.dashboard.record.empty}">등록된 수영 기록이 없습니다.</p>
+            <th:block th:replace="~{swim/fragments/record-chart :: chart(
+                    ${recordGraph}, 'dashboard-record-graph', #{parent.dashboard.record.graphDescription}, #{parentRecord.datePattern})}"></th:block>
+        </a>
 
-        <section class="dashboard-record-card app-panel" aria-labelledby="dashboard-record-heading">
-            <h2 id="dashboard-record-heading" th:text="#{parent.dashboard.record.heading}">기록</h2>
-            <form class="dashboard-record-filters" method="get"
-                  th:action="@{/parent/children/{childId}(childId=${selectedChildId})}"
-                  th:attr="aria-label=#{parent.dashboard.record.filters}">
-                <div class="form-field">
-                    <label for="dashboard-record-stroke" th:text="#{swim.field.stroke}">영법</label>
-                    <select id="dashboard-record-stroke" name="stroke">
-                        <option th:each="stroke : ${recordStrokes}" th:value="${stroke}"
-                                th:selected="${stroke == recordStroke}"
-                                th:text="#{swim.stroke.__${stroke}__}">자유형</option>
-                    </select>
-                </div>
-                <div class="form-field">
-                    <label for="dashboard-record-distance" th:text="#{swim.field.distance}">거리</label>
-                    <select id="dashboard-record-distance" name="distanceM">
-                        <option th:each="distance : ${recordDistances}" th:value="${distance}"
-                                th:selected="${distance == recordDistance}"
-                                th:text="${distance + ' m'}">50 m</option>
-                    </select>
-                </div>
-                <button class="button primary" type="submit" th:text="#{parentRecord.filter.apply}">조회</button>
-            </form>
-
-            <a class="dashboard-record-detail" th:href="${parentRecordDetailPath}"
-               aria-labelledby="dashboard-record-detail-label"
-               th:attr="aria-describedby=${#lists.isEmpty(recordGraph.points)} ? 'dashboard-record-empty-message' : null">
-                <p class="dashboard-record-empty" id="dashboard-record-empty-message"
-                   th:if="${#lists.isEmpty(recordGraph.points)}"
-                   th:text="#{parent.dashboard.record.empty}">최근 3개월에 측정한 기록이 없습니다.</p>
-                <figure class="parent-record-graph" th:unless="${#lists.isEmpty(recordGraph.points)}">
-                    <div class="parent-record-chart">
-                        <div class="parent-record-y-axis" aria-hidden="true">
-                            <span th:text="${recordGraph.upperTime}">0:40.00</span>
-                            <span th:text="${recordGraph.middleTime}">0:35.00</span>
-                            <span th:text="${recordGraph.lowerTime}">0:30.00</span>
-                        </div>
-                        <div class="parent-record-plot">
-                            <svg class="parent-record-line" viewBox="0 0 1000 200" preserveAspectRatio="none"
-                                 role="img" aria-labelledby="dashboard-record-graph-title dashboard-record-graph-description">
-                                <title id="dashboard-record-graph-title"
-                                       th:text="#{parentRecord.graph.heading}">최근 3개월 기록 변화</title>
-                                <desc id="dashboard-record-graph-description"
-                                      th:text="#{parent.dashboard.record.graphDescription}">가로축은 측정일, 세로축은 기록 시간입니다.</desc>
-                                <line x1="0" y1="0" x2="1000" y2="0" class="parent-record-grid-line"/>
-                                <line x1="0" y1="100" x2="1000" y2="100" class="parent-record-grid-line"/>
-                                <line x1="0" y1="200" x2="1000" y2="200" class="parent-record-grid-line"/>
-                                <polyline th:if="${#lists.size(recordGraph.points) > 1}"
-                                          th:attr="points=${recordGraph.line}" class="parent-record-trend-line"/>
-                            </svg>
-                            <span class="parent-record-point" th:each="point, pointStatus : ${recordGraph.points}"
-                                  th:if="${pointStatus.last}"
-                                  aria-hidden="true" th:style="${'left:' + point.x + '%;top:' + point.y + '%'}"
-                                  th:title="${point.date + ' · ' + point.time}"></span>
-                            <span class="parent-record-single-value" th:if="${#lists.size(recordGraph.points) == 1}"
-                                  th:with="point=${recordGraph.points[0]}"
-                                  th:style="${'left:' + point.x + '%;top:' + point.y + '%'}"
-                                  th:text="${point.time}" aria-hidden="true">0:32.40</span>
-                        </div>
-                        <div class="parent-record-x-axis" aria-hidden="true"
-                             th:classappend="${recordGraph.firstDate == recordGraph.lastDate} ? 'is-single'">
-                            <time th:datetime="${recordGraph.firstDate}" th:text="${recordGraph.firstDate}">2026-07-04</time>
-                            <time th:if="${recordGraph.firstDate != recordGraph.lastDate}"
-                                  th:datetime="${recordGraph.lastDate}" th:text="${recordGraph.lastDate}">2026-09-01</time>
-                        </div>
-                    </div>
-                </figure>
-                <span class="dashboard-record-action">
-                    <span id="dashboard-record-detail-label" th:text="#{parent.dashboard.record.detail}">기록 상세 보기</span>
-                    <span aria-hidden="true">→</span>
-                </span>
-            </a>
-            <div class="visually-hidden" id="dashboard-record-graph-text"
-                 th:unless="${#lists.isEmpty(recordGraph.points)}">
-                <p th:text="#{parentRecord.graph.heading}">최근 3개월 기록 변화</p>
-                <p th:text="#{parent.dashboard.record.graphDescription}">가로축은 측정일, 세로축은 기록 시간입니다.</p>
-                <p th:text="#{parent.dashboard.record.graphValues}">그래프 날짜별 기록</p>
-                <ul>
-                    <li th:each="point : ${recordGraph.points}">
-                        <time th:datetime="${point.date}" th:text="${point.date}">2026-09-01</time>
-                        <span th:text="${point.time}">0:32.40</span>
-                    </li>
-                </ul>
-            </div>
-        </section>
-
-        <section class="dashboard-latest-notice" aria-labelledby="latest-notice-heading">
-            <a class="latest-notice-card latest-notice-link app-panel" th:if="${latestNotice != null}"
-               th:href="@{/parent/children/{childId}/notices/{noticeId}(
-                    childId=${selectedChildId},noticeId=${latestNotice.id})}">
+        <a class="dashboard-latest-notice dashboard-card app-panel"
+           th:href="${latestNotice != null} ? @{/parent/children/{childId}/notices/{noticeId}(
+                    childId=${selectedChildId},noticeId=${latestNotice.id})}
+                    : @{/parent/children/{childId}/notices(childId=${selectedChildId})}"
+           th:attr="aria-label=${latestNotice != null} ? #{parent.dashboard.notice.detail} : #{parent.dashboard.notice.viewNotices}">
+            <header class="dashboard-card-heading">
                 <h2 id="latest-notice-heading" th:text="#{parent.dashboard.notice.heading}">최근 공지</h2>
+                <span class="notice-new-badge" th:if="${latestNotice != null and latestNotice.unread}"
+                      th:text="#{parentNotice.new}">새 공지</span>
+                <span class="dashboard-card-detail" aria-hidden="true">
+                    <span th:text="#{parent.dashboard.detail}">상세</span><span>›</span>
+                </span>
+            </header>
+            <th:block th:if="${latestNotice != null}">
+                <h3 class="latest-notice-title" th:text="${latestNotice.title}">연말 수업 일정 안내</h3>
                 <p class="latest-notice-meta">
-                    <time th:datetime="${latestNotice.createdAt}"
-                          th:text="${#temporals.format(latestNotice.createdAt,
-                              #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')}">2026-09-10 10:00</time>
+                    <time th:datetime="${latestNotice.createdAt}" th:text="${#temporals.format(
+                          latestNotice.createdAt, #messages.msg('parentRecord.datePattern'), 'Asia/Seoul')}">12월 11일</time>
                     <span th:if="${latestNotice.imageCount > 0}"
                           th:text="#{notice.images.count(${latestNotice.imageCount})}">사진 2장</span>
                 </p>
-                <h3 class="latest-notice-title" th:text="${latestNotice.title}">공지 제목</h3>
-                <span class="latest-notice-action">
-                    <span th:text="#{parent.dashboard.notice.detail}">공지 상세 보기</span>
-                    <span aria-hidden="true">→</span>
-                </span>
-            </a>
-            <div class="latest-notice-card latest-notice-empty app-panel" th:unless="${latestNotice != null}">
-                <h2 id="latest-notice-heading" th:text="#{parent.dashboard.notice.heading}">최근 공지</h2>
-                <p th:text="#{parent.dashboard.notice.empty}">공지사항 없음</p>
-                <a class="button secondary"
-                   th:href="@{/parent/children/{childId}/notices(childId=${selectedChildId})}"
-                   th:text="#{parent.dashboard.notice.viewNotices}">공지 목록 보기</a>
-            </div>
-        </section>
-
+            </th:block>
+            <p class="dashboard-secondary" th:unless="${latestNotice != null}"
+               th:text="#{parent.dashboard.notice.empty}">공지사항 없음</p>
+        </a>
     </section>
 </main>
 </body>

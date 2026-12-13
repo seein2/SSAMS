@@ -16,6 +16,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 
 @Entity
@@ -28,6 +29,8 @@ import java.util.Objects;
                 @Index(name = "idx_swim_record_date_id", columnList = "measured_on, id")
         })
 public class SwimRecord extends BaseTimeEntity {
+
+    public static final List<Integer> DISTANCES = List.of(25, 50, 100, 200);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -87,7 +90,7 @@ public class SwimRecord extends BaseTimeEntity {
     }
 
     public static boolean supportsDistance(int distanceM) {
-        return distanceM == 25 || distanceM == 50 || distanceM == 100 || distanceM == 200;
+        return DISTANCES.contains(distanceM);
     }
 
     public static boolean supportsElapsed(int elapsedMs) {

@@ -1,7 +1,6 @@
-package com.ssams.swim.web.parent;
+package com.ssams.swim.web;
 
-import com.ssams.swim.application.ParentRecordService.MainEntry;
-import com.ssams.swim.web.SwimRecordTime;
+import com.ssams.swim.application.SwimRecordGraphService.MainEntry;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -9,29 +8,33 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
-/** Shared presentation model for parent-facing main-record charts. */
-public record ParentRecordGraph(
+public record SwimRecordGraph(
         List<Point> points,
         String line,
         String upperTime,
         String middleTime,
         String lowerTime,
         LocalDate firstDate,
-        LocalDate lastDate
+        LocalDate lastDate,
+        LocalDate markedDate
 ) {
 
-    public ParentRecordGraph {
+    public SwimRecordGraph {
         points = List.copyOf(points);
     }
 
     @Override
     public String toString() {
-        return "ParentRecordGraph{records=[REDACTED]}";
+        return "SwimRecordGraph{records=[REDACTED]}";
     }
 
-    public static ParentRecordGraph from(List<MainEntry> entries) {
+    public static SwimRecordGraph from(List<MainEntry> entries) {
+        return from(entries, null);
+    }
+
+    public static SwimRecordGraph from(List<MainEntry> entries, LocalDate selectedDate) {
         if (entries.isEmpty()) {
-            return new ParentRecordGraph(List.of(), "", "", "", "", null, null);
+            return new SwimRecordGraph(List.of(), "", "", "", "", null, null, null);
         }
         long minimum = entries.stream().mapToInt(MainEntry::elapsedMs).min().orElseThrow();
         long maximum = entries.stream().mapToInt(MainEntry::elapsedMs).max().orElseThrow();
@@ -49,8 +52,9 @@ public record ParentRecordGraph(
                     decimal(x), decimal(y), decimal(x * 10) + "," + decimal(y * 2));
         }).toList();
         String line = points.stream().map(Point::coordinate).collect(Collectors.joining(" "));
-        return new ParentRecordGraph(points, line, SwimRecordTime.format((int) upper),
-                SwimRecordTime.format((int) middle), SwimRecordTime.format((int) lower), first, last);
+        return new SwimRecordGraph(points, line, SwimRecordTime.format((int) upper),
+                SwimRecordTime.format((int) middle), SwimRecordTime.format((int) lower), first, last,
+                selectedDate == null ? last : selectedDate);
     }
 
     private static String decimal(double number) {

@@ -97,7 +97,7 @@ class CoachNoticeWebIntegrationTest {
 
         // then: 본문은 안전한 텍스트로 표시되고 강사 공지 목록으로 돌아감
         assertThat(html).contains("&lt;script&gt;alert(1)&lt;/script&gt;", "첫 줄\n&lt;img src=x onerror=alert(1)&gt;",
-                        "href=\"/coach/notices\"", "value=\"/coach/notices/" + notice.getId() + "\"")
+                        "href=\"/coach/notices\"")
                 .doesNotContain("<script>alert(1)</script>", "<img src=x onerror=alert(1)>",
                         "/admin/notices", "name=\"audience\"", "/edit", "/delete");
     }
@@ -123,7 +123,7 @@ class CoachNoticeWebIntegrationTest {
         assertThat(first.split("<a class=\"notice-reader-link\"", -1)).hasSize(11);
         assertThat(second.split("<a class=\"notice-reader-link\"", -1)).hasSize(2);
         assertThat(first).contains("href=\"/coach/notices?page=1\"");
-        assertThat(second).contains("href=\"/coach/notices?page=0\"", "value=\"/coach/notices?page=1\"");
+        assertThat(second).contains("href=\"/coach/notices?page=0\"");
         overflow.andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/coach/notices?page=0"));
     }

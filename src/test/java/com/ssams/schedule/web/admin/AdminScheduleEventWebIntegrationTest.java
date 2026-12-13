@@ -186,10 +186,6 @@ class AdminScheduleEventWebIntegrationTest {
                 .andExpect(content().string(containsString(
                         "name=\"eventDates\" value=\"2026-09-15\""
                 )))
-                .andExpect(content().string(containsString(
-                        "name=\"returnTo\" "
-                                + "value=\"/admin/schedule/events/new\""
-                )))
                 .andExpect(content().string(containsString("data-event-target-list")))
                 .andExpect(content().string(containsString("data-select-all-targets")))
                 .andExpect(content().string(containsString("data-clear-targets")))

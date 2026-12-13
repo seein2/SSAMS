@@ -13,8 +13,8 @@ import com.ssams.child.domain.SwimLevel;
 import com.ssams.child.repository.ChildRepository;
 import com.ssams.swim.application.IntervalRecordService.ChildResult;
 import com.ssams.swim.application.IntervalRecordService.ChildTrainingDay;
-import com.ssams.swim.application.ParentRecordService.MainEntry;
-import com.ssams.swim.application.ParentRecordService.MainGraph;
+import com.ssams.swim.application.SwimRecordGraphService.MainEntry;
+import com.ssams.swim.application.ParentRecordService.HomeRecords;
 import com.ssams.swim.application.ParentRecordService.MainRecords;
 import com.ssams.swim.domain.SwimRecord;
 import com.ssams.swim.domain.SwimStroke;
@@ -165,26 +165,24 @@ class ParentRecordServiceIntegrationTest {
     }
 
     @Test
-    void homeGraphUsesKoreanDateBoundariesAndOnlyTheSelectedChildEvent() {
-        // given: 비활성 자녀의 조회 기간 양끝 기록과 범위 밖·다른 종목·형제·타인 기록
+    void homeGraphUsesKoreanDateBoundariesAndTheLatestMeasurement() {
+        // given: 비활성 자녀의 같은 날 여러 종목과 미래 측정일, 형제·타인의 기록이 존재
         saveMain(child, GRAPH_FROM.minusDays(1), SwimStroke.BACKSTROKE, 100, 50_000);
         saveMain(child, GRAPH_FROM, SwimStroke.BACKSTROKE, 100, 49_000);
-        saveMain(child, TODAY, SwimStroke.BACKSTROKE, 100, 48_000);
         saveMain(child, TODAY.plusDays(1), SwimStroke.BACKSTROKE, 100, 47_000);
         saveMain(child, TODAY, FREESTYLE, 100, 30_000);
         saveMain(child, TODAY, SwimStroke.BACKSTROKE, 50, 31_000);
+        saveMain(child, TODAY, SwimStroke.BACKSTROKE, 100, 48_000);
         saveMain(sibling, TODAY, SwimStroke.BACKSTROKE, 100, 20_000);
         saveMain(otherChild, TODAY, SwimStroke.BACKSTROKE, 100, 10_000);
         child.changeBasicInformation(child.getName(), ChildStatus.INACTIVE, SwimLevel.RED);
         children.saveAndFlush(child);
 
-        // when: 홈에서 선택한 자녀의 배영 100m 그래프를 조회
-        MainGraph result = service.findMainGraph(
-                parent.getId(), child.getId(), SwimStroke.BACKSTROKE, 100);
+        // when: 선택한 자녀의 홈 기록을 조회
+        HomeRecords result = service.findHomeRecords(parent.getId(), child.getId());
 
-        // then: KST 달력 3개월 양끝과 선택 조건만 오래된 순으로 반환하고 비활성 자녀도 읽을 수 있음
-        assertThat(result.today()).isEqualTo(TODAY);
-        assertThat(result.graphFrom()).isEqualTo(GRAPH_FROM);
+        // then: 미래 측정일은 제외하고 같은 날에는 ID가 큰 기록을 고르며 KST 달력 3개월 양끝을 포함함
+        assertThat(result.measurement().entry()).isEqualTo(new MainEntry(TODAY, 48_000));
         assertThat(result.stroke()).isEqualTo(SwimStroke.BACKSTROKE);
         assertThat(result.distanceM()).isEqualTo(100);
         assertThat(result.graph()).containsExactly(
@@ -203,44 +201,29 @@ class ParentRecordServiceIntegrationTest {
         saveMain(otherChild, TODAY, FREESTYLE, 50, 20_000);
 
         // when: 현재 학부모가 타인의 자녀 식별자로 홈 그래프를 요청
-        Runnable lookup = () -> service.findMainGraph(
-                parent.getId(), otherChild.getId(), FREESTYLE, 50);
+        Runnable lookup = () -> service.findHomeRecords(parent.getId(), otherChild.getId());
 
         // then: 기록이나 자녀 정보를 반환하지 않고 공통 자녀 찾기 실패로 차단
         assertThatThrownBy(lookup::run).isInstanceOf(ChildDashboardNotFoundException.class);
     }
 
-    @ParameterizedTest
-    @MethodSource("invalidHomeGraphSelections")
-    void invalidHomeGraphSelectionIsRejectedInsteadOfUsingDefaults(SwimStroke stroke, int distance) {
-        // given: 소유권이 있는 자녀와 null 영법 또는 지원하지 않는 거리
-
-        // when: 검증되지 않은 필터로 홈 그래프를 요청
-        Runnable lookup = () -> service.findMainGraph(parent.getId(), child.getId(), stroke, distance);
-
-        // then: 기본 종목으로 조용히 치환하지 않고 INVALID_INPUT으로 거부
-        assertThatThrownBy(lookup::run).isInstanceOfSatisfying(SwimRecordValidationException.class,
-                exception -> assertThat(exception.getReason()).isEqualTo(INVALID_INPUT));
-    }
-
     @Test
     void homeGraphResultIsImmutableAndRedacted() {
         // given: 학부모·자녀 이름과 측정 시간이 포함된 홈 그래프 결과 및 가변 복사본
+        saveMain(child, TODAY.minusDays(1), FREESTYLE, 50, 40_220);
         saveMain(child, TODAY, FREESTYLE, 50, 40_120);
-        MainGraph loaded = service.findMainGraph(parent.getId(), child.getId(), FREESTYLE, 50);
+        HomeRecords loaded = service.findHomeRecords(parent.getId(), child.getId());
         List<MainEntry> source = new ArrayList<>(loaded.graph());
 
         // when: 공개 결과를 가변 목록으로 다시 구성한 뒤 원본 목록을 비움
-        MainGraph copied = new MainGraph(loaded.dashboard(), loaded.today(), loaded.graphFrom(),
-                loaded.stroke(), loaded.distanceM(), source);
+        HomeRecords copied = new HomeRecords(loaded.dashboard(), loaded.stroke(), loaded.distanceM(),
+                loaded.measurement(), loaded.newPersonalBest(), source);
         source.clear();
 
         // then: 식별·기록 값은 로그에서 가려지고 그래프는 방어 복사되어 수정할 수 없음
-        assertThat(componentNames(MainGraph.class)).containsExactly(
-                "dashboard", "today", "graphFrom", "stroke", "distanceM", "graph");
         assertThat(copied.toString()).contains("[REDACTED]")
                 .doesNotContain(parent.getName(), child.getName(), "40120");
-        assertThat(copied.graph()).containsExactly(new MainEntry(TODAY, 40_120));
+        assertThat(copied.graph()).containsExactly(new MainEntry(TODAY.minusDays(1), 40_220), new MainEntry(TODAY, 40_120));
         assertThatThrownBy(() -> copied.graph().clear())
                 .isInstanceOf(UnsupportedOperationException.class);
     }
@@ -677,7 +660,8 @@ class ParentRecordServiceIntegrationTest {
 
         // when: 공개 결과를 만든 뒤 원본 목록을 비움
         MainRecords copied = new MainRecords(loaded.dashboard(), loaded.today(), loaded.graphFrom(),
-                loaded.stroke(), loaded.distanceM(), loaded.personalBestMs(), source, loaded.history());
+                loaded.stroke(), loaded.distanceM(), loaded.personalBestMs(), loaded.personalBestDate(),
+                source, loaded.history(), loaded.registrations(), loaded.selected());
         source.clear();
 
         // then: 그래프는 방어적으로 복사되며 조회 결과 목록은 외부 수정 불가
@@ -695,11 +679,6 @@ class ParentRecordServiceIntegrationTest {
         return Stream.of(Arguments.of(null, 50, 0), Arguments.of(FREESTYLE, 0, 0),
                 Arguments.of(FREESTYLE, 75, 0), Arguments.of(FREESTYLE, 50, -1),
                 Arguments.of(FREESTYLE, 50, Integer.MAX_VALUE));
-    }
-
-    private static Stream<Arguments> invalidHomeGraphSelections() {
-        return Stream.of(Arguments.of(null, 50), Arguments.of(FREESTYLE, 0),
-                Arguments.of(FREESTYLE, 75));
     }
 
     private static List<String> componentNames(Class<?> type) {

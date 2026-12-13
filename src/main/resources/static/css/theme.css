@@ -41,6 +41,12 @@
     --focus-ring-color: #a1eee4;
 }
 
+:root[data-theme="dark"] .parent-app-page {
+    --app-primary: #7dd3fc;
+    --app-primary-strong: #bae6fd;
+    --app-primary-soft: #203b4c;
+}
+
 :root[data-theme="dark"] .admin-app-page {
     --admin-control-hover-border: #76ded1;
     --admin-danger: #f0a5b2;

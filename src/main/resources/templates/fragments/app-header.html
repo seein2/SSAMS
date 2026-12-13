@@ -146,10 +146,8 @@
             </a>
         </nav>
 
-        <div class="site-header-actions">
-            <div th:replace="~{fragments/language-switcher :: languageSwitcher(
-                    returnTo=${languageReturnTo}, inPlace=${inPlace})}"></div>
-            <a sec:authorize="isAuthenticated()" class="header-settings"
+        <div sec:authorize="isAuthenticated()" class="site-header-actions">
+            <a class="header-settings"
                th:href="${parentHomePath != null and parentHomePath.startsWith('/parent/children/')}
                    ? @{/settings(childId=${#strings.substringAfter(parentHomePath, '/parent/children/')})}
                    : @{/settings}"

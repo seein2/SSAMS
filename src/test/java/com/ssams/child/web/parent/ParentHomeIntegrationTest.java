@@ -18,7 +18,7 @@ import com.ssams.schedule.repository.ScheduleEventRepository;
 import com.ssams.swim.domain.SwimRecord;
 import com.ssams.swim.domain.SwimStroke;
 import com.ssams.swim.repository.SwimRecordRepository;
-import com.ssams.swim.web.parent.ParentRecordGraph;
+import com.ssams.swim.web.SwimRecordGraph;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -26,6 +26,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -44,6 +46,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -56,6 +59,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -117,35 +121,35 @@ class ParentHomeIntegrationTest {
 
     @Test
     void homeCombinesOnlyTheSelectedChildScheduleGraphAndLatestNoticeWithoutPhotoContent() throws Exception {
-        // given: 선택 자녀의 일정·배영 100m 기록·사진 공지와 더 최근의 형제·타인 전용 데이터
+        // given: 선택 자녀의 일정·자유형 50m 기록·사진 공지와 더 최근의 형제·타인 전용 데이터
         saveEvent(selected, "선택 자녀의 다음 일정", 2);
         saveEvent(sibling, "형제만 참석하는 이른 일정", 1);
-        saveRecord(selected, TODAY.minusMonths(3), SwimStroke.BACKSTROKE, 100, 64_250);
-        saveRecord(selected, TODAY, SwimStroke.BACKSTROKE, 100, 63_120);
-        saveRecord(selected, TODAY.minusMonths(3).minusDays(1), SwimStroke.BACKSTROKE, 100, 80_000);
-        saveRecord(selected, TODAY, FREESTYLE, 50, 11_110);
-        saveRecord(sibling, TODAY, SwimStroke.BACKSTROKE, 100, 22_220);
+        saveRecord(selected, TODAY.minusMonths(3), FREESTYLE, 50, 64_250);
+        saveRecord(selected, TODAY.minusMonths(3).minusDays(1), FREESTYLE, 50, 80_000);
+        saveRecord(selected, TODAY, SwimStroke.BACKSTROKE, 100, 11_110);
+        saveRecord(selected, TODAY, FREESTYLE, 50, 63_120);
+        saveRecord(sibling, TODAY, FREESTYLE, 50, 22_220);
         saveNotice("이전 전체 공지", null, 0);
         Notice visible = saveNotice("선택 자녀 최신 사진 공지", selected, 2);
         saveNotice("형제에게만 보이는 최신 공지", sibling, 1);
         saveNotice("다른 집 비공개 공지", unrelated, 1);
 
-        // when: 학부모가 배영 100m 조건으로 선택 자녀의 홈을 실제 서비스와 DB에서 조회
-        MvcResult result = home(selected, SwimStroke.BACKSTROKE, 100);
+        // when: 학부모가 선택 자녀의 홈을 실제 서비스와 DB에서 조회
+        MvcResult result = home(selected);
         String html = result.getResponse().getContentAsString();
         LatestNotice latest = latestNotice(result);
 
         // then: 세 카드가 같은 자녀를 가리키고 사진은 개수만 표시하며 본문·파일·타대상 내용은 노출하지 않음
         assertThat(nextSchedule(result).entry().title()).isEqualTo("선택 자녀의 다음 일정");
-        assertThat(graph(result).points()).extracting(ParentRecordGraph.Point::time)
+        assertThat(graph(result).points()).extracting(SwimRecordGraph.Point::time)
                 .containsExactly("1:04.25", "1:03.12");
         assertThat(latest.id()).isEqualTo(visible.getId());
         assertThat(latest.createdAt()).isEqualTo(NOW);
         assertThat(latest.imageCount()).isEqualTo(2);
         assertThat(html).contains("선택 자녀의 다음 일정", "선택 자녀 최신 사진 공지", "사진 2장",
-                        "2026-09-07 00:30", "1:04.25", "1:03.12",
+                        "9월 7일", "1:04.25", "1:03.12",
                         "/parent/children/" + selected.getId() + "/notices/" + visible.getId(),
-                        "/records?tab=main&amp;stroke=BACKSTROKE&amp;distanceM=100&amp;page=0")
+                        "/records?tab=main&amp;stroke=FREESTYLE&amp;distanceM=50&amp;measuredOn=" + TODAY)
                 .doesNotContain("형제만 참석하는 이른 일정", "형제에게만 보이는 최신 공지",
                         "다른 집 비공개 공지", "이전 전체 공지", "상세에서만 공개할 본문",
                         "/notice-images/", "0:11.11", "0:22.22", "1:20.00",
@@ -154,18 +158,191 @@ class ParentHomeIntegrationTest {
         assertThat(html.indexOf("dashboard-record-card")).isLessThan(html.indexOf("선택 자녀 최신 사진 공지"));
     }
 
+    @ParameterizedTest
+    @CsvSource({"39200, ▼, 0.80초 단축,  is-faster", "40800, ▲, 0.80초 증가,  is-slower", "40000, —, 동일, ''"})
+    void latestRecordSummaryComparesWithThePreviousMeasurement(int elapsedMs, String arrow, String comparison,
+                                                               String trendClass) throws Exception {
+        // given: 자유형 50m에서 날짜가 다른 두 기록
+        saveRecord(selected, TODAY.minusDays(1), FREESTYLE, 50, 40_000);
+        saveRecord(selected, TODAY, FREESTYLE, 50, elapsedMs);
+
+        // when: 학부모가 자유형 50m 기록 카드를 확인
+        String html = home(selected).getResponse().getContentAsString();
+
+        // then: 카드 상단에 측정일과 직전 기록 대비 변화가 표시됨
+        String trend = trendClass.isEmpty() ? "" : " " + trendClass;
+        assertThat(html).contains("dashboard-record-time", "class=\"dashboard-secondary\" datetime=\"" + TODAY + "\"",
+                        "class=\"record-difference" + trend + "\"",
+                        "<span aria-hidden=\"true\">" + arrow + "</span>", "<span>" + comparison + "</span>")
+                .doesNotContain("dashboard-record-filters");
+        assertThat(html.indexOf("dashboard-record-summary")).isLessThan(html.indexOf("dashboard-record-graph-title"));
+    }
+
+    @Test
+    void singleRecordSummaryShowsTimeAndDateWithoutAComparison() throws Exception {
+        // given: 선택 종목의 최근 기록이 한 건뿐임
+        saveRecord(selected, TODAY, FREESTYLE, 50, 32_400);
+
+        // when: 학부모가 기록 카드를 확인
+        String html = home(selected).getResponse().getContentAsString();
+
+        // then: 기록과 측정일을 표시하고 비교 및 미니 그래프를 생략함
+        assertThat(html).contains("class=\"dashboard-record-time\">0:32.40",
+                        "class=\"dashboard-secondary\" datetime=\"" + TODAY + "\"")
+                .doesNotContain("record-difference", "dashboard-record-graph-title", "class=\"dashboard-record-best\"");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"38990, true", "39000, false", "39500, false"})
+    void homeMarksOnlyStrictImprovementsOverAllEarlierMeasurements(int elapsedMs, boolean expected) throws Exception {
+        // given: 그래프 기간 밖의 최고 기록과 그보다 느린 직전 기록, 더 빠른 다른 종목 기록
+        saveRecord(selected, TODAY.minusMonths(4), FREESTYLE, 50, 39_000);
+        saveRecord(selected, TODAY.minusDays(1), FREESTYLE, 50, 40_000);
+        saveRecord(selected, TODAY.minusDays(1), SwimStroke.BACKSTROKE, 50, 35_000);
+        saveRecord(selected, TODAY, FREESTYLE, 50, elapsedMs);
+
+        // when: 학부모가 최근 기록 카드를 확인
+        String html = home(selected).getResponse().getContentAsString();
+
+        // then: 종목의 기존 최고 기록을 단축한 경우에만 경신 문구를 표시함
+        assertThat(html.contains("class=\"dashboard-record-best\"")).isEqualTo(expected);
+    }
+
+    @Test
+    void personalBestShowsTheFirstDateTheTimeWasAchieved() throws Exception {
+        // given: 같은 최고 기록을 두 번 달성한 자녀
+        saveRecord(selected, TODAY.minusMonths(4), FREESTYLE, 50, 39_000);
+        saveRecord(selected, TODAY, FREESTYLE, 50, 39_000);
+
+        // when: 학부모가 자유형 50m 기록 상세를 조회
+        String html = mockMvc.perform(get("/parent/children/{childId}/records", selected.getId())
+                        .locale(Locale.KOREAN).with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        // then: 최고 기록 카드에 최초 달성일을 연도까지 표시함
+        assertThat(html).contains("2026년 5월 7일 달성").doesNotContain("2026년 9월 7일 달성");
+    }
+
+    @Test
+    void homeShowsTheLatestMeasurementWhenAnOlderRecordIsAddedLater() throws Exception {
+        // given: 자유형 측정 다음 날에 더 오래된 개인혼영 기록을 뒤늦게 등록
+        LocalDate latestDate = TODAY.minusDays(1);
+        saveRecord(selected, latestDate, FREESTYLE, 100, 67_230);
+        jdbc.update("UPDATE swim_record SET created_at = ? WHERE child_id = ?",
+                LocalDateTime.ofInstant(NOW.minus(1, ChronoUnit.DAYS), ZoneOffset.UTC), selected.getId());
+        saveRecord(selected, TODAY.minusDays(2), SwimStroke.IM, 100, 85_540);
+
+        // when: 학부모가 선택한 자녀의 홈을 조회
+        String html = home(selected).getResponse().getContentAsString();
+
+        // then: 더 최근에 측정한 자유형의 기록·측정일과 해당 기록의 상세 링크를 표시함
+        assertThat(html).containsOnlyOnce("자유형 100m")
+                .contains("<h2 id=\"dashboard-record-heading\">자유형 100m</h2>", "1:07.23",
+                        "datetime=\"" + latestDate + "\">9월 6일</time>",
+                        "/records?tab=main&amp;stroke=FREESTYLE&amp;distanceM=100&amp;measuredOn=" + latestDate)
+                .doesNotContain("최근 기록", "1:25.54", "9월 7일 등록", "stroke=IM&amp;distanceM=100");
+    }
+
+    @Test
+    void recentRegistrationsShowTheTwoLatestMeasurementsWithinTheRegistrationWindow() throws Exception {
+        // given: 최근 7일에 측정일과 다른 순서로 등록된 세 종목, 등록 기간 밖 배영 및 다른 자녀 기록
+        LocalDate medleyDate = TODAY.minusMonths(4);
+        saveRecord(selected, medleyDate, SwimStroke.IM, 100, 85_540);
+        saveRecord(selected, TODAY, FREESTYLE, 100, 67_230);
+        saveRecord(selected, medleyDate.minusDays(1), SwimStroke.BREASTSTROKE, 50, 48_000);
+        saveRecord(selected, TODAY, SwimStroke.BACKSTROKE, 200, 85_000);
+        saveRecord(sibling, TODAY, SwimStroke.BUTTERFLY, 200, 90_000);
+        jdbc.update("UPDATE swim_record SET created_at = ? WHERE child_id = ? AND stroke = 'FREESTYLE'",
+                LocalDateTime.ofInstant(NOW.minusSeconds(30), ZoneOffset.UTC), selected.getId());
+        jdbc.update("UPDATE swim_record SET created_at = ? WHERE child_id = ? AND stroke = 'BACKSTROKE'",
+                LocalDateTime.ofInstant(NOW.minus(7, ChronoUnit.DAYS), ZoneOffset.UTC), selected.getId());
+
+        // when: 선택한 자녀의 기록 상세를 엶
+        String recordsHtml = mockMvc.perform(get("/parent/children/{childId}/records", selected.getId())
+                        .locale(Locale.KOREAN).with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        // then: 최근 7일에 등록된 기록 중 측정일이 가장 최근인 두 건을 내림차순으로 표시함
+        String medleyLink = "stroke=IM&amp;distanceM=100&amp;measuredOn=" + medleyDate;
+        assertThat(recordsHtml).contains("<time datetime=\"" + medleyDate + "\">5월 7일</time>",
+                        "<time datetime=\"" + TODAY + "\">9월 7일</time>", medleyLink,
+                        "stroke=FREESTYLE&amp;distanceM=100&amp;measuredOn=" + TODAY)
+                .doesNotContain("5월 7일 측정", "9월 7일 등록",
+                        "stroke=BREASTSTROKE&amp;distanceM=50", "stroke=BACKSTROKE&amp;distanceM=200",
+                        "stroke=BUTTERFLY&amp;distanceM=200");
+        assertThat(recordsHtml.indexOf("stroke=FREESTYLE&amp;distanceM=100")).isLessThan(recordsHtml.indexOf(medleyLink));
+    }
+
+    @Test
+    void openingARegistrationHighlightsTheLinkedMeasurementInsteadOfTheLatestOne() throws Exception {
+        // given: 이력의 첫 페이지보다 오래된 개인혼영 기록을 마지막에 등록
+        LocalDate measuredOn = TODAY.minusDays(29);
+        saveRecord(selected, TODAY.minusDays(31), SwimStroke.IM, 100, 87_130);
+        for (int day = 1; day <= 25; day++) {
+            saveRecord(selected, TODAY.minusDays(day), SwimStroke.IM, 100, 85_580);
+        }
+        saveRecord(selected, TODAY, SwimStroke.IM, 100, 83_040);
+        saveRecord(selected, measuredOn, SwimStroke.IM, 100, 86_330);
+
+        // when: 최근 등록 링크가 지정한 종목과 측정일로 기록 상세를 엶
+        MvcResult result = mockMvc.perform(get("/parent/children/{childId}/records", selected.getId())
+                        .param("stroke", "IM").param("distanceM", "100").param("measuredOn", measuredOn.toString())
+                        .locale(Locale.KOREAN).with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk()).andReturn();
+
+        // then: 선택한 측정일의 그래프 점과 이력 행을 강조함
+        assertThat(graph(result).markedDate()).isEqualTo(measuredOn);
+        assertThat(result.getResponse().getContentAsString())
+                .contains("1:26.33", "0.80초 단축", "class=\"is-selected\"", "선택한 기록",
+                        "IM(개인혼영) 100m 최고 기록 (PB)", "1:23.04", "2 / 2 페이지")
+                .doesNotContain(">선택한 측정</span>");
+    }
+
+    @Test
+    void intervalIsHiddenByDefaultAndItsOldUrlOpensMainRecords() throws Exception {
+        // given: 인터벌 공개를 설정하지 않은 학부모 화면
+        String path = "/parent/children/" + selected.getId() + "/records";
+
+        // when: 기존 인터벌 주소와 기본 기록 상세를 엶
+        mockMvc.perform(get(path).param("tab", "interval").with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(path + "?tab=main&stroke=FREESTYLE&distanceM=50&page=0"));
+        String html = mockMvc.perform(get(path).with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        // then: 기록 상세에는 인터벌 탭과 본문 화면명을 표시하지 않음
+        assertThat(html).doesNotContain("parent-record-tabs", "인터벌 기록", "class=\"app-page-heading\"");
+    }
+
+    @Test
+    void latestNoticeBadgeDisappearsFromHomeAfterReading() throws Exception {
+        // given: 학부모가 아직 열지 않은 최근 공지
+        Notice notice = saveNotice("아직 읽지 않은 공지", selected, 0);
+        String before = home(selected).getResponse().getContentAsString();
+
+        // when: 홈에서 연결되는 공지 상세를 열고 다시 홈을 확인
+        mockMvc.perform(get("/parent/children/{childId}/notices/{noticeId}", selected.getId(), notice.getId())
+                        .with(user(SsamsPrincipal.from(parent))))
+                .andExpect(status().isOk());
+        String after = home(selected).getResponse().getContentAsString();
+
+        // then: 최근 공지는 계속 표시하고 새 공지 표시만 사라짐
+        assertThat(before).contains("notice-new-badge");
+        assertThat(after).contains("아직 읽지 않은 공지").doesNotContain("notice-new-badge");
+    }
+
     @Test
     void deletingLatestNoticesUpdatesTheHomeThenShowsAnExplicitEmptyNoticeCard() throws Exception {
         // given: 전체 공지와 그보다 최근인 선택 자녀 전용 공지가 홈에 표시되는 상태
         Notice older = saveNotice("남아 있는 전체 공지", null, 0);
         Notice latest = saveNotice("삭제할 최신 공지", selected, 0);
-        assertThat(latestNotice(home(selected, FREESTYLE, 50)).id()).isEqualTo(latest.getId());
+        assertThat(latestNotice(home(selected)).id()).isEqualTo(latest.getId());
 
         // when: 최신 공지를 영구 삭제해 재조회한 뒤 남은 전체 공지도 삭제하고 다시 조회
         noticeManagement.delete(admin.getId(), latest.getId(), latest.getVersion());
-        MvcResult afterFirstDeletion = home(selected, FREESTYLE, 50);
+        MvcResult afterFirstDeletion = home(selected);
         noticeManagement.delete(admin.getId(), older.getId(), older.getVersion());
-        MvcResult empty = home(selected, FREESTYLE, 50);
+        MvcResult empty = home(selected);
 
         // then: 이전 공지로 즉시 교체되며 마지막 삭제 후에는 오래된 제목 없이 공지 없음과 목록 링크를 표시
         assertThat(latestNotice(afterFirstDeletion).id()).isEqualTo(older.getId());
@@ -182,14 +359,14 @@ class ParentHomeIntegrationTest {
         // given: 전체 공지 뒤에 선택 자녀에게만 공개된 최신 공지가 있는 상태
         Notice fallback = saveNotice("공통으로 볼 수 있는 공지", null, 0);
         Notice changed = saveNotice("공개 대상이 바뀌는 공지", selected, 0);
-        assertThat(latestNotice(home(selected, FREESTYLE, 50)).id()).isEqualTo(changed.getId());
+        assertThat(latestNotice(home(selected)).id()).isEqualTo(changed.getId());
 
         // when: 관리자가 기존 선택 자녀를 제거하고 형제를 새 공개 대상으로 확정한 후 두 홈을 재조회
         noticeManagement.update(admin.getId(), changed.getId(), changed.getVersion(), new NoticeCommand(
                 changed.getTitle(), changed.getBody(), Notice.Audience.SELECTED_CHILDREN,
                 List.of(sibling.getId()), true));
-        MvcResult selectedHome = home(selected, FREESTYLE, 50);
-        MvcResult siblingHome = home(sibling, FREESTYLE, 50);
+        MvcResult selectedHome = home(selected);
+        MvcResult siblingHome = home(sibling);
 
         // then: 기존 대상은 전체 공지만 보고 새 대상은 변경된 최신 공지를 보며 홈에 과거 공개 결과가 남지 않음
         assertThat(latestNotice(selectedHome).id()).isEqualTo(fallback.getId());
@@ -217,7 +394,7 @@ class ParentHomeIntegrationTest {
         noticeManagement.update(admin.getId(), older.getId(), older.getVersion(), new NoticeCommand(
                 "방금 수정한 과거 공지", older.getBody(), Notice.Audience.SELECTED_CHILDREN,
                 List.of(selected.getId()), false));
-        MvcResult result = home(selected, FREESTYLE, 50);
+        MvcResult result = home(selected);
 
         // then: ID나 최근 수정 시각 대신 최초 게시 시각이 가장 새로운 공지를 계속 선택
         assertThat(newer.getId()).isLessThan(older.getId());
@@ -238,7 +415,7 @@ class ParentHomeIntegrationTest {
         statistics.clear();
 
         // when: 홈을 조회하고 자녀·다른 일정·기간 안팎 기록·사진 공지를 늘린 뒤 같은 조건으로 다시 조회
-        MvcResult small = home(selected, FREESTYLE, 50);
+        MvcResult small = home(selected);
         long smallQueryCount = statistics.getPrepareStatementCount();
         long smallImageLoads = statistics.getCollectionStatistics(Notice.class.getName() + ".images").getLoadCount();
         Notice latest = null;
@@ -252,7 +429,7 @@ class ParentHomeIntegrationTest {
             saveNotice("다른 자녀의 사진 공지 " + index, added, 2);
         }
         statistics.clear();
-        MvcResult large = home(selected, FREESTYLE, 50);
+        MvcResult large = home(selected);
         long largeQueryCount = statistics.getPrepareStatementCount();
         long largeImageLoads = statistics.getCollectionStatistics(Notice.class.getName() + ".images").getLoadCount();
         long loadedNotices = statistics.getEntityStatistics(Notice.class.getName()).getLoadCount();
@@ -265,7 +442,7 @@ class ParentHomeIntegrationTest {
         assertThat(largeImageLoads).isZero();
         assertThat(loadedNotices).isEqualTo(1);
         assertThat(loadedRecords).isEqualTo(31);
-        assertThat(graph(small).points()).hasSize(1);
+        assertThat(graph(small).points()).isEmpty();
         assertThat(graph(large).points()).hasSize(31);
         assertThat(nextSchedule(large).entry().title()).isEqualTo("유지할 가장 가까운 일정");
         assertThat(latestNotice(large).id()).isEqualTo(latest.getId());
@@ -276,9 +453,8 @@ class ParentHomeIntegrationTest {
                         "다른 자녀의 사진 공지", "전체 기록 이력", "인터벌 기록");
     }
 
-    private MvcResult home(Child child, SwimStroke stroke, int distance) throws Exception {
+    private MvcResult home(Child child) throws Exception {
         return mockMvc.perform(get("/parent/children/{childId}", child.getId())
-                        .queryParam("stroke", stroke.name()).queryParam("distanceM", Integer.toString(distance))
                         .locale(Locale.KOREAN).with(user(SsamsPrincipal.from(parent))))
                 .andExpect(status().isOk())
                 .andExpect(view().name("child/parent/dashboard"))
@@ -290,8 +466,8 @@ class ParentHomeIntegrationTest {
         return (LatestNotice) result.getModelAndView().getModel().get("latestNotice");
     }
 
-    private static ParentRecordGraph graph(MvcResult result) {
-        return (ParentRecordGraph) result.getModelAndView().getModel().get("recordGraph");
+    private static SwimRecordGraph graph(MvcResult result) {
+        return (SwimRecordGraph) result.getModelAndView().getModel().get("recordGraph");
     }
 
     private static NextSchedule nextSchedule(MvcResult result) {

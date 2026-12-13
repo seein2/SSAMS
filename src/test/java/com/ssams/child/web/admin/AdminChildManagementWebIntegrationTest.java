@@ -14,6 +14,10 @@ import com.ssams.schedule.domain.RecurringLesson;
 import com.ssams.schedule.domain.RecurringLessonParticipation;
 import com.ssams.schedule.repository.RecurringLessonParticipationRepository;
 import com.ssams.schedule.repository.RecurringLessonRepository;
+import com.ssams.swim.domain.SwimRecord;
+import com.ssams.swim.domain.SwimStroke;
+import com.ssams.swim.repository.SwimRecordRepository;
+import com.ssams.swim.web.SwimRecordGraph;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -89,8 +93,12 @@ class AdminChildManagementWebIntegrationTest {
     @Autowired
     JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    SwimRecordRepository swimRecords;
+
     @BeforeEach
     void cleanDatabase() {
+        swimRecords.deleteAllInBatch();
         jdbcTemplate.update("DELETE FROM schedule_event_target");
         jdbcTemplate.update("DELETE FROM schedule_event");
         jdbcTemplate.update("DELETE FROM facility_closure");
@@ -499,7 +507,6 @@ class AdminChildManagementWebIntegrationTest {
                         "action=\"" + reissueAction + "\"",
                         "name=\"returnChildId\" value=\"" + invitedChild.getId() + "\"",
                         "name=\"_csrf\"",
-                        "name=\"returnTo\" value=\"/admin/children/" + invitedChild.getId() + "\"",
                         "data-confirm-message=\"현재 사용할 수 있는 기존 초대 코드를 모두 무효화하고",
                         "학생 정보 수정"
                 )
@@ -525,8 +532,6 @@ class AdminChildManagementWebIntegrationTest {
                         "초대 대기 학부모",
                         "010-3333-3333",
                         "invited-detail@example.test",
-                        "name=\"returnTo\" value=\"/admin/children/"
-                                + invitedChild.getId() + "/edit\"",
                         "name=\"name\"",
                         "name=\"status\"",
                         "name=\"swimLevel\""
@@ -637,9 +642,49 @@ class AdminChildManagementWebIntegrationTest {
     }
 
     @Test
+    void administratorCanFilterRecentRecordsOfAnInactiveStudent() throws Exception {
+        // given: 비활성 학생의 기간 안팎 배영 100m 기록과 다른 학생의 기록
+        AppUser parent = saveActiveParent("graph.parent", "기록 학부모", null, null);
+        AppUser actor = appUserRepository.saveAndFlush(AppUser.createAdmin("graph.admin", "{noop}password", "관리자"));
+        Child selected = childRepository.saveAndFlush(Child.create(parent, "비활성 학생", ChildStatus.INACTIVE, SwimLevel.BLUE));
+        Child sibling = childRepository.saveAndFlush(Child.create(parent, "다른 학생"));
+        swimRecords.saveAllAndFlush(Set.of(
+                SwimRecord.create(selected.getId(), TODAY.minusMonths(3), SwimStroke.BACKSTROKE, 100, 65_000, actor.getId()),
+                SwimRecord.create(selected.getId(), TODAY, SwimStroke.BACKSTROKE, 100, 64_000, actor.getId()),
+                SwimRecord.create(selected.getId(), TODAY.minusMonths(3).minusDays(1), SwimStroke.BACKSTROKE, 100, 63_000, actor.getId()),
+                SwimRecord.create(selected.getId(), TODAY, SwimStroke.FREESTYLE, 50, 32_000, actor.getId()),
+                SwimRecord.create(sibling.getId(), TODAY, SwimStroke.BACKSTROKE, 100, 62_000, actor.getId())
+        ));
+
+        // when: 관리자가 학생 상세에서 배영 100m를 선택
+        var result = mockMvc.perform(get("/admin/children/{childId}", selected.getId()).with(admin())
+                        .param("stroke", "BACKSTROKE").param("distanceM", "100"))
+                .andExpect(status().isOk()).andReturn();
+
+        // then: 해당 학생의 선택 조건과 기간에 해당하는 두 기록을 그래프에 표시함
+        var graph = (SwimRecordGraph) result.getModelAndView().getModel().get("recordGraph");
+        assertThat(graph.points()).extracting(SwimRecordGraph.Point::time).containsExactly("1:05.00", "1:04.00");
+        assertThat(result.getResponse().getContentAsString()).contains("child-record-graph-title", "<polyline");
+    }
+
+    @Test
+    void invalidGraphDistanceReturnsBadRequest() throws Exception {
+        // given: 등록된 학생
+        AppUser parent = saveActiveParent("invalid.graph.parent", "학부모", null, null);
+        Child child = childRepository.saveAndFlush(Child.create(parent, "학생"));
+
+        // when: 관리자가 지원하지 않는 거리로 기록을 요청
+        var response = mockMvc.perform(get("/admin/children/{childId}", child.getId())
+                .with(admin()).param("distanceM", "30"));
+
+        // then: 잘못된 요청으로 처리함
+        response.andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("학생 관리·상세·수정은 ADMIN 전용이고 수정에는 CSRF가 필요하다")
     void endpointsRequireAdminAndUpdateRequiresCsrf() throws Exception {
-        // given: 수정 대상 학생과 ADMIN이 아닌 익명·COACH 사용자
+        // given: 수정 대상 학생과 ADMIN이 아닌 학부모·코치 사용자
         AppUser parent = saveActiveParent("secure.parent", "보안 학부모", null, null);
         Child child = childRepository.saveAndFlush(Child.create(parent, "보안 학생"));
 
@@ -651,6 +696,9 @@ class AdminChildManagementWebIntegrationTest {
                         .with(user("coach").roles("COACH")))
                 .andExpect(status().isForbidden())
                 .andExpect(forwardedUrl("/access-denied"));
+        mockMvc.perform(get("/admin/children/{childId}", child.getId())
+                        .with(user("parent").roles("PARENT")))
+                .andExpect(status().isForbidden());
         mockMvc.perform(get("/admin/children/{childId}/edit", child.getId())
                         .with(user("coach").roles("COACH")))
                 .andExpect(status().isForbidden());

@@ -42,4 +42,8 @@ public final class SwimRecordTime {
         return String.format(Locale.ROOT, "%d:%02d.%02d",
                 elapsedMs / 60_000, elapsedMs / 1_000 % 60, elapsedMs / 10 % 100);
     }
+
+    public static String formatSeconds(int elapsedMs) {
+        return String.format(Locale.ROOT, "%d.%02d", elapsedMs / 1_000, elapsedMs / 10 % 100);
+    }
 }

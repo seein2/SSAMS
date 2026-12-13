@@ -507,16 +507,18 @@ class AuthenticationIntegrationTest {
 			.andExpect(status().isOk())
 			.andReturn();
 
-		// then: 경로를 별도로 전달받지 않아도 초대 코드 계정 설정 화면을 찾을 수 있음
-		assertThat(result.getResponse().getContentAsString())
+		// then: 초대 화면으로 이동할 수 있고 언어 선택은 로그인 제목 아래에 표시됨
+		String html = result.getResponse().getContentAsString();
+		assertThat(html.substring(0, html.indexOf("</header>"))).doesNotContain("language-switcher");
+		assertThat(html.substring(html.indexOf("id=\"auth-page-title\""), html.indexOf("action=\"/login\"")))
+			.contains("class=\"language-switcher\"", ">KO</button>", ">EN</button>");
+		assertThat(html)
 			.contains(
 				"href=\"/css/auth-app.css\"",
 				"auth-app-page auth-login-page",
 				"class=\"site-header\"",
 				"class=\"site-logo\"",
 				"alt=\"GU grow up\"",
-				">KO</button>",
-				">EN</button>",
 				"초대 코드를 받으셨나요?",
 				"href=\"/invitations/complete\"",
 				"초대 코드로 계정 만들기"

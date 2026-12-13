@@ -4,6 +4,7 @@
     <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{child.management.detail.title}">학생 상세</title>
     <link rel="stylesheet" th:href="@{/css/admin-child.css}">
+    <link rel="stylesheet" th:href="@{/css/parent-record-chart.css}">
     <script defer th:src="@{/js/form-submission.js}"></script>
 </head>
 <body class="app-layout admin-app-page">
@@ -64,6 +65,33 @@
                     <input type="hidden" name="returnChildId" th:value="${child.id}">
                     <button class="button secondary" type="submit" th:text="#{password.reset.title}">비밀번호 초기화</button>
                 </form>
+            </section>
+
+            <section class="child-admin-panel child-detail-records" aria-labelledby="child-records-heading">
+                <h2 id="child-records-heading" th:text="#{parentRecord.graph.heading}">최근 3개월 기록 변화</h2>
+                <form class="child-record-filters" method="get"
+                      th:action="@{/admin/children/{childId}(childId=${child.id})} + '#child-records-heading'">
+                    <div class="form-field">
+                        <label for="child-record-stroke" th:text="#{swim.field.stroke}">영법</label>
+                        <select id="child-record-stroke" name="stroke">
+                            <option th:each="stroke : ${recordStrokes}" th:value="${stroke}"
+                                    th:selected="${stroke == recordStroke}" th:text="#{swim.stroke.__${stroke}__}">자유형</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label for="child-record-distance" th:text="#{swim.field.distance}">거리</label>
+                        <select id="child-record-distance" name="distanceM">
+                            <option th:each="distance : ${recordDistances}" th:value="${distance}"
+                                    th:selected="${distance == recordDistance}" th:text="${distance + ' m'}">50 m</option>
+                        </select>
+                    </div>
+                    <button class="button primary" type="submit" th:text="#{parentRecord.filter.apply}">조회</button>
+                </form>
+                <p class="child-record-period" th:text="#{parentRecord.graph.period(${recentRecords.from}, ${recentRecords.through})}">조회 기간</p>
+                <p class="empty-state compact-empty" th:if="${#lists.isEmpty(recordGraph.points)}"
+                   th:text="#{parentRecord.graph.empty}">최근 3개월에 측정한 기록이 없습니다.</p>
+                <th:block th:replace="~{swim/fragments/record-chart :: chart(
+                        ${recordGraph}, 'child-record-graph', #{parent.dashboard.record.graphDescription}, 'yyyy-MM-dd')}"></th:block>
             </section>
 
             <section id="lessons" class="child-admin-panel child-detail-lessons"

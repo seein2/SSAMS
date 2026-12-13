@@ -32,8 +32,12 @@
             <li th:each="notice : ${noticePage.content}">
                 <a class="notice-reader-link"
                    th:href="${noticeListPath + '/' + notice.id}">
-                    <time th:datetime="${notice.createdAt}"
-                          th:text="${#temporals.format(notice.createdAt, #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')}">2026-09-04 10:00</time>
+                    <div class="notice-reader-list-meta">
+                        <span class="notice-new-badge" th:if="${noticeActiveNav == 'parent-notices' and notice.unread}"
+                              th:text="#{parentNotice.new}">새 공지</span>
+                        <time th:datetime="${notice.createdAt}"
+                              th:text="${#temporals.format(notice.createdAt, #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')}">2026-09-04 10:00</time>
+                    </div>
                     <h2 th:text="${notice.title}">공지 제목</h2>
                     <p class="notice-reader-preview"
                        th:if="${notice.body != null and !#strings.isEmpty(notice.body)}"

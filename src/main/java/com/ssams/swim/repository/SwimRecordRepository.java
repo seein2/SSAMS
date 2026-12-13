@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -59,6 +60,43 @@ public interface SwimRecordRepository extends JpaRepository<SwimRecord, Long> {
                                     @Param("from") LocalDate from,
                                     @Param("through") LocalDate through);
 
+    @Query("""
+            SELECT record.stroke AS stroke, record.distanceM AS distanceM,
+                   record.measuredOn AS measuredOn
+            FROM SwimRecord record
+            WHERE record.childId = :childId AND record.createdAt >= :from AND record.createdAt < :until
+            ORDER BY record.measuredOn DESC, record.id DESC
+            """)
+    List<RecentRegistration> findRecentRegistrations(@Param("childId") long childId,
+                                                      @Param("from") Instant from, @Param("until") Instant until,
+                                                      Pageable pageable);
+
+    Optional<SwimRecord> findFirstByChildIdAndMeasuredOnLessThanEqualOrderByMeasuredOnDescIdDesc(
+            long childId, LocalDate measuredOn);
+
+    List<SwimRecord> findTop2ByChildIdAndStrokeAndDistanceMAndMeasuredOnLessThanEqualOrderByMeasuredOnDesc(
+            long childId, SwimStroke stroke, int distanceM, LocalDate measuredOn);
+
+    long countByChildIdAndStrokeAndDistanceMAndMeasuredOnGreaterThan(
+            long childId, SwimStroke stroke, int distanceM, LocalDate measuredOn);
+
+    @Query("""
+            SELECT record.measuredOn AS measuredOn, record.elapsedMs AS elapsedMs,
+                   MIN(record.elapsedMs) OVER () AS bestMs
+            FROM SwimRecord record
+            WHERE record.childId = :childId AND record.stroke = :stroke
+              AND record.distanceM = :distanceM AND record.measuredOn < :before
+            ORDER BY record.measuredOn DESC
+            LIMIT 1
+            """)
+    Optional<PreviousMeasurement> findPreviousMeasurement(@Param("childId") long childId,
+                                                         @Param("stroke") SwimStroke stroke,
+                                                         @Param("distanceM") int distanceM,
+                                                         @Param("before") LocalDate before);
+
+    Optional<BestMeasurement> findFirstByChildIdAndStrokeAndDistanceMOrderByElapsedMsAscMeasuredOnAsc(
+            long childId, SwimStroke stroke, int distanceM);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT record FROM SwimRecord record WHERE record.id = :id")
     Optional<SwimRecord> findByIdForUpdate(@Param("id") long id);
@@ -101,5 +139,22 @@ public interface SwimRecordRepository extends JpaRepository<SwimRecord, Long> {
     interface PersonalBest {
         long getChildId();
         int getElapsedMs();
+    }
+
+    interface RecentRegistration {
+        SwimStroke getStroke();
+        int getDistanceM();
+        LocalDate getMeasuredOn();
+    }
+
+    interface PreviousMeasurement {
+        LocalDate getMeasuredOn();
+        int getElapsedMs();
+        int getBestMs();
+    }
+
+    interface BestMeasurement {
+        int getElapsedMs();
+        LocalDate getMeasuredOn();
     }
 }

@@ -153,7 +153,7 @@ class ParentScheduleWebIntegrationTest {
         // given: KST 오늘이 선택된 학부모 월간 일정 결과
 
         // when: PARENT가 date 쿼리 없이 자녀 일정을 조회
-        // then: null 날짜를 전달하고 오늘·월 이동·자녀 전환·언어 복귀 링크에 선택 날짜를 명시함
+        // then: null 날짜를 전달하고 오늘·월 이동·자녀 전환 링크에 선택 날짜를 명시함
         mockMvc.perform(get(PATH)
                         .locale(Locale.KOREAN)
                         .with(user(parentPrincipal)))
@@ -194,9 +194,6 @@ class ParentScheduleWebIntegrationTest {
                 )))
                 .andExpect(content().string(containsString(
                         "href=\"/parent/children/42/schedule?date=2026-09-10\""
-                )))
-                .andExpect(content().string(containsString(
-                        "name=\"returnTo\" value=\"/parent/children/42/schedule?date=2026-09-10\""
                 )))
                 .andExpect(content().string(containsString(
                         "href=\"/parent/children/43/schedule?date=2026-09-10\""

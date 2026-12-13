@@ -1,5 +1,5 @@
 .parent-record-page {
-    --parent-record-chart-height: 176px;
+    --parent-record-chart-height: 124px;
 }
 
 .parent-record-content h2 {
@@ -9,7 +9,51 @@
 
 .parent-record-main {
     display: grid;
-    gap: var(--space-section);
+    gap: 14px;
+}
+
+.parent-record-main > .app-panel {
+    min-width: 0;
+    padding: 14px;
+}
+
+.parent-record-registrations ul {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.parent-record-registrations a {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 10px;
+    min-height: var(--control-target-size);
+    padding: 6px 16px 6px 0;
+    color: var(--app-primary-strong);
+    text-decoration: none;
+}
+
+.parent-record-registrations a:hover {
+    text-decoration: underline;
+}
+
+.parent-record-registrations li + li {
+    border-top: 1px solid var(--app-border);
+}
+
+.parent-record-registrations time {
+    color: var(--app-muted);
+    font-size: var(--font-size-caption);
+}
+
+.parent-record-registration-chevron {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 50%;
+    transform: translateY(-50%);
 }
 
 .parent-record-tabs {
@@ -48,17 +92,47 @@
 
 .parent-record-filters {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
     align-items: end;
-    margin-bottom: 24px;
+    margin-bottom: 12px;
+}
+
+.parent-record-filters .button { grid-column: 1 / -1; }
+.parent-record-filters .button[hidden] { display: none; }
+
+.parent-record-summary { margin: 0 0 12px; }
+
+.parent-record-summary-readout {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+}
+
+.parent-record-summary > time {
+    color: var(--app-muted);
+    font-size: var(--font-size-label);
+}
+
+.parent-record-summary-time {
+    color: var(--app-text-strong);
+    font-size: clamp(1.85rem, 7vw, 2.5rem);
+    font-weight: 760;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+}
+
+.parent-record-measurements .parent-record-graph {
+    margin-top: 8px;
 }
 
 .app-panel.parent-record-pb {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 20px;
+    gap: 4px 16px;
     background: var(--app-primary-soft);
 }
 
@@ -69,15 +143,14 @@
     white-space: nowrap;
 }
 
-.parent-record-pb-empty {
+.parent-record-pb time {
+    display: block;
     color: var(--app-muted);
+    font-size: var(--font-size-label);
 }
 
-.parent-record-help {
-    margin: 8px 0 0;
+.parent-record-pb-empty {
     color: var(--app-muted);
-    font-size: var(--font-size-help);
-    line-height: 1.6;
 }
 
 .parent-record-empty {
@@ -116,6 +189,11 @@
     font-variant-numeric: tabular-nums;
     font-weight: 700;
 }
+
+.parent-record-main-history { margin-top: 6px; }
+.parent-record-main-history td { padding-block: 6px; }
+.parent-record-main-history .is-selected { background: var(--app-primary-soft); }
+.selected-record-label { color: var(--app-primary-strong); font-size: var(--font-size-caption); }
 
 .parent-record-interval-list {
     display: grid;
@@ -258,12 +336,10 @@
 }
 
 @media (max-width: 600px) {
-    .parent-record-page { --parent-record-chart-height: 160px; }
     .parent-record-tabs a { flex: 1; padding-inline: 8px; }
-    .parent-record-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .parent-record-filters .button { grid-column: 1 / -1; }
-    .app-panel.parent-record-pb { flex-direction: column; align-items: start; gap: 8px; }
+    .app-panel.parent-record-pb { flex-direction: column; align-items: start; }
     .parent-record-table th, .parent-record-table td { padding: 13px 8px; }
+    .parent-record-main-history td { padding: 6px 0; }
     .parent-record-interval-date { padding: 12px; }
     .parent-record-interval-overview { padding: 10px 12px; gap: 12px; }
     .parent-record-rounds-scroll { max-width: calc(100% - 24px); margin: 0 12px 12px; }

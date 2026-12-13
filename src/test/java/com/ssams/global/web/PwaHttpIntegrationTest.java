@@ -343,9 +343,9 @@ class PwaHttpIntegrationTest {
 
     @Test
     void loggedOutInstalledAppCannotReuseItsInvalidatedSessionCookie() throws Exception {
-        // given: 로그인하여 홈을 조회한 관리자 세션과 로그아웃 전 세션 쿠키
+        // given: 로그인하여 내 정보를 조회한 관리자 세션과 로그아웃 전 세션 쿠키
         login(createUser(UserRole.ADMIN));
-        String csrf = csrf(get("/admin").body());
+        String csrf = csrf(get("/settings").body());
         String oldSessionId = cookies.getCookieStore().getCookies().stream()
                 .filter(cookie -> cookie.getName().equals("JSESSIONID"))
                 .findFirst().orElseThrow().getValue();

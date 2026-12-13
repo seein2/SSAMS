@@ -294,8 +294,7 @@ class AdminRecurringLessonWebIntegrationTest {
                 .andExpect(content().string(not(containsString("수업 기간"))))
                 .andExpect(content().string(not(containsString("/edit\""))))
                 .andExpect(content().string(not(containsString("name=\"endDate\""))))
-                .andExpect(content().string(not(containsString("회차 저장 방식"))))
-                .andExpect(content().string(containsString("name=\"_csrf\"")));
+                .andExpect(content().string(not(containsString("회차 저장 방식"))));
     }
 
     @Test
@@ -314,10 +313,6 @@ class AdminRecurringLessonWebIntegrationTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andExpect(content().string(containsString(
                         "href=\"/admin/schedule?date=2026-09-14\""
-                )))
-                .andExpect(content().string(containsString(
-                        "name=\"returnTo\" value=\"/admin/schedule/lessons/"
-                                + lessonId + "?date=2026-09-14\""
                 )))
                 .andReturn();
         assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))

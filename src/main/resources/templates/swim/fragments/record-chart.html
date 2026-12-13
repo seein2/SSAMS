@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<figure th:fragment="chart(recordGraph, graphId, description, datePattern)" class="parent-record-graph" th:unless="${#lists.isEmpty(recordGraph.points)}">
+    <div class="parent-record-chart">
+        <div class="parent-record-y-axis" aria-hidden="true">
+            <span th:text="${recordGraph.upperTime}">0:40.00</span>
+            <span th:text="${recordGraph.middleTime}">0:35.00</span>
+            <span th:text="${recordGraph.lowerTime}">0:30.00</span>
+        </div>
+        <div class="parent-record-plot">
+            <svg class="parent-record-line" viewBox="0 0 1000 200" preserveAspectRatio="none"
+                 role="img" th:attr="aria-labelledby=|${graphId}-title ${graphId}-description|">
+                <title th:id="|${graphId}-title|" th:text="#{parentRecord.graph.heading}">최근 3개월 기록 변화</title>
+                <desc th:id="|${graphId}-description|" th:text="${description}">가로축은 측정일, 세로축은 실제 기록 시간입니다. 정확한 값은 하단의 전체 기록 이력에서 확인할 수 있습니다.</desc>
+                <line x1="0" y1="0" x2="1000" y2="0" class="parent-record-grid-line"/>
+                <line x1="0" y1="100" x2="1000" y2="100" class="parent-record-grid-line"/>
+                <line x1="0" y1="200" x2="1000" y2="200" class="parent-record-grid-line"/>
+                <polyline th:if="${#lists.size(recordGraph.points) > 1}"
+                          th:attr="points=${recordGraph.line}" class="parent-record-trend-line"/>
+            </svg>
+            <span class="parent-record-point" th:each="point : ${recordGraph.points}"
+                  th:if="${point.date == recordGraph.markedDate}"
+                  aria-hidden="true" th:style="${'left:' + point.x + '%;top:' + point.y + '%'}"
+                  th:title="${point.date + ' · ' + point.time}"></span>
+            <span class="parent-record-single-value" th:if="${#lists.size(recordGraph.points) == 1}"
+                  th:with="point=${recordGraph.points[0]}"
+                  th:style="${'left:' + point.x + '%;top:' + point.y + '%'}"
+                  th:text="${point.time}" aria-hidden="true">0:32.40</span>
+        </div>
+        <div class="parent-record-x-axis" aria-hidden="true"
+             th:classappend="${recordGraph.firstDate == recordGraph.lastDate} ? 'is-single'">
+            <time th:datetime="${recordGraph.firstDate}" th:text="${#temporals.format(recordGraph.firstDate, datePattern)}">7월 4일</time>
+            <time th:if="${recordGraph.firstDate != recordGraph.lastDate}"
+                  th:datetime="${recordGraph.lastDate}" th:text="${#temporals.format(recordGraph.lastDate, datePattern)}">9월 1일</time>
+        </div>
+    </div>
+    <figcaption class="visually-hidden">
+        <span th:text="#{parentRecord.graph.values}">그래프 날짜별 기록</span>
+        <span th:each="point : ${recordGraph.points}">
+            <time th:datetime="${point.date}" th:text="${point.date}">2026-09-01</time>
+            <span th:text="${point.time}">0:32.40</span>
+        </span>
+    </figcaption>
+</figure>
+<p th:fragment="difference(summary)" class="record-difference" th:if="${summary.difference != null}"
+   th:classappend="${summary.difference < 0} ? 'is-faster' : (${summary.difference > 0} ? 'is-slower' : '')">
+    <span aria-hidden="true" th:text="${summary.difference < 0} ? '▼' : (${summary.difference > 0} ? '▲' : '—')">▼</span>
+    <span th:text="${summary.difference < 0} ? #{parent.dashboard.record.faster(${summary.differenceSeconds})}
+              : (${summary.difference > 0} ? #{parent.dashboard.record.slower(${summary.differenceSeconds})}
+              : #{parent.dashboard.record.unchanged})">0.80초 단축</span>
+</p>
+</body>
+</html>

@@ -37,6 +37,11 @@
     margin-left: auto;
 }
 
+.auth-app-page .auth-surface .language-switcher {
+    justify-content: flex-start;
+    margin-top: 12px;
+}
+
 .auth-app-page .language-switcher-options {
     gap: 0;
     padding: 0;
@@ -280,12 +285,6 @@
     .auth-app-page .site-header-inner {
         gap: 8px;
         padding: 0 12px;
-    }
-
-    .auth-app-page .language-option {
-        min-width: 40px;
-        min-height: var(--control-target-size);
-        padding-inline: 7px;
     }
 
     .auth-app-page .auth-page-shell {

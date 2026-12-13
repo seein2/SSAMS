@@ -198,10 +198,6 @@ textarea {
     margin-left: auto;
 }
 
-.site-header-actions form {
-    margin: 0;
-}
-
 .header-settings {
     display: inline-flex;
     align-items: center;
@@ -662,6 +658,25 @@ textarea:focus-visible {
     background: var(--app-primary);
 }
 
+.parent-app-page .parent-child-bar .child-selector {
+    margin: 0 0 12px;
+}
+
+.parent-app-page .parent-child-bar .child-selector-link,
+.parent-app-page .parent-child-bar .child-selector-current {
+    border-radius: var(--radius-control);
+}
+
+.parent-child-bar .child-selector-link:not(.is-active) {
+    color: var(--app-muted);
+}
+
+.parent-child-bar .child-selector-current,
+.parent-child-bar .child-selector-link.is-active {
+    color: var(--app-primary-strong);
+    background: var(--app-primary-soft);
+}
+
 @media (max-width: 767px) {
     :root {
         --site-header-height: 60px;
@@ -923,6 +938,11 @@ textarea:focus-visible {
 .parent-app-page {
     color: var(--app-text);
     background: var(--app-canvas);
+    --app-primary: #0e7490;
+    --app-primary-strong: #155e75;
+    --app-primary-soft: #e8f4f8;
+    --app-control-hover-border: var(--app-primary);
+    --focus-ring-color: var(--app-primary-strong);
 }
 
 .parent-app-page .page-shell {
@@ -940,6 +960,17 @@ textarea:focus-visible {
     width: min(100%, 1060px);
     margin: 0 auto;
     overflow-wrap: anywhere;
+}
+
+.notice-new-badge {
+    display: inline-block;
+    width: fit-content;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--app-primary-soft);
+    color: var(--app-primary-strong);
+    font-size: var(--font-size-caption);
+    font-weight: 700;
 }
 
 /* 패널의 기본 표면을 공유하고, 모바일 여백은 각 화면에서 유지한다. */

@@ -49,7 +49,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @Import({TestcontainersConfiguration.class, ParentRecordHttpIntegrationTest.FixedClockConfiguration.class})
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "ssams.schedule.official-holiday.service-key=")
+        properties = {"ssams.schedule.official-holiday.service-key=", "ssams.parent-record.interval-visible=true"})
 class ParentRecordHttpIntegrationTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 9, 3);
@@ -151,7 +151,7 @@ class ParentRecordHttpIntegrationTest {
     }
 
     @Test
-    void datePaginationKeepsEachTrainingDayTogetherAndPreservesLanguageNavigation() throws Exception {
+    void datePaginationKeepsEachTrainingDayTogetherAfterChangingLanguageInSettings() throws Exception {
         // given: 7개 날짜의 인터벌과 두 페이지 경계 날짜마다 여러 세션이 있는 실제 학부모 세션
         for (int index = 1; index <= 6; index++) {
             saveInterval(TODAY.minusDays(index), activeChild);
@@ -162,13 +162,15 @@ class ParentRecordHttpIntegrationTest {
         login();
         String firstPath = path(activeChild) + "?tab=interval&stroke=BACKSTROKE&distanceM=25&page=0";
         String currentPath = path(activeChild) + "?tab=interval&stroke=BACKSTROKE&distanceM=25&page=1";
+        String settingsPath = "/settings?childId=" + activeChild.getId();
 
-        // when: 5일 단위의 첫·둘째 페이지를 조회하고 둘째 페이지에서 영어로 전환
+        // when: 첫·둘째 페이지를 조회하고 내 정보에서 영어로 바꾼 뒤 같은 기록 주소를 다시 엶
         HttpResponse<String> firstPage = get(firstPath);
         HttpResponse<String> korean = get(currentPath);
-        HttpResponse<String> changed = post("/language", "language=en&returnTo=" + encode(currentPath)
-                + "&_csrf=" + encode(input(korean.body(), "_csrf")));
-        HttpResponse<String> english = get(changed.headers().firstValue("Location").orElseThrow());
+        String settings = get(settingsPath).body();
+        HttpResponse<String> changed = post("/language", "language=en&returnTo=" + encode(input(settings, "returnTo"))
+                + "&_csrf=" + encode(input(settings, "_csrf")));
+        HttpResponse<String> english = get(currentPath);
 
         // then: 하루의 세션을 분리하지 않고 5일·2일로 나누며 언어 전환과 자녀 선택의 페이지 규칙을 유지
         assertThat(firstPage.statusCode()).isEqualTo(200);
@@ -184,7 +186,7 @@ class ParentRecordHttpIntegrationTest {
         assertThat(firstPage.body()).contains("href=\"" + html(currentPath) + "\"");
         assertThat(korean.body()).contains("href=\"" + html(firstPath) + "\"");
         assertThat(changed.statusCode()).isEqualTo(303);
-        assertThat(changed.headers().firstValue("Location")).contains(currentPath);
+        assertThat(changed.headers().firstValue("Location")).contains(settingsPath);
         assertThat(english.statusCode()).isEqualTo(200);
         assertThat(english.body()).contains("<html lang=\"en\"", "Target interval", "Repetitions",
                 TODAY.minusDays(5).toString(), TODAY.minusDays(6).toString(),
@@ -237,9 +239,9 @@ class ParentRecordHttpIntegrationTest {
 
     @Test
     void parentCannotWriteThroughReadPageOrStaffEndpointsEvenWithValidCsrf() throws Exception {
-        // given: 기록 화면에서 발급된 유효한 CSRF와 실제 학부모 세션
+        // given: 내 정보에서 발급된 유효한 CSRF와 실제 학부모 세션
         login();
-        String token = input(get(path(activeChild)).body(), "_csrf");
+        String token = input(get("/settings").body(), "_csrf");
         long mainCount = mainRecords.count();
         long intervalCount = intervalRecords.count();
 

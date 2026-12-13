@@ -4,6 +4,7 @@ import com.ssams.child.application.ParentChildDashboard;
 import com.ssams.child.application.ParentChildDashboardService;
 import com.ssams.content.domain.Notice;
 import com.ssams.content.repository.NoticeRepository;
+import com.ssams.content.repository.ParentNoticeReadRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.ssams.content.application.NoticeValidationException.Reason.INVALID_PAGE;
 
@@ -29,31 +31,47 @@ public class ParentNoticeService {
 
     private final ParentChildDashboardService dashboardService;
     private final NoticeRepository noticeRepository;
+    private final ParentNoticeReadRepository noticeReads;
 
     public ParentNoticeService(
             ParentChildDashboardService dashboardService,
-            NoticeRepository noticeRepository
+            NoticeRepository noticeRepository,
+            ParentNoticeReadRepository noticeReads
     ) {
         this.dashboardService = dashboardService;
         this.noticeRepository = noticeRepository;
+        this.noticeReads = noticeReads;
     }
 
     public ParentNoticePage findPage(long parentId, long childId, int page) {
         requirePage(page);
         ParentChildDashboard dashboard = dashboardService.findDashboard(parentId, childId);
-        Page<ParentSummary> notices = noticeRepository.findVisibleToChild(
-                        childId,
-                        PageRequest.of(page, PAGE_SIZE, PUBLISHED_ORDER)
-                )
-                .map(ParentNoticeService::summary);
-        return new ParentNoticePage(dashboard, notices);
+        Page<Notice> notices = noticeRepository.findVisibleToChild(
+                childId, PageRequest.of(page, PAGE_SIZE, PUBLISHED_ORDER));
+        List<Long> noticeIds = notices.map(Notice::getId).getContent();
+        Set<Long> readIds = noticeReads.findReadNoticeIds(parentId, noticeIds);
+        return new ParentNoticePage(dashboard,
+                notices.map(notice -> summary(notice, !readIds.contains(notice.getId()))));
     }
 
     public ParentDetail findDetail(long parentId, long childId, long noticeId) {
+        return loadDetail(parentId, childId, noticeId, false);
+    }
+
+    @Transactional
+    public ParentDetail openDetail(long parentId, long childId, long noticeId) {
+        return loadDetail(parentId, childId, noticeId, true);
+    }
+
+    private ParentDetail loadDetail(long parentId, long childId, long noticeId, boolean markRead) {
         ParentChildDashboard dashboard = dashboardService.findDashboard(parentId, childId);
         Notice notice = noticeRepository.findVisibleById(noticeId, childId)
                 .orElseThrow(NoticeNotFoundException::new);
-        return new ParentDetail(dashboard, detail(notice));
+        ParentDetail result = new ParentDetail(dashboard, detail(notice));
+        if (markRead) {
+            noticeReads.markRead(parentId, noticeId);
+        }
+        return result;
     }
 
     public Optional<LatestNotice> findLatest(long parentId, long childId) {
@@ -68,18 +86,20 @@ public class ParentNoticeService {
                         notice.getId(),
                         notice.getTitle(),
                         notice.getCreatedAt(),
-                        notice.getImageCount()
+                        notice.getImageCount(),
+                        noticeReads.findReadNoticeIds(parentId, List.of(notice.getId())).isEmpty()
                 ));
     }
 
-    private static ParentSummary summary(Notice notice) {
+    private static ParentSummary summary(Notice notice, boolean unread) {
         return new ParentSummary(
                 notice.getId(),
                 notice.getTitle(),
                 notice.getBody(),
                 notice.getCreatedAt(),
                 notice.getUpdatedAt(),
-                notice.getImageCount()
+                notice.getImageCount(),
+                unread
         );
     }
 
@@ -126,7 +146,8 @@ public class ParentNoticeService {
             String body,
             Instant createdAt,
             Instant updatedAt,
-            int imageCount
+            int imageCount,
+            boolean unread
     ) {
         public boolean modified() {
             return !createdAt.equals(updatedAt);
@@ -156,7 +177,7 @@ public class ParentNoticeService {
         }
     }
 
-    public record LatestNotice(long id, String title, Instant createdAt, int imageCount) {
+    public record LatestNotice(long id, String title, Instant createdAt, int imageCount, boolean unread) {
         @Override
         public String toString() {
             return "LatestNotice{id=" + id + ", title=[REDACTED]}";

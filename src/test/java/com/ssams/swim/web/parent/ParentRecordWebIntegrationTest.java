@@ -13,15 +13,17 @@ import com.ssams.auth.web.SafeAuthenticationFailureHandler;
 import com.ssams.child.application.ChildDashboardNotFoundException;
 import com.ssams.child.application.MyChildSummary;
 import com.ssams.child.application.ParentChildDashboard;
+import com.ssams.child.application.ParentChildDashboardService;
 import com.ssams.child.application.UnavailableParentAccountException;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.global.i18n.LanguageSession;
 import com.ssams.global.i18n.LocalizedMessages;
 import com.ssams.global.web.SafeHtmlNotFoundForwarder;
 import com.ssams.swim.application.ParentRecordService;
+import com.ssams.swim.web.SwimRecordGraph;
 import com.ssams.swim.application.IntervalRecordService;
 import com.ssams.swim.application.ParentRecordService.IntervalRecords;
-import com.ssams.swim.application.ParentRecordService.MainEntry;
+import com.ssams.swim.application.SwimRecordGraphService.MainEntry;
 import com.ssams.swim.application.ParentRecordService.MainRecords;
 import com.ssams.swim.application.SwimRecordValidationException;
 import com.ssams.swim.domain.SwimStroke;
@@ -75,7 +77,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-@WebMvcTest(ParentRecordController.class)
+@WebMvcTest(value = ParentRecordController.class, properties = "ssams.parent-record.interval-visible=true")
 @Import({SecurityConfig.class, RoleBasedAuthenticationSuccessHandler.class,
         SafeAccessDeniedHandler.class, SafeAuthenticationEntryPoint.class,
         SafeAuthenticationFailureHandler.class, SafeHtmlNotFoundForwarder.class, LocalizedMessages.class})
@@ -101,6 +103,9 @@ class ParentRecordWebIntegrationTest {
 
     @MockitoBean
     ParentRecordService records;
+
+    @MockitoBean
+    ParentChildDashboardService dashboards;
 
     @MockitoBean
     AppUserRepository appUserRepository;
@@ -129,7 +134,7 @@ class ParentRecordWebIntegrationTest {
         // given: 날짜별 메인 기록 두 건과 전체 기간 PB
 
         // when: 학부모가 필터를 생략하고 자녀 기록을 조회
-        // then: 기본 선택값과 언어 복귀·자녀 전환 링크, no-store, 정확한 시간 표시를 제공함
+        // then: 기본 선택값과 자녀 전환 링크, no-store, 정확한 시간 표시를 제공함
         mvc.perform(get(PATH).locale(Locale.KOREAN).with(user(parent)))
                 .andExpect(status().isOk())
                 .andExpect(view().name("swim/parent/records"))
@@ -139,7 +144,7 @@ class ParentRecordWebIntegrationTest {
                 .andExpect(content().string(containsString("자유형 50m 최고 기록 (PB)")))
                 .andExpect(content().string(matchesPattern("(?s).*value=\"FREESTYLE\"\\s+selected=\"selected\".*")))
                 .andExpect(content().string(matchesPattern("(?s).*value=\"50\"\\s+selected=\"selected\".*")))
-                .andExpect(content().string(containsString("name=\"returnTo\" value=\"/parent/children/42/records?tab=main&amp;stroke=FREESTYLE&amp;distanceM=50&amp;page=0\"")))
+                .andExpect(content().string(not(containsString("class=\"language-switcher\""))))
                 .andExpect(content().string(containsString("href=\"/parent/children/43/records?tab=main&amp;stroke=FREESTYLE&amp;distanceM=50&amp;page=0\"")))
                 .andExpect(content().string(containsString("aria-label=\"자녀 선택\"")))
                 .andExpect(content().string(containsString("1:04.25")))
@@ -166,16 +171,16 @@ class ParentRecordWebIntegrationTest {
 
         // then: 공용 그래프 모델로 좌표를 전달하되 문자열 표현에는 기록 원문을 노출하지 않음
         Object model = result.getModelAndView().getModel().get("recordGraph");
-        assertThat(model).isInstanceOf(ParentRecordGraph.class);
-        ParentRecordGraph graph = (ParentRecordGraph) model;
+        assertThat(model).isInstanceOf(SwimRecordGraph.class);
+        SwimRecordGraph graph = (SwimRecordGraph) model;
         assertThat(graph.points()).hasSize(2);
-        assertThat(graph.toString()).isEqualTo("ParentRecordGraph{records=[REDACTED]}")
+        assertThat(graph.toString()).isEqualTo("SwimRecordGraph{records=[REDACTED]}")
                 .doesNotContain(TODAY.toString(), "1:04.25");
         assertThat(graph.points().getFirst().toString()).isEqualTo("Point{record=[REDACTED]}")
                 .doesNotContain(TODAY.minusDays(1).toString(), "1:05.01");
         var sourcePoints = new ArrayList<>(graph.points());
-        var copiedGraph = new ParentRecordGraph(sourcePoints, graph.line(), graph.upperTime(), graph.middleTime(),
-                graph.lowerTime(), graph.firstDate(), graph.lastDate());
+        var copiedGraph = new SwimRecordGraph(sourcePoints, graph.line(), graph.upperTime(), graph.middleTime(),
+                graph.lowerTime(), graph.firstDate(), graph.lastDate(), graph.markedDate());
         sourcePoints.clear();
         assertThat(copiedGraph.points()).hasSize(2);
         assertThatThrownBy(copiedGraph.points()::clear).isInstanceOf(UnsupportedOperationException.class);
@@ -274,8 +279,8 @@ class ParentRecordWebIntegrationTest {
         List<MainEntry> content = Collections.nCopies(25, new MainEntry(TODAY, 91_020));
         when(records.findMain(PARENT_ID, CHILD_ID, SwimStroke.IM, 100, 1)).thenReturn(
                 new MainRecords(dashboard("가은"), TODAY, TODAY.minusMonths(3), SwimStroke.IM, 100,
-                        91_020, List.of(new MainEntry(TODAY, 91_020)),
-                        new PageImpl<>(content, PageRequest.of(1, 25), 60)));
+                        91_020, TODAY, List.of(new MainEntry(TODAY, 91_020)),
+                        new PageImpl<>(content, PageRequest.of(1, 25), 60), List.of(), null));
 
         // when: 개인혼영의 두 번째 이력 페이지를 조회
         String html = mvc.perform(get(PATH).queryParam("stroke", "IM").queryParam("distanceM", "100")
@@ -287,8 +292,7 @@ class ParentRecordWebIntegrationTest {
                 "IM(개인혼영) 100m 최고 기록 (PB)",
                 "href=\"/parent/children/42/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=2\"",
                 "href=\"/parent/children/42/records?tab=interval&amp;stroke=IM&amp;distanceM=100&amp;page=0\"",
-                "href=\"/parent/children/43/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=0\"",
-                "name=\"returnTo\" value=\"/parent/children/42/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=1\"");
+                "href=\"/parent/children/43/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=0\"");
         assertThat(html).containsPattern("value=\"IM\"\\s+selected=\"selected\"\\s*>IM\\(개인혼영\\)</option>");
         String filter = html.substring(html.indexOf("class=\"parent-record-filters\""), html.indexOf("</form>", html.indexOf("class=\"parent-record-filters\"")));
         assertThat(filter).doesNotContain("name=\"page\"").contains("name=\"tab\" value=\"main\"");
@@ -302,7 +306,7 @@ class ParentRecordWebIntegrationTest {
         // given: 레코드 삭제로 인해 비어 버린 두 번째 이력 페이지
         when(records.findMain(anyLong(), anyLong(), any(), anyInt(), anyInt())).thenReturn(
                 new MainRecords(dashboard("가은"), TODAY, TODAY.minusMonths(3), SwimStroke.BACKSTROKE, 100,
-                        null, List.of(), new PageImpl<>(List.of(), PageRequest.of(1, 25), 0)));
+                        null, null, List.of(), new PageImpl<>(List.of(), PageRequest.of(1, 25), 0), List.of(), null));
         when(records.findIntervals(anyLong(), anyLong(), anyInt())).thenReturn(new IntervalRecords(
                 dashboard("가은"), new PageImpl<>(List.of(), PageRequest.of(1, 25), 0)));
 
@@ -369,7 +373,8 @@ class ParentRecordWebIntegrationTest {
         // given: 최근 3개월 이전에만 존재하는 메인 기록
         when(records.findMain(anyLong(), anyLong(), any(), anyInt(), anyInt())).thenReturn(
                 new MainRecords(dashboard("가은"), TODAY, TODAY.minusMonths(3), SwimStroke.FREESTYLE, 50,
-                        62_500, List.of(), new PageImpl<>(List.of(new MainEntry(TODAY.minusMonths(4), 62_500)))));
+                        62_500, TODAY.minusMonths(4), List.of(),
+                        new PageImpl<>(List.of(new MainEntry(TODAY.minusMonths(4), 62_500))), List.of(), null));
 
         // when: 메인 기록 화면을 조회
         // then: 기간 내 그래프만 비우고 과거 PB 및 전체 이력을 표시함
@@ -443,17 +448,18 @@ class ParentRecordWebIntegrationTest {
                 new MainEntry(TODAY, 63_000)), 63_000));
 
         // when: 그래프를 렌더링
-        String html = mvc.perform(get(PATH).with(user(parent))).andExpect(status().isOk())
+        String html = mvc.perform(get(PATH).locale(Locale.KOREAN).with(user(parent))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        // then: 날짜 간격에 비례한 선을 유지하고 최신 기록만 점으로 표시함
+        // then: 측정 월·일과 날짜 간격에 비례한 선을 표시하고 최신 기록만 점으로 표시함
         assertThat(html).contains("left:100.0000%;", "<polyline",
                         "points=\"0.0000,50.0000 333.3333,100.0000 1000.0000,150.0000\"")
                 .containsOnlyOnce("class=\"parent-record-point\"")
                 .doesNotContain("left:0.0000%;", "left:33.3333%;", "parent-record-single-value", "NaN", "Infinity");
         String xAxis = html.substring(html.indexOf("class=\"parent-record-x-axis\""),
                 html.indexOf("</div>", html.indexOf("class=\"parent-record-x-axis\"")));
-        assertThat(xAxis).contains("2026-08-31", "2026-09-03").doesNotContain("2026-06-03");
+        assertThat(xAxis).contains("<time datetime=\"2026-08-31\">8월 31일</time>",
+                "<time datetime=\"2026-09-03\">9월 3일</time>");
     }
 
     @ParameterizedTest(name = "[{index}] 동일 시간 {0}ms")
@@ -479,9 +485,9 @@ class ParentRecordWebIntegrationTest {
     void historyUsesNewestFirstOrder() throws Exception {
         // given: 서비스가 최신 측정일부터 반환한 세 건의 이력
         when(records.findMain(anyLong(), anyLong(), any(), anyInt(), anyInt())).thenReturn(new MainRecords(
-                dashboard("가은"), TODAY, TODAY.minusMonths(3), SwimStroke.FREESTYLE, 50, 62_000,
+                dashboard("가은"), TODAY, TODAY.minusMonths(3), SwimStroke.FREESTYLE, 50, 62_000, TODAY,
                 List.of(), new PageImpl<>(List.of(new MainEntry(TODAY, 62_000),
-                new MainEntry(TODAY.minusDays(1), 63_000), new MainEntry(TODAY.minusDays(2), 64_000)))));
+                new MainEntry(TODAY.minusDays(1), 63_000), new MainEntry(TODAY.minusDays(2), 64_000))), List.of(), null));
 
         // when: 전체 기록 이력을 렌더링
         // then: 날짜별 최신순과 각 기록의 소수 두 자리를 유지함
@@ -516,6 +522,8 @@ class ParentRecordWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("lang=\"en\"")))
                 .andExpect(content().string(containsString("Freestyle 50m Personal Best (PB)")))
+                .andExpect(content().string(containsString("Achieved on Sep 3, 2026")))
+                .andExpect(content().string(containsString("<time datetime=\"2026-09-02\">Sep 2</time>")))
                 .andExpect(content().string(containsString("IM (Individual medley)")))
                 .andExpect(content().string(containsString(
                         "Exact values are available in the full record history below.")))
@@ -579,6 +587,6 @@ class ParentRecordWebIntegrationTest {
     private static MainRecords main(List<MainEntry> graph, Integer personalBest) {
         List<MainEntry> newestFirst = graph.reversed();
         return new MainRecords(dashboard("가은"), TODAY, TODAY.minusMonths(3), SwimStroke.FREESTYLE, 50,
-                personalBest, graph, new PageImpl<>(newestFirst));
+                personalBest, personalBest == null ? null : TODAY, graph, new PageImpl<>(newestFirst), List.of(), null);
     }
 }
