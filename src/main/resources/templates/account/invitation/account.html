@@ -14,6 +14,7 @@
 <main class="page-shell auth-page-shell">
     <section class="card auth-card auth-surface" aria-labelledby="auth-page-title">
         <h1 id="auth-page-title" th:text="#{invitation.account.heading}">로그인 정보 설정</h1>
+        <div th:replace="~{fragments/language-switcher :: languageSwitcher('/invitations/complete/account', false)}"></div>
 
         <div id="invitationAccountError" th:if="${invitationError}" class="alert error" role="alert"
              th:text="${invitationError}"></div>

@@ -358,9 +358,9 @@ class PasswordWebIntegrationTest {
                         .with(user(SsamsPrincipal.from(parent))))
                 .andExpect(status().isOk()).andReturn();
 
-        // then: 영어 문구와 내 정보·언어 변경에서 동일 자녀를 유지하는 경로를 제공한다
+        // then: 영어 문구와 동일 자녀의 내 정보로 돌아가는 경로를 제공한다
         assertThat(result.getResponse().getContentAsString()).contains("Change password", "Current password",
-                "/settings?childId=" + child.getId(), "/settings/password?childId=" + child.getId()).doesNotContain("#{");
+                "/settings?childId=" + child.getId()).doesNotContain("#{");
     }
 
     private AppUser account(UserRole role) {

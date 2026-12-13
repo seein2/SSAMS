@@ -355,8 +355,6 @@ class ParentChildDashboardWebIntegrationTest {
                         "기록 상세 보기"
                 )
                 .doesNotContain("parent-record-line", "parent-record-pb", "전체 기록 이력", "인터벌 기록");
-        assertThat(body).contains("name=\"returnTo\" value=\"/parent/children/" + child.getId()
-                + "?stroke=FREESTYLE&amp;distanceM=50\"");
         assertThat(extractRecordDetailLink(recordCard))
                 .contains("aria-labelledby=\"dashboard-record-detail-label\"",
                         "aria-describedby=\"dashboard-record-empty-message\"",
@@ -418,8 +416,6 @@ class ParentChildDashboardWebIntegrationTest {
                         "<time datetime=\"2026-09-03\">2026-09-03</time>", "<span>1:03.12</span>");
         assertThat(body).contains(
                 "href=\"/parent/children/" + sibling.getId()
-                        + "?stroke=IM&amp;distanceM=100\"",
-                "name=\"returnTo\" value=\"/parent/children/" + selected.getId()
                         + "?stroke=IM&amp;distanceM=100\""
         );
         assertThat(extractAppNavigation(body))

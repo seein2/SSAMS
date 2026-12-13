@@ -17,6 +17,15 @@
     font-size: var(--font-size-section-title);
 }
 
+.settings-language-options {
+    margin: 0;
+}
+
+.settings-language-options button {
+    font-family: inherit;
+    color: var(--app-text);
+}
+
 .settings-account {
     margin: 0;
 }
@@ -54,7 +63,7 @@
     gap: 20px;
 }
 
-.settings-page .settings-theme-option {
+.settings-page .settings-choice {
     position: relative;
     justify-content: center;
     min-height: 56px;
@@ -84,11 +93,11 @@
     stroke-linejoin: round;
 }
 
-.settings-page .settings-theme-option:hover {
+.settings-page .settings-choice:hover {
     border-color: var(--app-control-hover-border);
 }
 
-.settings-page .settings-theme-option:has(input:checked) {
+.settings-page .settings-choice:is(:has(input:checked), [aria-pressed="true"]) {
     border-color: var(--app-primary);
     color: var(--app-primary-strong);
     background: var(--app-primary-soft);

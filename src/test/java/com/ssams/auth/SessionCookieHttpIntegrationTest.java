@@ -146,9 +146,9 @@ class SessionCookieHttpIntegrationTest {
 
     @Test
     void logoutOnlyDeletesTheCookieAndTheOldSessionCannotBeReused() throws Exception {
-        // given: 로그인 후 쿠키를 갱신한 세션과 유효한 로그아웃 CSRF 토큰
+        // given: 로그인 후 쿠키를 갱신한 세션과 내 정보의 유효한 로그아웃 CSRF 토큰
         String sessionId = sessionCookie(login()).getValue();
-        String csrfToken = csrf(get("/admin", sessionId).body());
+        String csrfToken = csrf(get("/settings", sessionId).body());
 
         // when: 로그아웃하고 기기에 남아 있던 기존 세션 ID로 보호 페이지에 다시 접근
         HttpResponse<String> logout = post("/logout", sessionId, "_csrf=" + encode(csrfToken));

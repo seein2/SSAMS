@@ -127,9 +127,11 @@ class IntervalRecordHttpIntegrationTest {
     }
 
     private HttpResponse<String> postResult(String timerPage, String payload) throws Exception {
+        var token = Pattern.compile("<meta name=\"_csrf\" content=\"([^\"]+)\"").matcher(timerPage);
+        assertThat(token.find()).as("타이머가 사용하는 CSRF 메타 태그").isTrue();
         return client.send(HttpRequest.newBuilder(uri("/records/interval")).timeout(Duration.ofSeconds(30))
                         .header("Content-Type", "application/json")
-                        .header("X-CSRF-TOKEN", input(timerPage, "_csrf"))
+                        .header("X-CSRF-TOKEN", token.group(1))
                         .POST(HttpRequest.BodyPublishers.ofString(payload)).build(), HttpResponse.BodyHandlers.ofString());
     }
 

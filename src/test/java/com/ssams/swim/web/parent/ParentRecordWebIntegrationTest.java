@@ -130,7 +130,7 @@ class ParentRecordWebIntegrationTest {
         // given: 날짜별 메인 기록 두 건과 전체 기간 PB
 
         // when: 학부모가 필터를 생략하고 자녀 기록을 조회
-        // then: 기본 선택값과 언어 복귀·자녀 전환 링크, no-store, 정확한 시간 표시를 제공함
+        // then: 기본 선택값과 자녀 전환 링크, no-store, 정확한 시간 표시를 제공함
         mvc.perform(get(PATH).locale(Locale.KOREAN).with(user(parent)))
                 .andExpect(status().isOk())
                 .andExpect(view().name("swim/parent/records"))
@@ -140,7 +140,7 @@ class ParentRecordWebIntegrationTest {
                 .andExpect(content().string(containsString("자유형 50m 최고 기록 (PB)")))
                 .andExpect(content().string(matchesPattern("(?s).*value=\"FREESTYLE\"\\s+selected=\"selected\".*")))
                 .andExpect(content().string(matchesPattern("(?s).*value=\"50\"\\s+selected=\"selected\".*")))
-                .andExpect(content().string(containsString("name=\"returnTo\" value=\"/parent/children/42/records?tab=main&amp;stroke=FREESTYLE&amp;distanceM=50&amp;page=0\"")))
+                .andExpect(content().string(not(containsString("class=\"language-switcher\""))))
                 .andExpect(content().string(containsString("href=\"/parent/children/43/records?tab=main&amp;stroke=FREESTYLE&amp;distanceM=50&amp;page=0\"")))
                 .andExpect(content().string(containsString("aria-label=\"자녀 선택\"")))
                 .andExpect(content().string(containsString("1:04.25")))
@@ -288,8 +288,7 @@ class ParentRecordWebIntegrationTest {
                 "IM(개인혼영) 100m 최고 기록 (PB)",
                 "href=\"/parent/children/42/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=2\"",
                 "href=\"/parent/children/42/records?tab=interval&amp;stroke=IM&amp;distanceM=100&amp;page=0\"",
-                "href=\"/parent/children/43/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=0\"",
-                "name=\"returnTo\" value=\"/parent/children/42/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=1\"");
+                "href=\"/parent/children/43/records?tab=main&amp;stroke=IM&amp;distanceM=100&amp;page=0\"");
         assertThat(html).containsPattern("value=\"IM\"\\s+selected=\"selected\"\\s*>IM\\(개인혼영\\)</option>");
         String filter = html.substring(html.indexOf("class=\"parent-record-filters\""), html.indexOf("</form>", html.indexOf("class=\"parent-record-filters\"")));
         assertThat(filter).doesNotContain("name=\"page\"").contains("name=\"tab\" value=\"main\"");

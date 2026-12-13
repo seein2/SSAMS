@@ -170,7 +170,11 @@ class SettingsWebIntegrationTest {
         // then: 각 메뉴와 언어 변경 복귀 경로가 선택 자녀를 유지하며 메뉴의 실제 화면이 열림
         String html = result.getResponse().getContentAsString();
         assertParentNavigation(html, homePath);
-        assertThat(html).contains("name=\"returnTo\" value=\"/settings?childId=" + selected.getId() + "\"");
+        assertThat(html.substring(0, html.indexOf("</header>")))
+                .contains("class=\"header-settings\"").doesNotContain("language-switcher");
+        assertThat(html.substring(html.indexOf("id=\"settings-language-heading\"")))
+                .contains("class=\"choice-grid settings-language-options\"", ">한국어</button>", ">English</button>",
+                        "name=\"returnTo\" value=\"/settings?childId=" + selected.getId() + "\"");
         mockMvc.perform(get(homePath + suffix).with(user(SsamsPrincipal.from(parent))))
                 .andExpect(status().isOk())
                 .andExpect(view().name(expectedView));

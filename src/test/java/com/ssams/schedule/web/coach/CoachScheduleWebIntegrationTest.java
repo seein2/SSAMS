@@ -134,12 +134,12 @@ class CoachScheduleWebIntegrationTest {
         String nextPage = mockMvc.perform(get(PATH).param("date", DATE.plusMonths(1).toString()).with(as(coach)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        // then: 날짜 이동과 언어 복귀 경로가 강사 경로이고 각 달의 일정만 해당 월에 표시
+        // then: 날짜 이동이 강사 경로를 유지하고 각 달의 일정만 해당 월에 표시
         assertThat(page).contains("href=\"/coach/schedule?date=2036-08-01\"",
                         "href=\"/coach/schedule?date=2036-10-01\"",
                         "data-calendar-day-url=\"/coach/schedule?date=2036-09-10\"",
                         "href=\"/coach/schedule?date=" + LocalDate.now(clock.withZone(BUSINESS_ZONE)) + "\"",
-                        "name=\"returnTo\" value=\"/coach/schedule?date=2036-09-10\"", "현재 달 일정")
+                        "현재 달 일정")
                 .doesNotContain("다음 달 일정", "/admin/schedule");
         assertThat(nextPage).contains("다음 달 일정").doesNotContain("현재 달 일정");
     }
@@ -152,11 +152,11 @@ class CoachScheduleWebIntegrationTest {
         LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
 
         // when: 날짜 매개변수 없이 강사 달력을 조회
-        // then: 오늘 날짜를 선택하고 언어 변경 후에도 같은 날짜로 복귀함
+        // then: 달력은 한국 시간 기준 오늘 날짜를 선택함
         mockMvc.perform(get(PATH).with(as(coach)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(
-                        "name=\"returnTo\" value=\"/coach/schedule?date=" + today + "\"")));
+                        "data-calendar-day-url=\"/coach/schedule?date=" + today + "\"")));
     }
 
     @ParameterizedTest

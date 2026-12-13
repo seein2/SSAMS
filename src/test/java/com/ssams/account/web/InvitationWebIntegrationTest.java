@@ -182,8 +182,10 @@ class InvitationWebIntegrationTest {
                 .andExpect(view().name("account/invitation/complete"))
                 .andReturn();
 
-        // then: 입력은 label, 도움말, 필드 오류를 참조하고 오류 상태를 보조 기술에 알림
+        // then: 언어 선택은 제목과 입력 폼 사이에 있고 입력 오류는 보조 기술에 알림
         String html = result.getResponse().getContentAsString();
+        assertThat(html.substring(html.indexOf("id=\"auth-page-title\""), html.indexOf("action=\"" + VERIFY_PATH + "\"")))
+                .contains("class=\"language-switcher\"", "name=\"returnTo\" value=\"" + COMPLETION_PATH + "\"");
         assertThat(html)
                 .contains(
                         "href=\"/css/auth-app.css\"",
@@ -381,6 +383,8 @@ class InvitationWebIntegrationTest {
 
         // then: 각 입력은 해당 오류 영역을 참조하고 중복 길이 문구 없이 오류 상태를 보조 기술에 알림
         String html = result.getResponse().getContentAsString();
+        assertThat(html.substring(html.indexOf("id=\"auth-page-title\""), html.indexOf("action=\"" + ACCOUNT_PATH + "\"")))
+                .contains("class=\"language-switcher\"", "name=\"returnTo\" value=\"" + ACCOUNT_PATH + "\"");
         assertThat(html).contains(
                 "href=\"/css/auth-app.css\"",
                 "auth-app-page auth-invitation-account-page",
@@ -933,7 +937,7 @@ class InvitationWebIntegrationTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andReturn();
 
-        // then: 새 원문 코드는 1회만 보이고 언어 전환·복귀 링크는 같은 학생 상세를 가리킴
+        // then: 새 원문 코드는 1회만 보이고 복귀 링크는 같은 학생 상세를 가리킴
         String responseBody = result.getResponse().getContentAsString();
         Matcher matcher = ISSUED_CODE.matcher(responseBody);
         assertThat(matcher.find()).isTrue();
@@ -948,8 +952,7 @@ class InvitationWebIntegrationTest {
                         "data-copy-target=\".secret-code\"",
                         "data-success-ko=\"초대 코드를 복사했습니다.\"",
                         "data-success-en=\"Invitation code copied.\"",
-                        "href=\"/admin/children/" + child.getId() + "\"",
-                        "value=\"/admin/children/" + child.getId() + "\""
+                        "href=\"/admin/children/" + child.getId() + "\""
                 )
                 .doesNotContain(
                         initial.getInvitationCode(),

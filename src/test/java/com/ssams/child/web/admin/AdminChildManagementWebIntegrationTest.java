@@ -507,7 +507,6 @@ class AdminChildManagementWebIntegrationTest {
                         "action=\"" + reissueAction + "\"",
                         "name=\"returnChildId\" value=\"" + invitedChild.getId() + "\"",
                         "name=\"_csrf\"",
-                        "name=\"returnTo\" value=\"/admin/children/" + invitedChild.getId() + "\"",
                         "data-confirm-message=\"현재 사용할 수 있는 기존 초대 코드를 모두 무효화하고",
                         "학생 정보 수정"
                 )
@@ -533,8 +532,6 @@ class AdminChildManagementWebIntegrationTest {
                         "초대 대기 학부모",
                         "010-3333-3333",
                         "invited-detail@example.test",
-                        "name=\"returnTo\" value=\"/admin/children/"
-                                + invitedChild.getId() + "/edit\"",
                         "name=\"name\"",
                         "name=\"status\"",
                         "name=\"swimLevel\""
