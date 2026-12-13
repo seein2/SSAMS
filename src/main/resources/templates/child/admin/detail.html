@@ -91,7 +91,7 @@
                 <p class="empty-state compact-empty" th:if="${#lists.isEmpty(recordGraph.points)}"
                    th:text="#{parentRecord.graph.empty}">최근 3개월에 측정한 기록이 없습니다.</p>
                 <th:block th:replace="~{swim/fragments/record-chart :: chart(
-                    ${recordGraph}, 'child-record-graph', #{parent.dashboard.record.graphDescription}, true)}"></th:block>
+                        ${recordGraph}, 'child-record-graph', #{parent.dashboard.record.graphDescription}, 'yyyy-MM-dd')}"></th:block>
             </section>
 
             <section id="lessons" class="child-admin-panel child-detail-lessons"

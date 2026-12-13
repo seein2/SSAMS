@@ -53,8 +53,7 @@
     text-decoration: underline;
 }
 
-.next-schedule-when,
-.dashboard-record-meta {
+.next-schedule-when {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
@@ -83,10 +82,6 @@
 
 .next-schedule-when + .dashboard-secondary {
     margin-top: 6px;
-}
-
-.dashboard-record-event {
-    font-weight: 650;
 }
 
 .dashboard-record-readout {

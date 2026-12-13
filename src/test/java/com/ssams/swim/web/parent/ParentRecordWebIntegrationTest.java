@@ -448,17 +448,18 @@ class ParentRecordWebIntegrationTest {
                 new MainEntry(TODAY, 63_000)), 63_000));
 
         // when: 그래프를 렌더링
-        String html = mvc.perform(get(PATH).with(user(parent))).andExpect(status().isOk())
+        String html = mvc.perform(get(PATH).locale(Locale.KOREAN).with(user(parent))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        // then: 날짜 간격에 비례한 선을 유지하고 최신 기록만 점으로 표시함
+        // then: 측정 월·일과 날짜 간격에 비례한 선을 표시하고 최신 기록만 점으로 표시함
         assertThat(html).contains("left:100.0000%;", "<polyline",
                         "points=\"0.0000,50.0000 333.3333,100.0000 1000.0000,150.0000\"")
                 .containsOnlyOnce("class=\"parent-record-point\"")
                 .doesNotContain("left:0.0000%;", "left:33.3333%;", "parent-record-single-value", "NaN", "Infinity");
         String xAxis = html.substring(html.indexOf("class=\"parent-record-x-axis\""),
                 html.indexOf("</div>", html.indexOf("class=\"parent-record-x-axis\"")));
-        assertThat(xAxis).contains("2026-08-31", "2026-09-03").doesNotContain("2026-06-03");
+        assertThat(xAxis).contains("<time datetime=\"2026-08-31\">8월 31일</time>",
+                "<time datetime=\"2026-09-03\">9월 3일</time>");
     }
 
     @ParameterizedTest(name = "[{index}] 동일 시간 {0}ms")
@@ -522,6 +523,7 @@ class ParentRecordWebIntegrationTest {
                 .andExpect(content().string(containsString("lang=\"en\"")))
                 .andExpect(content().string(containsString("Freestyle 50m Personal Best (PB)")))
                 .andExpect(content().string(containsString("Achieved on Sep 3, 2026")))
+                .andExpect(content().string(containsString("<time datetime=\"2026-09-02\">Sep 2</time>")))
                 .andExpect(content().string(containsString("IM (Individual medley)")))
                 .andExpect(content().string(containsString(
                         "Exact values are available in the full record history below.")))

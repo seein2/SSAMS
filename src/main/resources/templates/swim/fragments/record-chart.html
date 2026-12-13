@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
-<figure th:fragment="chart(recordGraph, graphId, description, showCaption)" class="parent-record-graph" th:unless="${#lists.isEmpty(recordGraph.points)}">
+<figure th:fragment="chart(recordGraph, graphId, description, datePattern)" class="parent-record-graph" th:unless="${#lists.isEmpty(recordGraph.points)}">
     <div class="parent-record-chart">
         <div class="parent-record-y-axis" aria-hidden="true">
             <span th:text="${recordGraph.upperTime}">0:40.00</span>
@@ -30,12 +30,12 @@
         </div>
         <div class="parent-record-x-axis" aria-hidden="true"
              th:classappend="${recordGraph.firstDate == recordGraph.lastDate} ? 'is-single'">
-            <time th:datetime="${recordGraph.firstDate}" th:text="${recordGraph.firstDate}">2026-07-04</time>
+            <time th:datetime="${recordGraph.firstDate}" th:text="${#temporals.format(recordGraph.firstDate, datePattern)}">7월 4일</time>
             <time th:if="${recordGraph.firstDate != recordGraph.lastDate}"
-                  th:datetime="${recordGraph.lastDate}" th:text="${recordGraph.lastDate}">2026-09-01</time>
+                  th:datetime="${recordGraph.lastDate}" th:text="${#temporals.format(recordGraph.lastDate, datePattern)}">9월 1일</time>
         </div>
     </div>
-    <figcaption class="visually-hidden" th:if="${showCaption}">
+    <figcaption class="visually-hidden">
         <span th:text="#{parentRecord.graph.values}">그래프 날짜별 기록</span>
         <span th:each="point : ${recordGraph.points}">
             <time th:datetime="${point.date}" th:text="${point.date}">2026-09-01</time>

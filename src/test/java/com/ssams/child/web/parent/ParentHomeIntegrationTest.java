@@ -236,10 +236,11 @@ class ParentHomeIntegrationTest {
         String html = home(selected).getResponse().getContentAsString();
 
         // then: 더 최근에 측정한 자유형의 기록·측정일과 해당 기록의 상세 링크를 표시함
-        assertThat(html).contains("최근 기록", "자유형 100m", "1:07.23",
+        assertThat(html).containsOnlyOnce("자유형 100m")
+                .contains("<h2 id=\"dashboard-record-heading\">자유형 100m</h2>", "1:07.23",
                         "datetime=\"" + latestDate + "\">9월 6일</time>",
                         "/records?tab=main&amp;stroke=FREESTYLE&amp;distanceM=100&amp;measuredOn=" + latestDate)
-                .doesNotContain("1:25.54", "9월 7일 등록", "stroke=IM&amp;distanceM=100");
+                .doesNotContain("최근 기록", "1:25.54", "9월 7일 등록", "stroke=IM&amp;distanceM=100");
     }
 
     @Test

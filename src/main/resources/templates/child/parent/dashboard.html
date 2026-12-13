@@ -53,18 +53,16 @@
            th:attr="aria-label=#{parent.dashboard.record.detail},
                     aria-describedby=${recordSummary == null} ? 'dashboard-record-empty-message' : null">
             <header class="dashboard-card-heading">
-                <h2 id="dashboard-record-heading" th:text="#{parent.dashboard.record.heading}">최근 기록</h2>
+                <h2 id="dashboard-record-heading"
+                    th:text="${recordSummary == null} ? #{parent.dashboard.record.heading}
+                            : |${#messages.msg('swim.stroke.' + recordStroke)} ${recordDistance}m|">최근 기록</h2>
                 <span class="dashboard-card-detail" aria-hidden="true">
                     <span th:text="#{parent.dashboard.detail}">상세</span><span>›</span>
                 </span>
             </header>
             <div class="dashboard-record-summary" th:if="${recordSummary != null}">
-                <div class="dashboard-record-meta">
-                    <span class="dashboard-record-event"
-                          th:text="|${#messages.msg('swim.stroke.' + recordStroke)} ${recordDistance}m|">개인혼영 100m</span>
-                    <time class="dashboard-secondary" th:datetime="${recordSummary.date}"
-                          th:text="${#temporals.format(recordSummary.date, #messages.msg('parentRecord.datePattern'))}">12월 10일</time>
-                </div>
+                <time class="dashboard-secondary" th:datetime="${recordSummary.date}"
+                      th:text="${#temporals.format(recordSummary.date, #messages.msg('parentRecord.datePattern'))}">12월 10일</time>
                 <div class="dashboard-record-readout">
                     <strong class="dashboard-record-time" th:text="${recordSummary.time}">0:32.40</strong>
                     <th:block th:replace="~{swim/fragments/record-chart :: difference(${recordSummary})}"></th:block>
@@ -77,7 +75,7 @@
             <p id="dashboard-record-empty-message" class="dashboard-secondary dashboard-record-empty" th:if="${recordSummary == null}"
                th:text="#{parent.dashboard.record.empty}">등록된 수영 기록이 없습니다.</p>
             <th:block th:replace="~{swim/fragments/record-chart :: chart(
-                    ${recordGraph}, 'dashboard-record-graph', #{parent.dashboard.record.graphDescription}, true)}"></th:block>
+                    ${recordGraph}, 'dashboard-record-graph', #{parent.dashboard.record.graphDescription}, #{parentRecord.datePattern})}"></th:block>
         </a>
 
         <a class="dashboard-latest-notice dashboard-card app-panel"

@@ -321,8 +321,8 @@ class ParentChildDashboardWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("홈 기록 카드는 자유형 50m를 기본으로 두고 빈 그래프에서도 상세 링크를 제공한다")
-    void recordCardUsesFreestyleFiftyDefaultAndKeepsExplicitEmptyState() throws Exception {
+    @DisplayName("기록이 없으면 홈 카드에 최근 기록 제목과 상세 링크를 표시한다")
+    void emptyRecordCardShowsRecentRecordHeadingAndDetailLink() throws Exception {
         // given: 최근 메인 기록이 없는 본인 자녀
         AppUser parent = saveActiveParent("empty.record.parent", "기록 없음 학부모");
         Child child = childRepository.saveAndFlush(Child.create(parent, "기록 없음 학생"));
@@ -334,12 +334,13 @@ class ParentChildDashboardWebIntegrationTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store, max-age=0"))
                 .andReturn();
 
-        // then: 등록된 기록이 없을 때 카드 링크의 접근 가능한 설명으로 제공함
+        // then: 최근 기록 제목과 빈 상태 안내를 표시하고 카드 링크에 설명을 연결함
         String body = result.getResponse().getContentAsString();
         String recordCard = extractRecordCard(body);
         assertThat(body).contains("href=\"/css/parent-record-chart.css\"")
                 .doesNotContain("dashboard-overview", "summary-label", "dashboard-level");
         assertThat(recordCard).contains(
+                        "<h2 id=\"dashboard-record-heading\">최근 기록</h2>",
                         "등록된 수영 기록이 없습니다.",
                         "href=\"/parent/children/" + child.getId()
                                 + "/records\"", "기록 상세 보기"
@@ -378,7 +379,8 @@ class ParentChildDashboardWebIntegrationTest {
         String recordCard = extractRecordCard(body);
         assertThat(recordCard).contains(
                         "role=\"img\" aria-labelledby=\"dashboard-record-graph-title dashboard-record-graph-description\"",
-                        "2026-09-01", "2026-09-03", "1:04.25", "1:03.12",
+                        "<time datetime=\"2026-09-01\">9월 1일</time>", "<time datetime=\"2026-09-03\">9월 3일</time>",
+                        "1:04.25", "1:03.12",
                         "left:100.0000%;", "<polyline",
                         "그래프 날짜별 기록",
                         "href=\"/parent/children/" + selected.getId()
