@@ -658,6 +658,25 @@ textarea:focus-visible {
     background: var(--app-primary);
 }
 
+.parent-app-page .parent-child-bar .child-selector {
+    margin: 0 0 12px;
+}
+
+.parent-app-page .parent-child-bar .child-selector-link,
+.parent-app-page .parent-child-bar .child-selector-current {
+    border-radius: var(--radius-control);
+}
+
+.parent-child-bar .child-selector-link:not(.is-active) {
+    color: var(--app-muted);
+}
+
+.parent-child-bar .child-selector-current,
+.parent-child-bar .child-selector-link.is-active {
+    color: var(--app-primary-strong);
+    background: var(--app-primary-soft);
+}
+
 @media (max-width: 767px) {
     :root {
         --site-header-height: 60px;
@@ -919,6 +938,11 @@ textarea:focus-visible {
 .parent-app-page {
     color: var(--app-text);
     background: var(--app-canvas);
+    --app-primary: #0e7490;
+    --app-primary-strong: #155e75;
+    --app-primary-soft: #e8f4f8;
+    --app-control-hover-border: var(--app-primary);
+    --focus-ring-color: var(--app-primary-strong);
 }
 
 .parent-app-page .page-shell {

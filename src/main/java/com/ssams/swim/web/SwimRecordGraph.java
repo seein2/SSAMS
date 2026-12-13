@@ -15,7 +15,8 @@ public record SwimRecordGraph(
         String middleTime,
         String lowerTime,
         LocalDate firstDate,
-        LocalDate lastDate
+        LocalDate lastDate,
+        LocalDate markedDate
 ) {
 
     public SwimRecordGraph {
@@ -28,8 +29,12 @@ public record SwimRecordGraph(
     }
 
     public static SwimRecordGraph from(List<MainEntry> entries) {
+        return from(entries, null);
+    }
+
+    public static SwimRecordGraph from(List<MainEntry> entries, LocalDate selectedDate) {
         if (entries.isEmpty()) {
-            return new SwimRecordGraph(List.of(), "", "", "", "", null, null);
+            return new SwimRecordGraph(List.of(), "", "", "", "", null, null, null);
         }
         long minimum = entries.stream().mapToInt(MainEntry::elapsedMs).min().orElseThrow();
         long maximum = entries.stream().mapToInt(MainEntry::elapsedMs).max().orElseThrow();
@@ -48,7 +53,8 @@ public record SwimRecordGraph(
         }).toList();
         String line = points.stream().map(Point::coordinate).collect(Collectors.joining(" "));
         return new SwimRecordGraph(points, line, SwimRecordTime.format((int) upper),
-                SwimRecordTime.format((int) middle), SwimRecordTime.format((int) lower), first, last);
+                SwimRecordTime.format((int) middle), SwimRecordTime.format((int) lower), first, last,
+                selectedDate == null ? last : selectedDate);
     }
 
     private static String decimal(double number) {

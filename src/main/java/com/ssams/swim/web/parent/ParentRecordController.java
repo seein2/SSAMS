@@ -3,18 +3,23 @@ package com.ssams.swim.web.parent;
 import com.ssams.auth.security.SsamsPrincipal;
 import com.ssams.child.application.ChildDashboardNotFoundException;
 import com.ssams.child.application.ParentChildDashboard;
+import com.ssams.child.application.ParentChildDashboardService;
 import com.ssams.child.application.UnavailableParentAccountException;
 import com.ssams.global.web.SensitiveResponseHeaders;
 import com.ssams.swim.application.ParentRecordService;
-import com.ssams.swim.web.SwimRecordGraph;
 import com.ssams.swim.application.SwimRecordValidationException;
+import com.ssams.swim.domain.SwimRecord;
 import com.ssams.swim.domain.SwimStroke;
 import com.ssams.swim.web.IntervalRecordTime;
+import com.ssams.swim.web.SwimRecordGraph;
+import com.ssams.swim.web.SwimRecordSummary;
 import com.ssams.swim.web.SwimRecordTime;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,20 +32,23 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 @Controller
 public class ParentRecordController {
 
     private static final Logger log = LoggerFactory.getLogger(ParentRecordController.class);
-    private static final List<Integer> DISTANCES = List.of(25, 50, 100, 200);
-
     private final ParentRecordService records;
+    private final ParentChildDashboardService dashboards;
+    private final boolean intervalVisible;
 
-    public ParentRecordController(ParentRecordService records) {
+    public ParentRecordController(ParentRecordService records, ParentChildDashboardService dashboards,
+                                  @Value("${ssams.parent-record.interval-visible:false}") boolean intervalVisible) {
         this.records = records;
+        this.dashboards = dashboards;
+        this.intervalVisible = intervalVisible;
     }
 
     @GetMapping("/parent/children/{childId}/records")
@@ -49,6 +57,8 @@ public class ParentRecordController {
                    @RequestParam(name = "stroke", required = false) String rawStroke,
                    @RequestParam(name = "distanceM", required = false) String rawDistance,
                    @RequestParam(name = "page", required = false) String rawPage,
+                   @RequestParam(name = "measuredOn", required = false)
+                   @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate measuredOn,
                    @AuthenticationPrincipal SsamsPrincipal principal,
                    Model model, HttpServletResponse response) {
         SensitiveResponseHeaders.preventCaching(response);
@@ -59,15 +69,23 @@ public class ParentRecordController {
         SwimStroke stroke = parseStroke(rawStroke);
         int distance = rawDistance == null ? 50 : parseNonNegativeInteger(rawDistance);
         int page = rawPage == null ? 0 : parseNonNegativeInteger(rawPage);
-        if (!DISTANCES.contains(distance)) {
+        if (!SwimRecord.supportsDistance(distance)
+                || measuredOn != null && (measuredOn.getYear() < 1000 || measuredOn.getYear() > 9999)) {
             throw new InvalidQueryException();
         }
         try {
             ParentChildDashboard dashboard;
             Page<?> history;
+            LocalDate selectedDate = null;
             String homePath = "/parent/children/" + childId;
+            if (tab.equals("interval") && !intervalVisible) {
+                dashboards.findDashboard(principal.getUserId(), childId);
+                return "redirect:" + homePath + suffix("main", stroke, distance, 0);
+            }
             if (tab.equals("main")) {
-                var main = records.findMain(principal.getUserId(), childId, stroke, distance, page);
+                var main = measuredOn == null
+                        ? records.findMain(principal.getUserId(), childId, stroke, distance, page)
+                        : records.findMain(principal.getUserId(), childId, stroke, distance, page, measuredOn);
                 dashboard = main.dashboard();
                 history = main.history();
                 if (history.isEmpty() && history.getNumber() > 0) {
@@ -78,7 +96,12 @@ public class ParentRecordController {
                 Map<Integer, String> times = new HashMap<>();
                 main.history().forEach(entry -> times.put(entry.elapsedMs(), SwimRecordTime.format(entry.elapsedMs())));
                 model.addAttribute("mainTimes", times);
-                model.addAttribute("recordGraph", SwimRecordGraph.from(main.graph()));
+                var selected = main.selected();
+                selectedDate = selected == null ? null : selected.entry().measuredOn();
+                model.addAttribute("recordGraph", SwimRecordGraph.from(main.graph(), selectedDate));
+                model.addAttribute("recordSummary", selected == null ? SwimRecordSummary.latest(main.graph())
+                        : SwimRecordSummary.from(selected.entry(), selected.previous()));
+                model.addAttribute("selectedMeasurementDate", selectedDate);
             } else {
                 var intervals = records.findIntervals(principal.getUserId(), childId, page);
                 dashboard = intervals.dashboard();
@@ -108,13 +131,18 @@ public class ParentRecordController {
             model.addAttribute("dashboard", dashboard);
             model.addAttribute("selectedChildId", childId);
             model.addAttribute("recordTab", tab);
+            model.addAttribute("intervalVisible", intervalVisible);
             model.addAttribute("recordStroke", stroke);
             model.addAttribute("recordDistance", distance);
             model.addAttribute("recordStrokes", SwimStroke.values());
-            model.addAttribute("recordDistances", DISTANCES);
+            model.addAttribute("recordDistances", SwimRecord.DISTANCES);
             model.addAttribute("recordHistory", history);
             model.addAttribute("parentHomePath", homePath);
-            model.addAttribute("parentRecordReturnTo", homePath + suffix(tab, stroke, distance, history.getNumber()));
+            String activePath = homePath + suffix(tab, stroke, distance, history.getNumber());
+            if (selectedDate != null) {
+                activePath += "&measuredOn=" + selectedDate;
+            }
+            model.addAttribute("parentRecordReturnTo", activePath);
             model.addAttribute("parentRecordSectionSuffix", suffix(tab, stroke, distance, 0));
             model.addAttribute("mainTabPath", homePath + suffix("main", stroke, distance, 0));
             model.addAttribute("intervalTabPath", homePath + suffix("interval", stroke, distance, 0));

@@ -51,8 +51,8 @@ class ParentRecordQueryCountIntegrationTest {
     private static final int PAGE_SIZE = 25;
     private static final int INTERVAL_DAYS_PER_PAGE = 5;
     private static final int INTERVAL_SESSIONS_PER_DAY = 10;
-    private static final long MAX_MAIN_QUERY_COUNT = 7;
-    private static final long MAX_HOME_GRAPH_QUERY_COUNT = 4;
+    private static final long MAX_MAIN_QUERY_COUNT = 8;
+    private static final long MAX_HOME_GRAPH_QUERY_COUNT = 6;
     private static final long MAX_INTERVAL_QUERY_COUNT = 6;
 
     @Autowired ParentRecordService service;
@@ -145,22 +145,20 @@ class ParentRecordQueryCountIntegrationTest {
         statistics.clear();
 
         // when: 첫 조회 후 선택 자녀의 오래된 이력과 형제·타인·다른 종목 기록을 크게 늘려 재조회
-        ParentRecordService.MainGraph small = service.findMainGraph(
-                parent.getId(), selected.getId(), FREESTYLE, 50);
+        ParentRecordService.HomeRecords small = service.findHomeRecords(parent.getId(), selected.getId());
         long smallQueryCount = statistics.getPrepareStatementCount();
         insertMainRecords(selected.getId(), FREESTYLE, 50, 30, 970, 70_000);
         insertMainRecords(sibling.getId(), FREESTYLE, 50, 0, 300, 10_000);
         insertMainRecords(unrelated.getId(), FREESTYLE, 50, 0, 300, 20_000);
-        insertMainRecords(selected.getId(), SwimStroke.BACKSTROKE, 50, 0, 100, 30_000);
-        insertMainRecords(selected.getId(), FREESTYLE, 100, 0, 100, 35_000);
+        insertMainRecords(selected.getId(), SwimStroke.BACKSTROKE, 50, 1, 100, 30_000);
+        insertMainRecords(selected.getId(), FREESTYLE, 100, 1, 100, 35_000);
         statistics.clear();
-        ParentRecordService.MainGraph large = service.findMainGraph(
-                parent.getId(), selected.getId(), FREESTYLE, 50);
+        ParentRecordService.HomeRecords large = service.findHomeRecords(parent.getId(), selected.getId());
         long largeQueryCount = statistics.getPrepareStatementCount();
         long loadedMainRecords = statistics.getEntityStatistics(SwimRecord.class.getName()).getLoadCount();
         long loadedEntities = statistics.getEntityLoadCount();
 
-        // then: 데이터 총량과 무관하게 선택 조건의 최근 3개월만 고정 쿼리·최대 94개 엔티티로 반환
+        // then: 가장 최근에 측정한 종목의 최근 3개월만 고정 쿼리·최대 94개 기록으로 반환
         int graphDays = Math.toIntExact(ChronoUnit.DAYS.between(TODAY.minusMonths(3), TODAY) + 1);
         assertThat(smallQueryCount).isPositive().isLessThanOrEqualTo(MAX_HOME_GRAPH_QUERY_COUNT);
         assertThat(largeQueryCount).isEqualTo(smallQueryCount);

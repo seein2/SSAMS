@@ -49,7 +49,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @Import({TestcontainersConfiguration.class, ParentRecordHttpIntegrationTest.FixedClockConfiguration.class})
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "ssams.schedule.official-holiday.service-key=")
+        properties = {"ssams.schedule.official-holiday.service-key=", "ssams.parent-record.interval-visible=true"})
 class ParentRecordHttpIntegrationTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 9, 3);

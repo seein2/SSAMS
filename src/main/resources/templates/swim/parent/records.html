@@ -7,18 +7,19 @@
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <link rel="stylesheet" th:href="@{/css/parent-record-chart.css}">
     <link rel="stylesheet" th:href="@{/css/parent-record.css}">
+    <script th:if="${recordTab == 'main'}" defer th:src="@{/js/parent-record-filters.js}"></script>
 </head>
 <body class="app-layout parent-app-page parent-record-page">
 <div th:replace="~{fragments/app-header :: appHeader(
         ${parentRecordReturnTo}, false, 'parent-records', ${parentHomePath})}"></div>
 <main class="page-shell parent-record-shell">
     <section class="app-page-content parent-record-content">
-        <header class="app-page-heading">
-            <h1 th:text="#{parentRecord.title}">기록</h1>
-        </header>
-        <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
-                ${dashboard.selectableChildren}, ${selectedChildId}, ${parentRecordSectionSuffix})}"></div>
-        <nav class="parent-record-tabs" th:attr="aria-label=#{parentRecord.tabs}">
+        <h1 class="visually-hidden" th:text="#{parentRecord.title}">기록</h1>
+        <div class="parent-child-bar">
+            <div th:replace="~{child/parent/fragments/child-selector :: childSelector(
+                    ${dashboard.selectableChildren}, ${selectedChildId}, ${parentRecordSectionSuffix})}"></div>
+        </div>
+        <nav class="parent-record-tabs" th:if="${intervalVisible}" th:attr="aria-label=#{parentRecord.tabs}">
             <a th:href="${mainTabPath}" th:classappend="${recordTab == 'main'} ? 'is-active'"
                th:attr="aria-current=${recordTab == 'main'} ? 'page' : null"
                th:text="#{parentRecord.tab.main}">메인 기록</a>
@@ -28,8 +29,24 @@
         </nav>
 
         <div class="parent-record-main" th:if="${recordTab == 'main'}">
-            <div class="app-panel">
-                <form class="parent-record-filters" method="get"
+            <section class="app-panel parent-record-registrations" th:unless="${#lists.isEmpty(mainRecords.registrations)}"
+                     aria-labelledby="parent-record-registrations-heading">
+                <h2 id="parent-record-registrations-heading" th:text="#{parentRecord.registration.heading}">최근 등록</h2>
+                <ul>
+                    <li th:each="registration : ${mainRecords.registrations}">
+                        <a th:href="@{/parent/children/{childId}/records(
+                              childId=${selectedChildId},tab='main',stroke=${registration.stroke},
+                              distanceM=${registration.distanceM},measuredOn=${registration.measuredOn})}">
+                            <strong th:text="|${#messages.msg('swim.stroke.' + registration.stroke)} ${registration.distanceM}m|">개인혼영 100m</strong>
+                            <time th:datetime="${registration.measuredOn}"
+                                  th:text="${#temporals.format(registration.measuredOn, #messages.msg('parentRecord.datePattern'))}">12월 7일</time>
+                            <span class="parent-record-registration-chevron" aria-hidden="true">›</span>
+                        </a>
+                    </li>
+                </ul>
+            </section>
+            <div class="app-panel parent-record-measurements">
+                <form class="parent-record-filters" method="get" data-record-filters-auto-submit
                       th:action="@{/parent/children/{childId}/records(childId=${selectedChildId})}">
                     <input type="hidden" name="tab" value="main">
                     <div class="form-field">
@@ -50,9 +67,18 @@
                     <button class="button primary" type="submit" th:text="#{parentRecord.filter.apply}">조회</button>
                 </form>
 
+                <section class="parent-record-summary" th:if="${recordSummary != null}" aria-label="기록 요약"
+                         th:attr="aria-label=${selectedMeasurementDate == null} ? #{parentRecord.summary.latest} : #{parentRecord.summary.selected}">
+                    <time th:datetime="${recordSummary.date}"
+                          th:text="${#temporals.format(recordSummary.date, #messages.msg('parentRecord.datePattern'))}">12월 10일</time>
+                    <div class="parent-record-summary-readout">
+                        <strong class="parent-record-summary-time" th:text="${recordSummary.time}">0:32.40</strong>
+                        <th:block th:replace="~{swim/fragments/record-chart :: difference(${recordSummary})}"></th:block>
+                    </div>
+                </section>
                 <section class="parent-record-section" aria-labelledby="parent-record-graph-heading">
                     <h2 id="parent-record-graph-heading" th:text="#{parentRecord.graph.heading}">최근 3개월 기록 변화</h2>
-                    <p class="parent-record-help" th:text="#{parentRecord.graph.period(${mainRecords.graphFrom}, ${mainRecords.today})}">조회 기간</p>
+                    <p class="visually-hidden" th:text="#{parentRecord.graph.period(${mainRecords.graphFrom}, ${mainRecords.today})}">조회 기간</p>
                     <p class="parent-record-empty" th:if="${#lists.isEmpty(recordGraph.points)}"
                        th:text="#{parentRecord.graph.empty}">최근 3개월에 측정한 기록이 없습니다.</p>
                     <th:block th:replace="~{swim/fragments/record-chart :: chart(
@@ -61,16 +87,13 @@
             </div>
 
             <section class="app-panel parent-record-pb" aria-labelledby="parent-record-pb-heading">
-                <div>
-                    <h2 id="parent-record-pb-heading"
-                        th:text="#{parentRecord.pb.heading(
-                            ${#messages.msg('swim.stroke.' + recordStroke)},
-                            ${recordDistance}
-                        )}">자유형 50m 최고 기록 (PB)
-                    </h2>
+                <h2 id="parent-record-pb-heading"
+                    th:text="#{parentRecord.pb.heading(${#messages.msg('swim.stroke.' + recordStroke)}, ${recordDistance})}">자유형 50m 최고 기록 (PB)</h2>
+                <div th:if="${mainRecords.personalBestMs != null}">
+                    <strong class="parent-record-pb-time" th:text="${personalBestTime}">0:32.40</strong>
+                    <time th:datetime="${mainRecords.personalBestDate}"
+                          th:text="${#temporals.format(mainRecords.personalBestDate, #messages.msg('parentRecord.pb.datePattern'))}">2026년 12월 7일 달성</time>
                 </div>
-                <strong class="parent-record-pb-time" th:if="${mainRecords.personalBestMs != null}"
-                        th:text="${personalBestTime}">0:32.40</strong>
                 <span class="parent-record-pb-empty" th:unless="${mainRecords.personalBestMs != null}"
                       th:text="#{parentRecord.pb.empty}">아직 기록이 없습니다.</span>
             </section>
@@ -79,11 +102,16 @@
                 <h2 id="parent-record-main-history-heading" th:text="#{parentRecord.history.heading}">전체 기록 이력</h2>
                 <p class="parent-record-empty" th:if="${mainRecords.history.empty}"
                    th:text="#{parentRecord.history.empty}">표시할 기록이 없습니다.</p>
-                <table class="parent-record-table" th:unless="${mainRecords.history.empty}">
+                <table class="parent-record-table parent-record-main-history" th:unless="${mainRecords.history.empty}">
                     <caption class="visually-hidden" th:text="#{parentRecord.history.heading}">전체 기록 이력</caption>
-                    <thead><tr><th scope="col" th:text="#{swim.field.measuredOn}">측정일</th><th scope="col" th:text="#{swim.field.time}">기록</th></tr></thead>
-                    <tbody><tr th:each="entry : ${mainRecords.history}">
-                        <td><time th:datetime="${entry.measuredOn}" th:text="${entry.measuredOn}">2026-09-01</time></td>
+                    <thead class="visually-hidden"><tr><th scope="col" th:text="#{swim.field.measuredOn}">측정일</th><th scope="col" th:text="#{swim.field.time}">기록</th></tr></thead>
+                    <tbody><tr th:each="entry : ${mainRecords.history}"
+                               th:classappend="${entry.measuredOn == selectedMeasurementDate} ? 'is-selected' : ''">
+                        <td>
+                            <time th:datetime="${entry.measuredOn}" th:text="${entry.measuredOn}">2026-09-01</time>
+                            <span class="selected-record-label" th:if="${entry.measuredOn == selectedMeasurementDate}"
+                                  th:text="#{parentRecord.history.selected}">선택한 기록</span>
+                        </td>
                         <td class="parent-record-time" th:text="${mainTimes[entry.elapsedMs]}">0:32.40</td>
                     </tr></tbody>
                 </table>

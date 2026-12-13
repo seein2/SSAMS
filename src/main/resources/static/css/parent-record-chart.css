@@ -2,6 +2,21 @@
     margin: 24px 0 0;
 }
 
+.record-difference {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    color: var(--app-muted);
+    font-size: var(--font-size-label);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.record-difference.is-faster { color: #1d4ed8; }
+:root[data-theme="dark"] .record-difference.is-faster { color: #93c5fd; }
+.record-difference.is-slower { color: var(--app-danger); }
+
 .parent-record-chart {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);

@@ -199,7 +199,7 @@ class SwimRecordVolumeIntegrationTest {
                 selectedParentId, childId, FREESTYLE, 50, lastPage);
         reportDuration("findMain.last", started, last.graph().size() + last.history().getNumberOfElements());
 
-        // then: 다른 학생과 종목은 섞이지 않고 그래프는 3개월, 이력은 페이지당 최대 25행이며 연간 PB를 유지
+        // then: 그래프와 이력은 선택 종목만 담고, 최근 등록은 페이지마다 한 번 조회해 최대 두 건을 표시
         assertThat(first.dashboard().selectableChildren()).singleElement()
                 .satisfies(child -> assertThat(child.childId()).isEqualTo(childId));
         assertThat(first.graph()).hasSize(graphDays).hasSizeLessThanOrEqualTo(94)
@@ -221,7 +221,9 @@ class SwimRecordVolumeIntegrationTest {
         assertThat(last.history().getContent()).extracting(SwimRecordGraphService.MainEntry::measuredOn)
                 .isSortedAccordingTo(java.util.Comparator.reverseOrder())
                 .startsWith(TODAY.minusDays((long) lastPage * PAGE_SIZE)).endsWith(TODAY.minusDays(DAYS - 1));
-        assertThat(statistics.getPrepareStatementCount()).isPositive().isLessThanOrEqualTo(14);
+        assertThat(first.registrations()).hasSizeLessThanOrEqualTo(2);
+        assertThat(last.registrations()).hasSizeLessThanOrEqualTo(2);
+        assertThat(statistics.getPrepareStatementCount()).isPositive().isLessThanOrEqualTo(16);
         assertThat(statistics.getEntityStatistics(SwimRecord.class.getName()).getLoadCount())
                 .isLessThanOrEqualTo(2L * graphDays + 2L * PAGE_SIZE);
     }

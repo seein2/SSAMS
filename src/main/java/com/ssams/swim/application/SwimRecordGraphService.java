@@ -28,10 +28,17 @@ public class SwimRecordGraphService {
     }
 
     public RecentGraph findRecent(long childId, SwimStroke stroke, int distanceM) {
+        return findRecent(childId, stroke, distanceM, today());
+    }
+
+    LocalDate today() {
+        return LocalDate.now(clock.withZone(BUSINESS_ZONE));
+    }
+
+    RecentGraph findRecent(long childId, SwimStroke stroke, int distanceM, LocalDate today) {
         if (stroke == null || !SwimRecord.supportsDistance(distanceM)) {
             throw new SwimRecordValidationException(INVALID_INPUT);
         }
-        LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
         LocalDate from = today.minusMonths(3);
         List<MainEntry> entries = records.findChildGraph(childId, stroke, distanceM, from, today).stream()
                 .map(MainEntry::from)

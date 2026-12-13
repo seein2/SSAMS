@@ -13,6 +13,7 @@ import com.ssams.auth.web.SafeAuthenticationFailureHandler;
 import com.ssams.child.application.ChildDashboardNotFoundException;
 import com.ssams.child.application.MyChildSummary;
 import com.ssams.child.application.ParentChildDashboard;
+import com.ssams.child.application.ParentChildDashboardService;
 import com.ssams.child.application.UnavailableParentAccountException;
 import com.ssams.child.domain.SwimLevel;
 import com.ssams.global.i18n.LanguageSession;
@@ -76,7 +77,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-@WebMvcTest(ParentRecordController.class)
+@WebMvcTest(value = ParentRecordController.class, properties = "ssams.parent-record.interval-visible=true")
 @Import({SecurityConfig.class, RoleBasedAuthenticationSuccessHandler.class,
         SafeAccessDeniedHandler.class, SafeAuthenticationEntryPoint.class,
         SafeAuthenticationFailureHandler.class, SafeHtmlNotFoundForwarder.class, LocalizedMessages.class})
@@ -102,6 +103,9 @@ class ParentRecordWebIntegrationTest {
 
     @MockitoBean
     ParentRecordService records;
+
+    @MockitoBean
+    ParentChildDashboardService dashboards;
 
     @MockitoBean
     AppUserRepository appUserRepository;
@@ -176,7 +180,7 @@ class ParentRecordWebIntegrationTest {
                 .doesNotContain(TODAY.minusDays(1).toString(), "1:05.01");
         var sourcePoints = new ArrayList<>(graph.points());
         var copiedGraph = new SwimRecordGraph(sourcePoints, graph.line(), graph.upperTime(), graph.middleTime(),
-                graph.lowerTime(), graph.firstDate(), graph.lastDate());
+                graph.lowerTime(), graph.firstDate(), graph.lastDate(), graph.markedDate());
         sourcePoints.clear();
         assertThat(copiedGraph.points()).hasSize(2);
         assertThatThrownBy(copiedGraph.points()::clear).isInstanceOf(UnsupportedOperationException.class);
@@ -275,8 +279,8 @@ class ParentRecordWebIntegrationTest {
         List<MainEntry> content = Collections.nCopies(25, new MainEntry(TODAY, 91_020));
         when(records.findMain(PARENT_ID, CHILD_ID, SwimStroke.IM, 100, 1)).thenReturn(
                 new MainRecords(dashboard("가은"), TODAY, TODAY.minusMonths(3), SwimStroke.IM, 100,
-                        91_020, List.of(new MainEntry(TODAY, 91_020)),
-                        new PageImpl<>(content, PageRequest.of(1, 25), 60)));
+                        91_020, TODAY, List.of(new MainEntry(TODAY, 91_020)),
+                        new PageImpl<>(content, PageRequest.of(1, 25), 60), List.of(), null));
 
         // when: 개인혼영의 두 번째 이력 페이지를 조회
         String html = mvc.perform(get(PATH).queryParam("stroke", "IM").queryParam("distanceM", "100")
@@ -302,7 +306,7 @@ class ParentRecordWebIntegrationTest {
         // given: 레코드 삭제로 인해 비어 버린 두 번째 이력 페이지
         when(records.findMain(anyLong(), anyLong(), any(), anyInt(), anyInt())).thenReturn(
                 new MainRecords(dashboard("가은"), TODAY, TODAY.minusMonths(3), SwimStroke.BACKSTROKE, 100,
-                        null, List.of(), new PageImpl<>(List.of(), PageRequest.of(1, 25), 0)));
+                        null, null, List.of(), new PageImpl<>(List.of(), PageRequest.of(1, 25), 0), List.of(), null));
         when(records.findIntervals(anyLong(), anyLong(), anyInt())).thenReturn(new IntervalRecords(
                 dashboard("가은"), new PageImpl<>(List.of(), PageRequest.of(1, 25), 0)));
 
@@ -369,7 +373,8 @@ class ParentRecordWebIntegrationTest {
         // given: 최근 3개월 이전에만 존재하는 메인 기록
         when(records.findMain(anyLong(), anyLong(), any(), anyInt(), anyInt())).thenReturn(
                 new MainRecords(dashboard("가은"), TODAY, TODAY.minusMonths(3), SwimStroke.FREESTYLE, 50,
-                        62_500, List.of(), new PageImpl<>(List.of(new MainEntry(TODAY.minusMonths(4), 62_500)))));
+                        62_500, TODAY.minusMonths(4), List.of(),
+                        new PageImpl<>(List.of(new MainEntry(TODAY.minusMonths(4), 62_500))), List.of(), null));
 
         // when: 메인 기록 화면을 조회
         // then: 기간 내 그래프만 비우고 과거 PB 및 전체 이력을 표시함
@@ -479,9 +484,9 @@ class ParentRecordWebIntegrationTest {
     void historyUsesNewestFirstOrder() throws Exception {
         // given: 서비스가 최신 측정일부터 반환한 세 건의 이력
         when(records.findMain(anyLong(), anyLong(), any(), anyInt(), anyInt())).thenReturn(new MainRecords(
-                dashboard("가은"), TODAY, TODAY.minusMonths(3), SwimStroke.FREESTYLE, 50, 62_000,
+                dashboard("가은"), TODAY, TODAY.minusMonths(3), SwimStroke.FREESTYLE, 50, 62_000, TODAY,
                 List.of(), new PageImpl<>(List.of(new MainEntry(TODAY, 62_000),
-                new MainEntry(TODAY.minusDays(1), 63_000), new MainEntry(TODAY.minusDays(2), 64_000)))));
+                new MainEntry(TODAY.minusDays(1), 63_000), new MainEntry(TODAY.minusDays(2), 64_000))), List.of(), null));
 
         // when: 전체 기록 이력을 렌더링
         // then: 날짜별 최신순과 각 기록의 소수 두 자리를 유지함
@@ -516,6 +521,7 @@ class ParentRecordWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("lang=\"en\"")))
                 .andExpect(content().string(containsString("Freestyle 50m Personal Best (PB)")))
+                .andExpect(content().string(containsString("Achieved on Sep 3, 2026")))
                 .andExpect(content().string(containsString("IM (Individual medley)")))
                 .andExpect(content().string(containsString(
                         "Exact values are available in the full record history below.")))
@@ -579,6 +585,6 @@ class ParentRecordWebIntegrationTest {
     private static MainRecords main(List<MainEntry> graph, Integer personalBest) {
         List<MainEntry> newestFirst = graph.reversed();
         return new MainRecords(dashboard("가은"), TODAY, TODAY.minusMonths(3), SwimStroke.FREESTYLE, 50,
-                personalBest, graph, new PageImpl<>(newestFirst));
+                personalBest, personalBest == null ? null : TODAY, graph, new PageImpl<>(newestFirst), List.of(), null);
     }
 }
