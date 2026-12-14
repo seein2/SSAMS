@@ -134,7 +134,7 @@ class PageViewReportIntegrationTest {
         );
         assertThat(report.parents().getLast().screens()).isEmpty();
         assertThat(result.getResponse().getContentAsString())
-                .contains("선택일 방문 계정 수", "4/6", "홈 2회", "기록 1회", "마이페이지 1회", "조회 없음")
+                .contains("선택일 방문 계정 수", "<strong>4</strong> / <span>6</span>", "홈 2회", "기록 1회", "마이페이지 1회", "조회 없음")
                 .doesNotContain("parent_home", "parent_records", "parent_settings", "공지 상세", "다음 날 등록 학부모");
     }
 
@@ -174,7 +174,7 @@ class PageViewReportIntegrationTest {
         response.andExpect(status().isOk())
                 .andExpect(model().attribute("selectedDate", LocalDate.parse("2026-12-07")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("오늘 방문 계정 수")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("0/7")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("<strong>0</strong> / <span>7</span>")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("src=\"/js/page-view-report.js\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("다음 날 등록 학부모")));
     }
