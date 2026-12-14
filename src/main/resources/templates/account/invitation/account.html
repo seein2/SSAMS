@@ -8,13 +8,17 @@
     <link rel="stylesheet" th:href="@{/css/auth-app.css}">
     <script defer th:src="@{/js/form-submission.js}"></script>
     <script defer th:src="@{/js/password-confirmation.js}"></script>
+    <script defer th:src="@{/js/password-visibility.js}"></script>
 </head>
 <body class="public-layout auth-app-page auth-invitation-account-page">
-<div th:replace="~{fragments/app-header :: appHeader('/invitations/complete/account', false, '', null)}"></div>
-<main class="page-shell auth-page-shell">
+<div th:replace="~{fragments/app-header :: publicHeader('/invitations/complete/account')}"></div>
+<main class="page-shell auth-page-shell" th:attr="data-show-password=#{password.show}">
     <section class="card auth-card auth-surface" aria-labelledby="auth-page-title">
-        <h1 id="auth-page-title" th:text="#{invitation.account.heading}">로그인 정보 설정</h1>
-        <div th:replace="~{fragments/language-switcher :: languageSwitcher('/invitations/complete/account', false)}"></div>
+        <ol th:replace="~{account/invitation/complete :: steps(2)}"></ol>
+        <div class="auth-heading">
+            <button class="auth-back" type="submit" form="restart" th:attr="aria-label=#{invitation.account.restart}"></button>
+            <h1 id="auth-page-title" th:text="#{invitation.account.heading}">회원가입</h1>
+        </div>
 
         <div id="invitationAccountError" th:if="${invitationError}" class="alert error" role="alert"
              th:text="${invitationError}"></div>
@@ -50,20 +54,17 @@
             </th:block>
 
             <button class="button primary full" type="submit"
-                    th:text="#{invitation.account.submit}">계정 설정 완료</button>
+                    th:text="#{invitation.account.submit}">계정 만들기</button>
         </form>
         <p id="invitation-account-submit-status" class="field-help submit-status" role="status"
            aria-live="polite" aria-atomic="true" data-submit-status
            data-message="처리 중입니다. 잠시만 기다려 주세요."
            th:attr="data-message=#{common.submitting}"></p>
 
-        <div class="actions">
-            <form th:action="@{/invitations/complete/restart}" method="post">
-                <button class="button secondary" type="submit"
-                        th:text="#{invitation.account.restart}">다른 초대 코드 입력</button>
-            </form>
-        </div>
     </section>
+    <form id="restart" th:action="@{/invitations/complete/restart}" method="post">
+        <button type="submit" th:text="#{invitation.account.restart}">다른 초대 코드 입력</button>
+    </form>
 </main>
 </body>
 </html>

@@ -507,10 +507,9 @@ class AuthenticationIntegrationTest {
 			.andExpect(status().isOk())
 			.andReturn();
 
-		// then: 초대 화면으로 이동할 수 있고 언어 선택은 로그인 제목 아래에 표시됨
+		// then: 초대 화면으로 이동할 수 있고 헤더에서 언어를 선택할 수 있음
 		String html = result.getResponse().getContentAsString();
-		assertThat(html.substring(0, html.indexOf("</header>"))).doesNotContain("language-switcher");
-		assertThat(html.substring(html.indexOf("id=\"auth-page-title\""), html.indexOf("action=\"/login\"")))
+		assertThat(html.substring(0, html.indexOf("</header>")))
 			.contains("class=\"language-switcher\"", ">KO</button>", ">EN</button>");
 		assertThat(html)
 			.contains(

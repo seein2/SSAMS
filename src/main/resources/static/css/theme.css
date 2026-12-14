@@ -41,7 +41,7 @@
     --focus-ring-color: #a1eee4;
 }
 
-:root[data-theme="dark"] :is(.admin-app-page, .parent-app-page) {
+:root[data-theme="dark"] :is(.admin-app-page, .parent-app-page, .auth-app-page, .report-page) {
     --app-primary: #7dd3fc;
     --app-primary-strong: #bae6fd;
     --app-primary-soft: #203b4c;

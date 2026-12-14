@@ -101,7 +101,7 @@ class LanguagePreferenceWebIntegrationTest {
                 session,
                 "/invitations/complete",
                 "en",
-                "First, verify the invitation code you received."
+                "Enter the invitation code you received from the pool."
         );
     }
 

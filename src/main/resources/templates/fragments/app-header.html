@@ -2,19 +2,30 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <body>
+<a th:fragment="siteLogo" class="site-logo" th:href="@{/}"
+   th:attr="aria-label=#{common.logoHome}"
+   data-i18n-ko="홈으로 이동" data-i18n-en="Go to the home"
+   data-i18n-attribute="aria-label">
+    <img class="site-logo-image site-logo-light"
+         th:src="@{/images/gu-logo.png}"
+         alt="GU grow up" width="1448" height="1086">
+    <img class="site-logo-image site-logo-dark"
+         th:src="@{/images/gu-logo-dark.png}"
+         alt="GU grow up" width="1448" height="1086">
+</a>
+
+<header class="site-header" th:fragment="publicHeader(returnTo)">
+    <div class="site-header-inner">
+        <a th:replace="~{fragments/app-header :: siteLogo}"></a>
+        <div th:if="${returnTo != null}" class="site-header-actions">
+            <div th:replace="~{fragments/language-switcher :: languageSwitcher(${returnTo}, false)}"></div>
+        </div>
+    </div>
+</header>
+
 <header class="site-header" th:fragment="appHeader(languageReturnTo, inPlace, activeNav, parentHomePath)">
     <div class="site-header-inner">
-        <a class="site-logo" th:href="@{/}"
-           th:attr="aria-label=#{common.logoHome}"
-           data-i18n-ko="홈으로 이동" data-i18n-en="Go to the home"
-           data-i18n-attribute="aria-label">
-            <img class="site-logo-image site-logo-light"
-                 th:src="@{/images/gu-logo.png}"
-                 alt="GU grow up" width="1448" height="1086">
-            <img class="site-logo-image site-logo-dark"
-                 th:src="@{/images/gu-logo-dark.png}"
-                 alt="GU grow up" width="1448" height="1086">
-        </a>
+        <a th:replace="~{fragments/app-header :: siteLogo}"></a>
 
         <nav class="app-navigation" sec:authorize="isAuthenticated()"
              th:with="coachNavigation=${#authorization.expression('hasRole(''COACH'')')}"

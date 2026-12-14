@@ -182,9 +182,9 @@ class InvitationWebIntegrationTest {
                 .andExpect(view().name("account/invitation/complete"))
                 .andReturn();
 
-        // then: 언어 선택은 제목과 입력 폼 사이에 있고 입력 오류는 보조 기술에 알림
+        // then: 언어 선택은 헤더에 있고 입력 오류는 보조 기술에 알림
         String html = result.getResponse().getContentAsString();
-        assertThat(html.substring(html.indexOf("id=\"auth-page-title\""), html.indexOf("action=\"" + VERIFY_PATH + "\"")))
+        assertThat(html.substring(0, html.indexOf("</header>")))
                 .contains("class=\"language-switcher\"", "name=\"returnTo\" value=\"" + COMPLETION_PATH + "\"");
         assertThat(html)
                 .contains(
@@ -383,7 +383,7 @@ class InvitationWebIntegrationTest {
 
         // then: 각 입력은 해당 오류 영역을 참조하고 중복 길이 문구 없이 오류 상태를 보조 기술에 알림
         String html = result.getResponse().getContentAsString();
-        assertThat(html.substring(html.indexOf("id=\"auth-page-title\""), html.indexOf("action=\"" + ACCOUNT_PATH + "\"")))
+        assertThat(html.substring(0, html.indexOf("</header>")))
                 .contains("class=\"language-switcher\"", "name=\"returnTo\" value=\"" + ACCOUNT_PATH + "\"");
         assertThat(html).contains(
                 "href=\"/css/auth-app.css\"",
@@ -715,7 +715,7 @@ class InvitationWebIntegrationTest {
         mockMvc.perform(get(ACCOUNT_PATH).session(flow.session()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("<html lang=\"en\"")))
-                .andExpect(content().string(containsString("Set up login details")))
+                .andExpect(content().string(containsString("Create account")))
                 .andExpect(content().string(not(containsString(issued.getInvitationCode()))))
                 .andExpect(content().string(not(containsString(tokenHash))));
 
