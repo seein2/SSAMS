@@ -29,7 +29,7 @@
         </form>
         <p class="swim-panel session-history-empty" th:if="${sessionHistory.empty}">저장된 세션 결과가 없습니다.</p>
         <ul class="swim-history" th:unless="${sessionHistory.empty}" aria-label="인터벌 세션 목록">
-            <li class="swim-panel session-history-row" th:each="result : ${sessionHistory.content}">
+            <li class="session-history-row" th:each="result : ${sessionHistory.content}">
                 <div>
                     <strong><time th:datetime="${result.performedOn}" th:text="${#temporals.format(result.performedOn, 'yyyy.MM.dd')}">2026.09.12</time>
                         <span th:text="${' · 세션 #' + result.id}"> · 세션 #1</span></strong>

@@ -19,9 +19,15 @@
                     <path d="m5 12 4 4L19 6"></path>
                 </svg>
             </span>
-            <h1 th:text="#{child.registered.heading}"
-                th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.heading']},
-                         data-i18n-en=${inPlaceMessagesEn['child.registered.heading']}">학생 등록이 완료되었습니다.</h1>
+            <div class="admin-title">
+                <a class="page-back" th:href="@{/admin/children}">
+                    <span class="visually-hidden" th:text="#{child.registered.manageChildren}"
+                          th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.manageChildren']}, data-i18n-en=${inPlaceMessagesEn['child.registered.manageChildren']}">학생 목록</span>
+                </a>
+                <h1 th:text="#{child.registered.heading}"
+                    th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.heading']},
+                             data-i18n-en=${inPlaceMessagesEn['child.registered.heading']}">학생 등록이 완료되었습니다.</h1>
+            </div>
             <p class="child-result-lead">
                 <strong th:text="${registrationResult.childName}"></strong><span
                     th:text="#{child.registered.childSuffix}"
@@ -62,10 +68,6 @@
                    th:text="#{child.registered.registerAnother}"
                    th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.registerAnother']},
                             data-i18n-en=${inPlaceMessagesEn['child.registered.registerAnother']}">다른 학생 등록</a>
-                <a class="button secondary" th:href="@{/admin/children}"
-                   th:text="#{child.registered.manageChildren}"
-                   th:attr="data-i18n-ko=${inPlaceMessagesKo['child.registered.manageChildren']},
-                            data-i18n-en=${inPlaceMessagesEn['child.registered.manageChildren']}">학생 관리로 돌아가기</a>
             </div>
         </div>
     </section>

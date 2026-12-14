@@ -1,7 +1,4 @@
 .admin-app-page {
-    /* 학생명·인원수는 일반 본문·라벨과 별도로 조정한다. */
-    --child-name-size: 0.95rem;
-    --child-count-size: 0.88rem;
     --swim-level-white: #ffffff;
     --swim-level-yellow: #f3c623;
     --swim-level-blue: #3478f6;
@@ -25,21 +22,41 @@
     stroke-width: 2;
 }
 
-.admin-app-page .child-management-search {
-    min-width: 0;
+.child-management-search {
     display: grid;
-    grid-template-columns: minmax(180px, 1fr) 112px 72px;
-    align-items: stretch;
-    gap: 8px;
-    margin-top: var(--space-section);
-    padding: 0;
-    border: 0;
-    background: transparent;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 8px;
+    margin-bottom: 12px;
 }
 
-.admin-app-page .child-management-search-field {
-    min-width: 0;
-    display: block;
+.child-status-options {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 8px;
+}
+
+.child-status-options span {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-target-size);
+    padding: 0 14px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-control);
+    color: var(--app-muted);
+    background: var(--app-surface);
+    font-size: var(--font-size-label);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.child-status-options input:checked + span {
+    color: var(--app-primary-strong);
+    background: var(--app-primary-soft);
+    border-color: var(--app-primary);
+}
+
+.child-status-options input:focus-visible + span {
+    outline: 3px solid var(--focus-ring-color);
 }
 
 .child-management-search-input {
@@ -81,133 +98,53 @@
     outline-offset: 2px;
 }
 
-.admin-app-page .child-management-search select {
-    min-width: 0;
-    height: var(--control-target-size);
-    min-height: var(--control-target-size);
-    padding: 8px 10px;
-}
-
-.admin-app-page .child-management-search-actions {
-    display: block;
-}
-
-.admin-app-page .child-management-search-actions .button {
-    width: 100%;
-    height: var(--control-target-size);
-    min-height: var(--control-target-size);
-    padding-inline: 10px;
-    white-space: nowrap;
-}
-
-.child-management-count {
-    margin: var(--space-section) 0 10px;
-    color: var(--admin-muted);
-    font-size: var(--child-count-size);
-}
-
-.admin-app-page .child-management-columns,
-.admin-app-page .child-management-link {
-    display: grid;
-    grid-template-columns: minmax(140px, 1.2fr) 90px 130px minmax(140px, 1fr) 24px;
-    align-items: center;
-    gap: 12px;
-}
-
-.admin-app-page .child-management-columns {
-    margin: 0;
-    padding: 11px 12px;
-    border: 1px solid var(--admin-border);
-    border-bottom: 0;
-    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
-    color: var(--admin-muted);
-    background: var(--admin-surface-soft);
-    font-size: var(--font-size-caption);
-    font-weight: 600;
-}
-
-.admin-app-page .child-management-list {
-    display: grid;
-    gap: 0;
+.child-management-list {
     margin: 0;
     padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--admin-border);
-    border-radius: 0 0 var(--radius-panel) var(--radius-panel);
-    background: var(--admin-surface);
     list-style: none;
 }
 
-.admin-app-page .child-management-item,
-.admin-app-page .child-management-item--inactive {
-    min-width: 0;
-    border-color: var(--admin-border);
-    background: var(--admin-surface);
+.child-management-list:has(li:not([hidden])) {
+    overflow: hidden;
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-panel);
 }
 
-.admin-app-page .child-management-item {
-    border-bottom: 1px solid var(--admin-border);
+.child-management-item:not([hidden]) ~ .child-management-item {
+    border-top: 1px solid var(--app-border);
 }
 
-.admin-app-page .child-management-item:last-child {
-    border-bottom: 0;
-}
-
-.admin-app-page .child-management-item:not(.child-management-item--inactive)
-    + .child-management-item--inactive {
-    border-top: 6px solid var(--admin-canvas);
-}
-
-.admin-app-page .child-management-link {
-    min-width: 0;
-    min-height: 54px;
-    padding: 10px 12px;
-    color: inherit;
+.child-management-link {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: baseline;
+    gap: 2px 9px;
+    padding: 9px 12px;
+    min-height: 64px;
     text-decoration: none;
-}
-
-.admin-app-page .child-management-item:hover,
-.admin-app-page .child-management-item--inactive:hover {
-    background: var(--admin-primary-soft);
-}
-
-.admin-app-page .child-management-link:focus-visible {
-    outline: 3px solid var(--focus-ring-color);
+    color: var(--app-text);
+    overflow-wrap: anywhere;
     outline-offset: -3px;
 }
 
-.admin-app-page .child-summary-name {
-    overflow: hidden;
-    color: var(--admin-text);
-    font-size: var(--child-name-size);
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.child-management-link:hover {
+    background: var(--app-primary-soft);
 }
 
-.admin-app-page .child-summary-status,
-.admin-app-page .child-summary-level,
-.admin-app-page .child-summary-parent {
+.child-summary-name {
     min-width: 0;
+    font-size: 1rem;
 }
 
-.child-summary-parent-compact {
-    display: none;
+.child-summary-parent {
+    grid-column: 1 / -1;
+    font-size: var(--font-size-caption);
+    color: var(--app-muted);
 }
 
-.admin-app-page .child-summary-level,
-.admin-app-page .child-summary-parent {
-    overflow: hidden;
-    color: var(--admin-muted);
-    font-size: var(--font-size-label);
-    font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.admin-app-page .child-management-item--inactive .child-summary-name,
-.admin-app-page .child-management-item--inactive .child-summary-level {
-    color: var(--admin-text);
+#lessons, #child-records-heading {
+    scroll-margin-top: calc(var(--site-header-height) + 16px);
 }
 
 .swim-level-indicator {
@@ -233,16 +170,6 @@
 .swim-level-indicator--RED::before { background: var(--swim-level-red); }
 .swim-level-indicator--BLACK::before { background: var(--swim-level-black); }
 .swim-level-indicator--UNASSESSED::before { background: var(--admin-inactive); }
-
-.child-summary-chevron {
-    width: 18px;
-    height: 18px;
-    fill: none;
-    stroke: var(--admin-muted);
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.8;
-}
 
 .child-registration-page-content {
     max-width: 980px;
@@ -391,7 +318,7 @@
 }
 
 .child-admin-panel h2 {
-    margin: 0 0 18px;
+    margin: 0 0 12px;
     color: var(--admin-text);
     font-size: var(--font-size-section-title);
     font-weight: 700;
@@ -401,8 +328,8 @@
 .child-detail-grid {
     display: grid;
     grid-template-columns: minmax(220px, 0.75fr) minmax(360px, 1.25fr);
-    gap: 16px;
-    margin-top: var(--space-section);
+    gap: 12px;
+    margin-top: 12px;
 }
 
 .child-fact-list {
@@ -488,14 +415,9 @@
 
 .child-record-filters .form-field {
     display: grid;
-    flex: 1 1 8rem;
+    flex: 1 1 6rem;
     min-width: 0;
     gap: 4px;
-}
-
-.child-record-period {
-    color: var(--admin-muted);
-    font-size: var(--font-size-label);
 }
 
 .child-lessons-heading h2,
@@ -870,12 +792,6 @@
 }
 
 @media (max-width: 900px) and (min-width: 768px) {
-    .admin-app-page .child-management-columns,
-    .admin-app-page .child-management-link {
-        grid-template-columns: minmax(120px, 1fr) 84px 110px minmax(120px, 1fr) 20px;
-        gap: 8px;
-    }
-
     .child-registration-student-fields,
     .child-registration-new-parent-fields {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -891,95 +807,12 @@
 }
 
 @media (max-width: 767px) {
-    .admin-app-page .child-management-search {
-        grid-template-columns: minmax(0, 1fr) 84px max-content;
-        gap: 6px;
-        margin-top: 18px;
-    }
-
-    .admin-app-page .child-management-search-actions {
-        min-width: 0;
-        grid-column: auto;
-    }
-
-    .admin-app-page .child-management-search input,
-    .admin-app-page .child-management-search select {
+    .admin-app-page .child-management-search input {
         font-size: 16px;
     }
 
-    .admin-app-page .child-management-search-input {
-        padding-inline: 9px;
-    }
-
-    .admin-app-page .child-management-search select,
-    .admin-app-page .child-management-search-actions .button {
-        padding-inline: 7px;
-    }
-
-    .child-management-count {
-        margin-top: 20px;
-    }
-
-    .admin-app-page .child-management-columns {
-        display: none;
-    }
-
-    .admin-app-page .child-management-list {
-        border-radius: var(--radius-panel);
-    }
-
-    .admin-app-page .child-management-link {
-        min-height: 64px;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-            "name status"
-            "parent status";
-        align-items: center;
-        gap: 3px 12px;
-        padding: 10px 12px;
-    }
-
-    .admin-app-page .child-summary-name {
-        grid-area: name;
-    }
-
-    .admin-app-page .child-summary-status {
-        grid-area: status;
-        align-self: center;
-    }
-
-    .admin-app-page .child-summary-parent {
-        grid-area: parent;
-        display: flex;
-        min-width: 0;
-        font-size: var(--font-size-caption);
-    }
-
-    .admin-app-page .child-summary-parent .visually-hidden {
-        position: absolute;
-    }
-
-    .admin-app-page .child-summary-parent-compact {
-        display: inline;
-        flex: 0 0 auto;
-        white-space: nowrap;
-    }
-
-    .admin-app-page .child-summary-parent-compact::after {
-        content: ": ";
-    }
-
-    .admin-app-page .child-summary-parent > span:last-child {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .admin-app-page .child-summary-level,
-    .admin-app-page .child-summary-chevron {
-        display: none;
+    .child-detail-records {
+        grid-row: 2;
     }
 
     .child-registration-form {
@@ -1050,6 +883,8 @@
 }
 
 @media (max-width: 480px) {
+    .child-record-filters select { padding-inline: 6px; }
+
     .child-record-filters .button {
         flex-basis: 100%;
     }

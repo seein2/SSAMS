@@ -25,9 +25,21 @@
     let lockedTimeWasDisabled = false;
 
     const synchronize = () => {
-        dirty = form.dataset.submitFailed === 'true' || (batch
-            ? rows.some(row => row.querySelector('[data-record-time]').value !== (row.dataset.initialTime || ''))
-            : editInputs.some((input, index) => input.value !== editInitial[index]));
+        if (!batch) {
+            dirty = form.dataset.submitFailed === 'true'
+                || editInputs.some((input, index) => input.value !== editInitial[index]);
+            return;
+        }
+        let changed = 0;
+        rows.forEach(row => {
+            const modified = row.querySelector('[data-record-time]').value !== (row.dataset.initialTime || '');
+            row.classList.toggle('is-changed', modified);
+            if (modified) changed++;
+        });
+        dirty = changed > 0 || form.dataset.submitFailed === 'true';
+        const count = form.querySelector('[data-changed-count]');
+        if (count) count.textContent = count.dataset.changedCount.replace('{0}', String(changed));
+        updateSaveButton();
     };
 
     const filterStudents = () => {
@@ -50,6 +62,11 @@
         return Boolean(recordId?.value && version?.value);
     };
 
+    const updateSaveButton = () => {
+        const save = batch?.querySelector('[data-record-submit]');
+        if (save) save.disabled = !dirty || inlineRow !== null || loading || submitting;
+    };
+
     const updateControls = () => {
         const pending = inlineRow !== null;
         form.inert = loading;
@@ -67,6 +84,7 @@
             if (pending || submitting || loading) button.setAttribute('aria-disabled', 'true');
             else button.removeAttribute('aria-disabled');
         });
+        updateSaveButton();
         filterInputs.forEach(input => {
             input.disabled = pending || submitting;
         });
@@ -296,6 +314,21 @@
         }
     };
 
+    formContainer.addEventListener('focusin', event => {
+        if (!batch || !event.target.matches('[data-record-time]')) return;
+        const bar = batch.querySelector('.swim-save-bar');
+        if (bar && event.target.getBoundingClientRect().bottom > bar.getBoundingClientRect().top) {
+            event.target.scrollIntoView({block: 'center'});
+        }
+    });
+    formContainer.addEventListener('keydown', event => {
+        if (!batch || event.key !== 'Enter' || event.isComposing || !event.target.matches('[data-record-time]')) return;
+        event.preventDefault();
+        const current = event.target.closest('[data-record-row]');
+        const next = rows.slice(rows.indexOf(current) + 1)
+            .find(row => !row.hidden && row.querySelector('[data-record-time]:enabled'));
+        next?.querySelector('[data-record-time]').focus();
+    });
     formContainer.addEventListener('input', synchronize);
     formContainer.addEventListener('change', synchronize);
     formContainer.addEventListener('submit', event => {

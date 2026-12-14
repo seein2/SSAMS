@@ -187,8 +187,8 @@ class AdminScheduleEventWebIntegrationTest {
                         "name=\"eventDates\" value=\"2026-09-15\""
                 )))
                 .andExpect(content().string(containsString("data-event-target-list")))
-                .andExpect(content().string(containsString("data-select-all-targets")))
-                .andExpect(content().string(containsString("data-clear-targets")))
+                .andExpect(content().string(containsString("data-target-search")))
+                .andExpect(content().string(containsString("target-selector.js")))
                 .andExpect(content().string(containsString("가람")))
                 .andExpect(content().string(containsString("하늘")))
                 .andExpect(content().string(org.hamcrest.Matchers.stringContainsInOrder(

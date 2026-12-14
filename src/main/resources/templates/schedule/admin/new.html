@@ -11,7 +11,12 @@
 <main class="page-shell">
     <section class="card form-card schedule-form-card schedule-page-content">
         <div class="admin-page-heading schedule-page-heading">
-            <h1 th:text="#{schedule.create.heading}">수업 추가</h1>
+            <div class="admin-title">
+                <a class="page-back" th:href="@{/admin/schedule/lessons}">
+                    <span class="visually-hidden" th:text="#{schedule.list.heading}"></span>
+                </a>
+                <h1 th:text="#{schedule.create.heading}">수업 추가</h1>
+            </div>
         </div>
 
         <form class="stack schedule-form" th:action="@{/admin/schedule/lessons}" method="post"
@@ -54,8 +59,6 @@
 
             <div class="admin-form-actions schedule-form-actions">
                 <button class="button primary" type="submit" th:text="#{schedule.create.submit}">수업 저장</button>
-                <a class="button secondary" th:href="@{/admin/schedule/lessons}"
-                   th:text="#{common.cancel}">취소</a>
             </div>
         </form>
         <p id="lesson-create-status" class="field-help submit-status" role="status"

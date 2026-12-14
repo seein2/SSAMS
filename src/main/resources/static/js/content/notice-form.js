@@ -143,37 +143,7 @@
     const targetCheckboxes = selector
         ? Array.from(selector.querySelectorAll('[data-notice-target-checkbox]'))
         : [];
-    const selectedCount = selector?.querySelector('[data-notice-selected-count]');
-    const selectAll = selector?.querySelector('[data-notice-select-all]');
-    const clearAll = selector?.querySelector('[data-notice-clear-all]');
-
-    const updateSelectedCount = () => {
-        if (selectedCount) {
-            selectedCount.textContent = String(
-                targetCheckboxes.filter((checkbox) => checkbox.checked).length
-            );
-        }
-    };
-
-    const targetsChanged = () => {
-        resetExpansionConfirmation();
-        updateSelectedCount();
-    };
-
-    targetCheckboxes.forEach((checkbox) => checkbox.addEventListener('change', targetsChanged));
-    selectAll?.addEventListener('click', () => {
-        targetCheckboxes.forEach((checkbox) => {
-            checkbox.checked = true;
-        });
-        targetsChanged();
-    });
-    clearAll?.addEventListener('click', () => {
-        targetCheckboxes.forEach((checkbox) => {
-            checkbox.checked = false;
-        });
-        targetsChanged();
-    });
-    updateSelectedCount();
+    targetCheckboxes.forEach((checkbox) => checkbox.addEventListener('change', resetExpansionConfirmation));
 
     const parseTargetIds = (value) => new Set(
         (value || '').split(',').map((id) => id.trim()).filter(Boolean)

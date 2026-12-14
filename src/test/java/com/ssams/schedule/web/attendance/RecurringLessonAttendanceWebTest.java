@@ -312,7 +312,7 @@ class RecurringLessonAttendanceWebTest {
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString())
                         .doesNotContain("같은 날짜 수업 목록"))
                 .andExpect(content().string(stringContainsInOrder(
-                        "data-attendance-student", "data-attendance-submit", "admin-page-actions", "홈으로 돌아가기"
+                        "page-back", ">홈</span>", "data-attendance-student", "data-attendance-submit"
                 )));
     }
 

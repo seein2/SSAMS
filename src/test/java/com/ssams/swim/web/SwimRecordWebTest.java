@@ -107,7 +107,7 @@ class SwimRecordWebTest {
                 .andExpect(status().isOk()).andExpect(view().name("swim/manage"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andExpect(content().string(containsString("<title>기록 관리</title>")))
-                .andExpect(content().string(containsString("<h1>기록 관리</h1>")))
+                .andExpect(content().string(containsString("<h1 class=\"visually-hidden\">기록 관리</h1>")))
                 .andExpect(content().string(containsString("value=\"IM\">IM(개인혼영)</option>")))
                 .andExpect(model().attribute("recordDistances", List.of(25, 50, 100, 200)))
                 .andExpect(content().string(not(containsString("메인 기록"))))
@@ -185,7 +185,7 @@ class SwimRecordWebTest {
                 // then: 간결해진 입력·저장 문구와 PB·영법을 영어로 표시하고 불필요한 안내는 생략
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("<title>Record management</title>")))
-                .andExpect(content().string(containsString("<h1>Record management</h1>")))
+                .andExpect(content().string(containsString("<h1 class=\"visually-hidden\">Record management</h1>")))
                 .andExpect(content().string(not(containsString("Main record"))))
                 .andExpect(content().string(containsString(">Record entry</h2>")))
                 .andExpect(content().string(containsString(">Save</button>")))
@@ -227,7 +227,7 @@ class SwimRecordWebTest {
     }
 
     @Test
-    void saveButtonStaysInsideRecordInputCardWithoutSeparateBar() throws Exception {
+    void recordInputCardShowsChangeCountAndSaveButtonAfterRoster() throws Exception {
         // given: 기록을 입력할 학생이 포함된 명단
 
         // when: 관리자가 기록 입력 화면을 조회
@@ -235,16 +235,15 @@ class SwimRecordWebTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        // then: 기록 입력 카드 안에서 별도 저장 바 없이 학생 명단 뒤에 폼의 마지막 자식인 저장 버튼을 표시
+        // then: 학생 명단 아래에 변경 인원과 저장 버튼을 함께 표시
         var card = Pattern.compile("(?s)<section\\b[^>]*aria-labelledby=\"swim-roster-heading\"[^>]*>(.*?)</section>")
                 .matcher(html);
         assertThat(card.find()).isTrue();
         assertThat(card.group(1)).contains(">기록 입력</h2>");
         var form = Pattern.compile("(?s)<form\\b[^>]*\\bdata-record-batch\\b[^>]*>(.*?)</form>").matcher(card.group(1));
         assertThat(form.find()).isTrue();
-        assertThat(form.group(1)).doesNotContain("swim-save-bar")
-                .containsPattern("(?s)</fieldset>\\s*</div>\\s*<button class=\"button primary swim-save-button\""
-                        + "[^>]*type=\"submit\"[^>]*data-record-submit[^>]*>저장</button>\\s*$");
+        assertThat(form.group(1)).containsSubsequence("</fieldset>", "swim-save-bar", "data-changed-count",
+                "data-record-submit", ">저장</button>");
     }
 
     @ParameterizedTest

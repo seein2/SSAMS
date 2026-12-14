@@ -10,7 +10,10 @@
 <main class="page-shell">
     <section class="card schedule-card schedule-page-content">
         <div class="admin-page-heading">
-            <div>
+            <div class="admin-title">
+                <a class="page-back" th:href="@{/admin/schedule}">
+                    <span class="visually-hidden" th:text="#{navigation.lessonManagement}"></span>
+                </a>
                 <h1 th:text="#{scheduleEvent.list.heading}">특별 일정 관리</h1>
             </div>
             <a class="button primary schedule-add-button" th:href="@{/admin/schedule/events/new}"
@@ -28,6 +31,7 @@
                     <a class="schedule-list-link"
                        th:href="@{/admin/schedule/events/{id}(id=${event.id})}">
                         <span class="schedule-list-title" th:text="${event.title}">수영 대회</span>
+                        <span class="dashboard-card-detail" aria-hidden="true"><span th:text="#{parent.dashboard.detail}">상세</span> ›</span>
                         <span class="schedule-list-meta">
                             <time th:datetime="${#temporals.format(event.eventDate, 'yyyy-MM-dd') + 'T' + #temporals.format(event.startTime, 'HH:mm')}"
                                   th:text="${#temporals.format(event.eventDate, 'yyyy-MM-dd') + ' · ' + #temporals.format(event.startTime, 'HH:mm')}">2026-09-30 · 17:00</time>
@@ -39,10 +43,6 @@
             </li>
         </ul>
 
-        <div class="admin-page-actions schedule-page-actions">
-            <a class="button secondary" th:href="@{/admin/schedule}"
-               th:text="#{scheduleEvent.backToCalendar}">일정 관리로 돌아가기</a>
-        </div>
     </section>
 </main>
 </body>

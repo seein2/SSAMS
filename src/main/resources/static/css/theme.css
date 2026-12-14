@@ -41,14 +41,13 @@
     --focus-ring-color: #a1eee4;
 }
 
-:root[data-theme="dark"] .parent-app-page {
+:root[data-theme="dark"] :is(.admin-app-page, .parent-app-page) {
     --app-primary: #7dd3fc;
     --app-primary-strong: #bae6fd;
     --app-primary-soft: #203b4c;
 }
 
 :root[data-theme="dark"] .admin-app-page {
-    --admin-control-hover-border: #76ded1;
     --admin-danger: #f0a5b2;
     --admin-danger-border: #91606e;
     --admin-danger-soft: #372633;
@@ -64,18 +63,11 @@
 }
 
 :root[data-theme="dark"] :is(.schedule-calendar-page, .admin-schedule-page) {
-    --schedule-calendar-lesson: #a3e6df;
-    --schedule-calendar-lesson-soft: #1b3a40;
     --schedule-calendar-event: #d4b8ff;
-    --schedule-calendar-event-soft: #332b4a;
     --schedule-calendar-closure: #efb1bd;
-    --schedule-calendar-closure-soft: #392c39;
-    --schedule-calendar-cancelled-soft: #253241;
     --schedule-calendar-sunday: #eda5b2;
     --schedule-calendar-saturday: #9ebce9;
     --schedule-calendar-closure-day-soft: #281f2b;
-    --schedule-calendar-dialog-shadow: rgba(0, 0, 0, 0.4);
-    --schedule-calendar-dialog-backdrop: rgba(3, 9, 16, 0.72);
 }
 
 :root[data-theme="dark"] :is(.card, .site-header, .app-navigation, .attendance-save-bar) {

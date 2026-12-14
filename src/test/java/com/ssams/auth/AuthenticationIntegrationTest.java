@@ -238,7 +238,7 @@ class AuthenticationIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("관리자 메뉴는 강사 경로 없이 관리자·학생 관리·일정 관리 순서를 사용한다")
+	@DisplayName("관리자 메뉴는 강사 경로 없이 홈·학생·일정 순서를 사용한다")
 	void adminNavigationOmitsCoachAndUsesRequestedLabelsAndOrder() throws Exception {
 		// given: 관리자 화면에 접근할 수 있는 ACTIVE 관리자 세션
 		String loginId = "navigation-admin";
@@ -255,7 +255,7 @@ class AuthenticationIntegrationTest {
 		int navigationEnd = html.indexOf("</nav>", navigationStart);
 		String navigationHtml = html.substring(navigationStart, navigationEnd);
 
-		// then: 강사 경로 없이 관리자·학생 관리·일정 관리 순서이고 통합 목록 링크를 사용함
+		// then: 강사 경로 없이 홈·학생·일정 순서이고 통합 목록 링크를 사용함
 		int adminIndex = navigationHtml.indexOf("app-navigation-icon--admin");
 		int coachIndex = navigationHtml.indexOf("app-navigation-icon--coach");
 		int childrenIndex = navigationHtml.indexOf("app-navigation-icon--children");
@@ -266,9 +266,9 @@ class AuthenticationIntegrationTest {
 		assertThat(lessonIndex).isGreaterThan(childrenIndex);
 		assertThat(navigationHtml)
 			.contains(
-					"data-i18n-ko=\"관리자\" data-i18n-en=\"Admin\"",
-					"data-i18n-ko=\"학생 관리\" data-i18n-en=\"Students\"",
-				"data-i18n-ko=\"일정 관리\" data-i18n-en=\"Schedule\"",
+					"data-i18n-ko=\"홈\" data-i18n-en=\"Home\"",
+					"data-i18n-ko=\"학생\" data-i18n-en=\"Students\"",
+				"data-i18n-ko=\"일정\" data-i18n-en=\"Schedule\"",
 				"href=\"/admin/children\"",
 				"href=\"/admin/schedule\""
 			)

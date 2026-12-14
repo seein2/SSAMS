@@ -164,15 +164,11 @@
                 <strong data-selected-target-count th:text="${activeSelectedTargetCount}">0</strong>
                 <span th:text="#{scheduleEvent.field.selectedCountSuffix}">명 선택</span>
             </span>
-            <span class="event-target-actions">
-                <button class="button secondary compact-button" type="button"
-                        data-select-all-targets
-                        th:text="#{scheduleEvent.field.selectAll}">전체 선택</button>
-                <button class="button secondary compact-button" type="button"
-                        data-clear-targets
-                        th:text="#{scheduleEvent.field.clearAll}">전체 해제</button>
-            </span>
+            <input type="search" data-target-search autocomplete="off" hidden
+                   th:placeholder="#{child.management.search.namePlaceholder}"
+                   th:attr="aria-label=#{child.management.search.name},data-remove=#{target.remove},data-empty=#{child.management.search.empty}">
         </div>
+        <script defer th:src="@{/js/admin/target-selector.js}"></script>
         <div class="event-target-list" data-event-target-list
              th:unless="${#lists.isEmpty(activeOptions)}">
             <label class="event-target-option" th:each="child : ${activeOptions}"

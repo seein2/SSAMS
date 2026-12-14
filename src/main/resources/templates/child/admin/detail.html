@@ -5,6 +5,7 @@
     <title th:text="#{child.management.detail.title}">학생 상세</title>
     <link rel="stylesheet" th:href="@{/css/admin-child.css}">
     <link rel="stylesheet" th:href="@{/css/parent-record-chart.css}">
+    <script defer th:src="@{/js/record-filters.js}"></script>
     <script defer th:src="@{/js/form-submission.js}"></script>
 </head>
 <body class="app-layout admin-app-page">
@@ -12,7 +13,15 @@
 <main class="page-shell">
     <section class="child-admin-content child-detail-page-content">
         <div class="admin-page-heading child-page-heading">
-            <h1 th:text="${child.name}">학생 이름</h1>
+            <div class="admin-title">
+                <a class="page-back" th:href="@{/admin/children}">
+                    <span class="visually-hidden" th:text="#{navigation.studentList}"></span>
+                </a>
+                <h1 th:text="${child.name}">학생 이름</h1>
+            </div>
+            <a class="button secondary"
+               th:href="@{/admin/children/{childId}/edit(childId=${child.id})}"
+               th:text="#{child.management.detail.edit}">학생 정보 수정</a>
         </div>
 
         <div class="alert success" role="status" th:if="${childManagementSuccess}"
@@ -69,7 +78,7 @@
 
             <section class="child-admin-panel child-detail-records" aria-labelledby="child-records-heading">
                 <h2 id="child-records-heading" th:text="#{parentRecord.graph.heading}">최근 3개월 기록 변화</h2>
-                <form class="child-record-filters" method="get"
+                <form class="child-record-filters" method="get" data-record-filters-auto-submit
                       th:action="@{/admin/children/{childId}(childId=${child.id})} + '#child-records-heading'">
                     <div class="form-field">
                         <label for="child-record-stroke" th:text="#{swim.field.stroke}">영법</label>
@@ -87,11 +96,11 @@
                     </div>
                     <button class="button primary" type="submit" th:text="#{parentRecord.filter.apply}">조회</button>
                 </form>
-                <p class="child-record-period" th:text="#{parentRecord.graph.period(${recentRecords.from}, ${recentRecords.through})}">조회 기간</p>
+                <p class="visually-hidden" th:text="#{parentRecord.graph.period(${recentRecords.from}, ${recentRecords.through})}">조회 기간</p>
                 <p class="empty-state compact-empty" th:if="${#lists.isEmpty(recordGraph.points)}"
                    th:text="#{parentRecord.graph.empty}">최근 3개월에 측정한 기록이 없습니다.</p>
                 <th:block th:replace="~{swim/fragments/record-chart :: chart(
-                        ${recordGraph}, 'child-record-graph', #{parent.dashboard.record.graphDescription}, 'yyyy-MM-dd')}"></th:block>
+                        ${recordGraph}, 'child-record-graph', #{parent.dashboard.record.graphDescription}, #{parentRecord.datePattern})}"></th:block>
             </section>
 
             <section id="lessons" class="child-admin-panel child-detail-lessons"
@@ -215,13 +224,6 @@
             </section>
         </div>
 
-        <div class="admin-page-actions child-page-actions">
-            <a class="button primary child-page-primary-action"
-               th:href="@{/admin/children/{childId}/edit(childId=${child.id})}"
-               th:text="#{child.management.detail.edit}">학생 정보 수정</a>
-            <a class="button secondary" th:href="@{/admin/children}"
-               th:text="#{child.management.backToList}">학생 관리로 돌아가기</a>
-        </div>
     </section>
 </main>
 </body>

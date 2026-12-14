@@ -99,7 +99,6 @@
 }
 
 .parent-record-filters .button { grid-column: 1 / -1; }
-.parent-record-filters .button[hidden] { display: none; }
 
 .parent-record-summary { margin: 0 0 12px; }
 

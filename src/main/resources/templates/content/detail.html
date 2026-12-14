@@ -18,7 +18,7 @@
         ${noticeReturnTo}, false, ${noticeActiveNav}, ${parentHomePath})}"></div>
 <main class="page-shell">
     <div class="app-page-content" th:with="parentView=${noticeActiveNav == 'parent-notices'}">
-        <a class="notice-reader-back" th:if="${parentView}" th:href="${noticeListPath}">
+        <a class="page-back" th:if="${parentView}" th:href="${noticeListPath}">
             <span aria-hidden="true">‹</span><span th:text="#{notice.backToList}">목록으로 돌아가기</span>
         </a>
         <article class="notice-reader-detail" th:classappend="${parentView} ? 'app-panel'">

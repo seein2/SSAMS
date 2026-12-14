@@ -21,10 +21,8 @@
 }
 
 .attendance-summary-lesson {
-    padding: 14px;
-    border: 1px solid var(--app-border);
-    border-radius: var(--radius-control);
-    background: var(--app-surface-soft);
+    padding-top: 14px;
+    border-top: 1px solid var(--app-border);
 }
 
 .attendance-summary-time {
@@ -45,7 +43,7 @@
     margin: 0;
     padding: 9px 7px;
     border-radius: 8px;
-    background: var(--app-surface);
+    background: var(--app-surface-soft);
     text-align: center;
 }
 

@@ -52,7 +52,8 @@
 .admin-schedule-page .schedule-list-link {
     min-width: 0;
     display: grid;
-    align-content: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
     gap: 5px;
     padding: 13px 14px;
     color: inherit;
@@ -74,6 +75,7 @@
 }
 
 .admin-schedule-page .schedule-list-meta {
+    grid-column: 1 / -1;
     min-width: 0;
     display: flex;
     flex-wrap: wrap;
@@ -412,15 +414,6 @@
     color: var(--admin-muted);
 }
 
-.admin-schedule-page .event-target-actions {
-    display: flex;
-    gap: 8px;
-}
-
-.admin-schedule-page .event-target-actions .button {
-    color: var(--admin-primary-strong);
-}
-
 .admin-schedule-page .event-dates-summary p {
     margin: 0;
 }
@@ -548,10 +541,6 @@
     .admin-schedule-page .event-target-toolbar {
         align-items: stretch;
         flex-direction: column;
-    }
-
-    .admin-schedule-page .event-target-actions .button {
-        flex: 1;
     }
 
     .admin-schedule-page .weekday-grid {
@@ -754,5 +743,109 @@
 @media (max-width: 390px) {
     .admin-schedule-page .calendar-closure-list > li > form.calendar-closure-edit-form {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.admin-calendar-toolbar {
+    margin: 16px 0;
+}
+
+.admin-calendar-agenda h2 {
+    font-size: var(--font-size-section-title);
+}
+
+.admin-calendar-primary-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.admin-calendar-heading:has(nav) {
+    margin-bottom: 14px;
+}
+
+.admin-calendar-filter.parent-calendar-legend {
+    gap: 6px;
+    padding: 4px 0;
+    flex-wrap: wrap;
+}
+
+.admin-calendar-filter button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 7px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    border: 0;
+    border-radius: 9px;
+    cursor: pointer;
+}
+
+.admin-calendar-filter button[aria-pressed="true"] {
+    color: var(--app-primary-strong);
+    background: var(--app-primary-soft);
+    font-weight: 700;
+}
+
+.admin-calendar-agenda {
+    scroll-margin-top: calc(var(--site-header-height) + 8px);
+    scroll-margin-bottom: calc(var(--mobile-navigation-height) + var(--mobile-navigation-bottom) + 12px);
+}
+
+.admin-calendar-agenda-list:has(.admin-calendar-entry:not([hidden])) + p,
+.admin-calendar-agenda-list:not(:has(.admin-calendar-entry:not([hidden]))) {
+    display: none;
+}
+
+.admin-calendar-entry-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    color: var(--app-text);
+    text-decoration: none;
+}
+
+.admin-calendar-entry-link:not([href]) .dashboard-card-detail {
+    display: none;
+}
+
+.admin-calendar-entry-link .dashboard-card-detail {
+    align-self: center;
+}
+
+.admin-calendar-entry-link .parent-schedule-entry-summary {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--font-size-body);
+    font-weight: 700;
+}
+
+.calendar-entry-state {
+    display: block;
+    color: var(--admin-warning);
+    font-size: var(--font-size-caption);
+}
+
+:is(.state-cancelled, .is-closure-excluded) time {
+    text-decoration: line-through;
+}
+
+@media (max-width: 767px) {
+    .admin-calendar-primary-actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1.3fr 1.1fr;
+        gap: 6px;
+    }
+
+    .admin-calendar-primary-actions .button {
+        min-width: 0;
+        padding-inline: 4px;
+        font-size: var(--font-size-caption);
+        text-align: center;
+        word-break: keep-all;
     }
 }

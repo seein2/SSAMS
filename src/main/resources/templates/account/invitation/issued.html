@@ -19,9 +19,19 @@
                     <path d="m5 12 4 4L19 6"></path>
                 </svg>
             </span>
-            <h1 th:text="#{invitation.issued.heading}"
-                th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.heading']},
-                         data-i18n-en=${inPlaceMessagesEn['invitation.issued.heading']}">초대 코드가 재발급되었습니다.</h1>
+            <div class="admin-title">
+                <a class="page-back" th:if="${returnChildId == null}" th:href="@{/admin}">
+                    <span class="visually-hidden" th:text="#{common.backToAdmin}"
+                          th:attr="data-i18n-ko=${inPlaceMessagesKo['common.backToAdmin']}, data-i18n-en=${inPlaceMessagesEn['common.backToAdmin']}">홈</span>
+                </a>
+                <a class="page-back" th:if="${returnChildId != null}" th:href="@{/admin/children/{childId}(childId=${returnChildId})}">
+                    <span class="visually-hidden" th:text="#{child.management.backToDetail}"
+                          th:attr="data-i18n-ko=${inPlaceMessagesKo['child.management.backToDetail']}, data-i18n-en=${inPlaceMessagesEn['child.management.backToDetail']}">학생 상세</span>
+                </a>
+                <h1 th:text="#{invitation.issued.heading}"
+                    th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.heading']},
+                             data-i18n-en=${inPlaceMessagesEn['invitation.issued.heading']}">초대 코드가 재발급되었습니다.</h1>
+            </div>
             <div class="child-result-body">
                 <div class="alert warning" role="alert" th:text="#{invitation.issued.warning}"
                      th:attr="data-i18n-ko=${inPlaceMessagesKo['invitation.issued.warning']},
@@ -30,17 +40,6 @@
                 </div>
                 <div th:replace="~{child/admin/fragments/invitation-secret :: panel(
                         ${issuedInvitation.invitationCode}, ${issuedInvitation.expiresAt})}"></div>
-            </div>
-            <div class="admin-page-actions child-result-actions">
-                <a class="button primary" th:if="${returnChildId != null}"
-                   th:href="@{/admin/children/{childId}(childId=${returnChildId})}"
-                   th:text="#{child.management.backToDetail}"
-                   th:attr="data-i18n-ko=${inPlaceMessagesKo['child.management.backToDetail']},
-                            data-i18n-en=${inPlaceMessagesEn['child.management.backToDetail']}">학생 상세로 돌아가기</a>
-                <a class="button primary" th:if="${returnChildId == null}"
-                   th:href="@{/admin}" th:text="#{common.backToAdmin}"
-                   th:attr="data-i18n-ko=${inPlaceMessagesKo['common.backToAdmin']},
-                            data-i18n-en=${inPlaceMessagesEn['common.backToAdmin']}">관리자 화면으로 돌아가기</a>
             </div>
         </div>
     </section>

@@ -15,7 +15,10 @@
 <main class="page-shell">
     <section class="schedule-page-content">
         <div class="admin-page-heading">
-            <div>
+            <div class="admin-title">
+                <a class="page-back" data-closure-back-link th:href="@{/admin/schedule(date=${closureMonth.focusDate})}">
+                    <span class="visually-hidden" th:text="#{navigation.lessonManagement}"></span>
+                </a>
                 <h1 th:text="#{scheduleCalendar.closure.heading}">휴관일 관리</h1>
             </div>
         </div>
@@ -127,11 +130,6 @@
                 </div>
             </li>
         </ul>
-        <div class="admin-page-actions">
-            <a class="button secondary" data-closure-back-link
-               th:href="@{/admin/schedule(date=${closureMonth.focusDate})}"
-               th:text="#{schedule.backToCalendar}">일정 관리로 돌아가기</a>
-        </div>
     </section>
 </main>
 </body>
