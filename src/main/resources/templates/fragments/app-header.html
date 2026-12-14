@@ -2,19 +2,30 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <body>
+<a th:fragment="siteLogo" class="site-logo" th:href="@{/}"
+   th:attr="aria-label=#{common.logoHome}"
+   data-i18n-ko="홈으로 이동" data-i18n-en="Go to the home"
+   data-i18n-attribute="aria-label">
+    <img class="site-logo-image site-logo-light"
+         th:src="@{/images/gu-logo.png}"
+         alt="GU grow up" width="1448" height="1086">
+    <img class="site-logo-image site-logo-dark"
+         th:src="@{/images/gu-logo-dark.png}"
+         alt="GU grow up" width="1448" height="1086">
+</a>
+
+<header class="site-header" th:fragment="publicHeader(returnTo)">
+    <div class="site-header-inner">
+        <a th:replace="~{fragments/app-header :: siteLogo}"></a>
+        <div th:if="${returnTo != null}" class="site-header-actions">
+            <div th:replace="~{fragments/language-switcher :: languageSwitcher(${returnTo}, false)}"></div>
+        </div>
+    </div>
+</header>
+
 <header class="site-header" th:fragment="appHeader(languageReturnTo, inPlace, activeNav, parentHomePath)">
     <div class="site-header-inner">
-        <a class="site-logo" th:href="@{/}"
-           th:attr="aria-label=#{common.logoHome}"
-           data-i18n-ko="홈으로 이동" data-i18n-en="Go to the home"
-           data-i18n-attribute="aria-label">
-            <img class="site-logo-image site-logo-light"
-                 th:src="@{/images/gu-logo.png}"
-                 alt="GU grow up" width="1448" height="1086">
-            <img class="site-logo-image site-logo-dark"
-                 th:src="@{/images/gu-logo-dark.png}"
-                 alt="GU grow up" width="1448" height="1086">
-        </a>
+        <a th:replace="~{fragments/app-header :: siteLogo}"></a>
 
         <nav class="app-navigation" sec:authorize="isAuthenticated()"
              th:with="coachNavigation=${#authorization.expression('hasRole(''COACH'')')}"
@@ -31,8 +42,8 @@
                     <rect x="3" y="14" width="7" height="7" rx="1"></rect>
                     <rect x="14" y="14" width="7" height="7" rx="1"></rect>
                 </svg>
-                <span class="app-navigation-label" data-i18n-ko="관리자" data-i18n-en="Admin"
-                      th:text="#{navigation.admin}">관리자</span>
+                <span class="app-navigation-label" data-i18n-ko="홈" data-i18n-en="Home"
+                      th:text="#{navigation.admin}">홈</span>
             </a>
             <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/children}"
                th:classappend="${activeNav == 'child-management'} ? 'is-active' : ''"
@@ -43,8 +54,8 @@
                     <path d="M3 21v-2a6 6 0 0 1 6-6h1"></path>
                     <path d="M16 8h5M16 12h5M14 16h7"></path>
                 </svg>
-                <span class="app-navigation-label" data-i18n-ko="학생 관리" data-i18n-en="Students"
-                      th:text="#{navigation.manageStudents}">학생 관리</span>
+                <span class="app-navigation-label" data-i18n-ko="학생" data-i18n-en="Students"
+                      th:text="#{navigation.manageStudents}">학생</span>
             </a>
             <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/schedule}"
                th:classappend="${activeNav == 'lesson-management'} ? 'is-active' : ''"
@@ -54,8 +65,8 @@
                     <rect x="3" y="5" width="18" height="16" rx="2"></rect>
                     <path d="M8 3v4M16 3v4M3 10h18M7 14h3M14 14h3M7 18h3"></path>
                 </svg>
-                <span class="app-navigation-label" data-i18n-ko="일정 관리" data-i18n-en="Schedule"
-                      th:text="#{navigation.lessonManagement}">일정 관리</span>
+                <span class="app-navigation-label" data-i18n-ko="일정" data-i18n-en="Schedule"
+                      th:text="#{navigation.lessonManagement}">일정</span>
             </a>
 
             <a sec:authorize="hasRole('ADMIN')" th:href="@{/records/main}"
@@ -65,8 +76,8 @@
                      focusable="false" viewBox="0 0 24 24">
                     <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>
                 </svg>
-                <span class="app-navigation-label" data-i18n-ko="기록 관리" data-i18n-en="Records"
-                      th:text="#{navigation.recordManagement}">기록 관리</span>
+                <span class="app-navigation-label" data-i18n-ko="기록" data-i18n-en="Records"
+                      th:text="#{navigation.recordManagement}">기록</span>
             </a>
             <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/notices}"
                th:classappend="${activeNav == 'notice-management'} ? 'is-active' : ''"
@@ -76,8 +87,8 @@
                     <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
                     <path d="M10 21h4"></path>
                 </svg>
-                <span class="app-navigation-label" data-i18n-ko="공지 관리" data-i18n-en="Notices"
-                      th:text="#{navigation.noticeManagement}">공지 관리</span>
+                <span class="app-navigation-label" data-i18n-ko="공지" data-i18n-en="Notices"
+                      th:text="#{navigation.noticeManagement}">공지</span>
             </a>
 
             <a sec:authorize="hasAnyRole('PARENT', 'COACH')"

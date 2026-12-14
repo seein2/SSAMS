@@ -14,7 +14,12 @@
 <main class="page-shell">
     <section class="card form-card schedule-form-card schedule-page-content">
         <div class="admin-page-heading schedule-page-heading">
-            <h1 th:text="#{scheduleEvent.create.heading}">특별 일정 추가</h1>
+            <div class="admin-title">
+                <a class="page-back" th:href="${scheduleEventCancelTo}">
+                    <span class="visually-hidden" th:text="#{navigation.back}"></span>
+                </a>
+                <h1 th:text="#{scheduleEvent.create.heading}">특별 일정 추가</h1>
+            </div>
         </div>
         <noscript>
             <p class="alert warning" th:text="#{scheduleEvent.javascriptRequired}">대상 범위를 변경하려면 JavaScript를 활성화해 주세요.</p>
@@ -29,9 +34,6 @@
             <div class="admin-form-actions schedule-form-actions">
                 <button class="button primary" type="submit"
                         th:text="#{scheduleEvent.create.submit}">특별 일정 저장</button>
-                <a class="button secondary"
-                   th:href="${scheduleEventCancelTo}"
-                   th:text="#{common.cancel}">취소</a>
             </div>
         </form>
         <p id="schedule-event-create-status" class="field-help submit-status" role="status"

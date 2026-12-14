@@ -121,14 +121,12 @@
                 <strong data-notice-selected-count th:text="${activeSelectedTargetCount}">0</strong>
                 <span th:text="#{notice.field.selectedCountSuffix}">명 선택</span>
             </span>
-            <span class="notice-target-actions">
-                <button class="button secondary compact-button" type="button"
-                        data-notice-select-all th:text="#{notice.field.selectAll}">전체 선택</button>
-                <button class="button secondary compact-button" type="button"
-                        data-notice-clear-all th:text="#{notice.field.clearAll}">전체 해제</button>
-            </span>
+            <input type="search" data-target-search autocomplete="off" hidden
+                   th:placeholder="#{child.management.search.namePlaceholder}"
+                   th:attr="aria-label=#{child.management.search.name},data-remove=#{target.remove},data-empty=#{child.management.search.empty}">
         </div>
 
+        <script defer th:src="@{/js/admin/target-selector.js}"></script>
         <div class="notice-target-list" data-notice-target-list
              th:unless="${#lists.isEmpty(activeOptions)}">
             <label class="notice-target-option" th:each="child : ${activeOptions}"

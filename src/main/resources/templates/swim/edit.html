@@ -13,14 +13,19 @@
 <main class="page-shell">
     <section class="swim-content swim-edit-content">
         <nav th:replace="~{swim/navigation :: areas('records')}"></nav>
-        <header class="admin-page-heading swim-page-heading"><div><h1 th:text="#{swim.edit.title}">기록 수정</h1>
-            <p class="swim-student-name" th:text="${record.childName}">학생 이름</p></div>
-            <a class="button secondary" th:href="@{/records/main/history}" th:text="#{swim.history.link}">전체 기록 이력</a>
+        <header class="admin-page-heading swim-page-heading">
+            <div class="admin-title">
+                <a class="page-back" th:href="@{/records/main/history}">
+                    <span class="visually-hidden" th:text="#{swim.history.link}"></span>
+                </a>
+                <h1 th:text="#{swim.edit.title}">기록 수정</h1>
+            </div>
         </header>
         <p class="alert warning" th:if="${record.childStatus.name() == 'INACTIVE'}" th:text="#{swim.inactive.help}">비활성 학생입니다. 기존 기록의 수정과 삭제만 가능합니다.</p>
         <form class="swim-panel stack" th:action="@{/records/main/{id}/edit(id=${record.id})}"
               th:object="${recordEditForm}" method="post" novalidate autocomplete="off" data-submit-once data-record-edit
               th:attr="data-submit-failed=${#fields.hasAnyErrors()}">
+            <h2 class="swim-student-name" th:text="${record.childName}">학생 이름</h2>
             <input type="hidden" th:field="*{childId}">
             <input type="hidden" th:field="*{expectedVersion}">
             <div class="alert error" role="alert" tabindex="-1" th:if="${#fields.hasAnyErrors()}">
@@ -48,13 +53,11 @@
                                 aria-describedby=${#fields.hasErrors('time')} ? 'time-error' : null">
                 <p id="time-error" class="field-error" th:if="${#fields.hasErrors('time')}" th:errors="*{time}"></p></div>
             <div class="admin-form-actions swim-form-actions">
+                <a class="button danger" sec:authorize="hasRole('ADMIN')"
+                   th:href="@{/records/main/{id}/delete(id=${record.id})}" th:text="#{swim.delete.link}">기록 삭제</a>
                 <button class="button primary" type="submit" th:text="#{swim.edit.save}">변경 저장</button>
-                <a class="button secondary" th:href="@{/records/main/history}" th:text="#{common.cancel}">취소</a>
             </div>
         </form>
-        <div class="swim-delete-link" sec:authorize="hasRole('ADMIN')">
-            <a class="button danger" th:href="@{/records/main/{id}/delete(id=${record.id})}" th:text="#{swim.delete.link}">기록 삭제</a>
-        </div>
     </section>
 </main>
 </body>

@@ -9,7 +9,7 @@
 <div th:replace="~{fragments/app-header :: appHeader('/admin', false, 'admin-home', null)}"></div>
 <main class="page-shell">
     <section class="admin-dashboard-page">
-        <div class="admin-page-heading">
+        <div class="visually-hidden">
             <h1 th:text="#{admin.home.heading}">관리자</h1>
         </div>
 
@@ -31,8 +31,10 @@
                             </time>
                         </p>
                     </div>
-                    <a class="button secondary compact-button" th:href="@{/admin/schedule(date=${adminToday.date})}"
-                       th:text="#{admin.home.today.viewAll}">전체 일정 보기</a>
+                    <a class="dashboard-card-detail" th:href="@{/admin/schedule(date=${adminToday.date})}"
+                       th:attr="aria-label=#{admin.home.today.viewAll}">
+                        <span th:text="#{parent.dashboard.detail}">상세</span> <span aria-hidden="true">›</span>
+                    </a>
                 </div>
 
                 <p class="empty-state compact-empty" th:if="${#lists.isEmpty(adminToday.entries)}"
@@ -49,7 +51,7 @@
                             <span th:if="${entry.time == null}" aria-hidden="true">—</span>
                         </div>
                         <div class="admin-today-content">
-                            <span class="admin-today-kind"
+                            <span class="visually-hidden" th:unless="${entry.kind.name() == 'LESSON'}"
                                   th:text="#{scheduleCalendar.entry.kind.__${entry.kind}__}">수업</span>
                             <a class="admin-today-title" th:if="${entry.kind.name() == 'LESSON'}"
                                th:href="@{/admin/schedule/lessons/{id}(id=${entry.resourceId},date=${adminToday.date})} + '#lesson-occurrence'"

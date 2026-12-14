@@ -9,7 +9,12 @@
 <div th:replace="~{fragments/app-header :: appHeader('/admin/notices', false, 'notice-management', null)}"></div>
 <main class="page-shell">
     <section class="notice-page-content notice-stale-panel">
-        <h1 th:text="#{notice.images.uploadError.heading}">사진을 첨부하지 못했습니다</h1>
+        <div class="admin-title">
+            <a class="page-back" th:href="@{/admin/notices}">
+                <span class="visually-hidden" th:text="#{notice.backToList}">공지 목록</span>
+            </a>
+            <h1 th:text="#{notice.images.uploadError.heading}">사진을 첨부하지 못했습니다</h1>
+        </div>
         <p class="alert error" role="alert" th:if="${noticeUploadTooLarge}"
            th:text="#{validation.notice.images.invalid}">사진 첨부 용량을 확인해 주세요.</p>
         <p class="alert error" role="alert" th:unless="${noticeUploadTooLarge}"
@@ -18,8 +23,6 @@
         <div class="admin-page-actions">
             <a class="button primary" th:href="@{/admin/notices/new}"
                th:text="#{notice.list.add}">공지 게시</a>
-            <a class="button secondary" th:href="@{/admin/notices}"
-               th:text="#{notice.backToList}">공지 목록</a>
         </div>
     </section>
 </main>

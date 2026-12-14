@@ -10,7 +10,12 @@
 <main class="page-shell">
     <section class="swim-content swim-edit-content">
         <nav th:replace="~{swim/navigation :: areas('records')}"></nav>
-        <h1 th:text="#{swim.missing.title}">기록 변경 충돌</h1>
+        <div class="admin-title">
+            <a class="page-back" th:href="@{/records/main/history}">
+                <span class="visually-hidden" th:text="#{swim.history.link}">전체 기록 이력</span>
+            </a>
+            <h1 th:text="#{swim.missing.title}">기록 변경 충돌</h1>
+        </div>
         <div class="alert error" role="alert" tabindex="-1" th:text="#{swim.missing.help}">이미 삭제된 기록입니다. 입력한 내용은 유지됩니다. 전체 이력에서 최신 상태를 확인해 주세요.</div>
         <section class="swim-panel" th:object="${missingRecordForm}">
             <input type="hidden" th:field="*{childId}">
@@ -21,7 +26,6 @@
                 <div><dt th:text="#{swim.field.distance}">거리</dt><dd th:text="*{distanceM}"></dd></div>
                 <div><dt th:text="#{swim.field.time}">기록</dt><dd th:text="*{time}"></dd></div>
             </dl>
-            <a class="button secondary" th:href="@{/records/main/history}" th:text="#{swim.history.link}">전체 기록 이력</a>
         </section>
     </section>
 </main>

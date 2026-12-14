@@ -112,6 +112,13 @@ textarea {
     backdrop-filter: blur(14px);
 }
 
+:is(.auth-app-page, .report-page) .site-header {
+    border-bottom-color: var(--app-border);
+    background: var(--app-surface);
+    box-shadow: none;
+    backdrop-filter: none;
+}
+
 .site-header-inner {
     width: min(100%, 1200px);
     min-height: var(--site-header-height);
@@ -488,21 +495,6 @@ textarea:focus-visible {
     margin: 0;
 }
 
-.auth-alternative {
-    margin-top: 28px;
-    padding-top: 22px;
-    border-top: 1px solid var(--app-border);
-    text-align: center;
-}
-
-.auth-alternative p {
-    margin: 0 0 10px;
-}
-
-.auth-alternative .button.full {
-    margin-top: 0;
-}
-
 .button {
     display: inline-flex;
     min-width: var(--control-target-size);
@@ -830,8 +822,7 @@ textarea:focus-visible {
     --font-size-label: 0.88rem;
     --font-size-caption: 0.79rem;
     --control-compact-size: 38px;
-    --radius-panel: 12px;
-    --focus-ring-color: #1748a8;
+    --radius-panel: 16px;
     --site-header-height: 64px;
 }
 
@@ -935,7 +926,10 @@ textarea:focus-visible {
     min-width: 104px;
 }
 
-.parent-app-page {
+.admin-app-page,
+.parent-app-page,
+.auth-app-page,
+.report-page {
     color: var(--app-text);
     background: var(--app-canvas);
     --app-primary: #0e7490;
@@ -962,6 +956,17 @@ textarea:focus-visible {
     overflow-wrap: anywhere;
 }
 
+.page-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--control-target-size);
+    color: var(--app-primary-strong);
+    text-decoration: none;
+    font-size: var(--font-size-label);
+    font-weight: 700;
+}
+
 .dashboard-card-detail {
     min-height: var(--control-target-size);
     display: inline-flex;
@@ -974,6 +979,12 @@ textarea:focus-visible {
     font-weight: 700;
     text-decoration: none;
     white-space: nowrap;
+}
+
+:is(.child-management-link, .schedule-list-link, .admin-calendar-entry-link, .admin-today-header) .dashboard-card-detail {
+    min-height: 0;
+    align-self: start;
+    line-height: 1.65;
 }
 
 a:hover .dashboard-card-detail {

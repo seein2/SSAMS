@@ -12,7 +12,12 @@
     <section class="card schedule-card schedule-page-content">
         <div class="admin-page-heading">
             <div>
-                <h1 th:text="#{scheduleEvent.detail.heading}">특별 일정 상세</h1>
+                <div class="admin-title">
+                    <a class="page-back" th:href="@{/admin/schedule(date=${event.eventDate})}">
+                        <span class="visually-hidden" th:text="#{navigation.lessonManagement}"></span>
+                    </a>
+                    <h1 th:text="#{scheduleEvent.detail.heading}">특별 일정 상세</h1>
+                </div>
                 <p class="schedule-rule-title" th:text="${event.title}">수영 대회</p>
             </div>
             <span class="status-pill" th:text="#{scheduleEvent.status.active}">표시 중</span>
@@ -66,8 +71,6 @@
                         th:attr="aria-label=${#messages.msg('scheduleEvent.detail.hide') + ' · ' + event.title}"
                         th:text="#{scheduleEvent.detail.hide}">특별 일정 삭제</button>
             </form>
-            <a class="button secondary" th:href="@{/admin/schedule(date=${event.eventDate})}"
-               th:text="#{scheduleEvent.backToCalendar}">일정 관리로 돌아가기</a>
         </div>
     </section>
 </main>

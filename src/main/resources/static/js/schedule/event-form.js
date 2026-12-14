@@ -216,38 +216,4 @@
         eventDate.addEventListener('change', clearStaleClosureConfirmation);
         clearStaleClosureConfirmation();
     }
-
-    document.querySelectorAll('[data-event-target-selector]').forEach((selector) => {
-        const checkboxes = Array.from(
-            selector.querySelectorAll('[data-target-checkbox]')
-        );
-        const selectedCount = selector.querySelector('[data-selected-target-count]');
-        const selectAll = selector.querySelector('[data-select-all-targets]');
-        const clearAll = selector.querySelector('[data-clear-targets]');
-
-        const updateSelectedCount = () => {
-            if (!selectedCount) {
-                return;
-            }
-            selectedCount.textContent = checkboxes.filter((checkbox) => checkbox.checked).length;
-        };
-
-        checkboxes.forEach((checkbox) => checkbox.addEventListener(
-            'change',
-            updateSelectedCount
-        ));
-        selectAll?.addEventListener('click', () => {
-            checkboxes.forEach((checkbox) => {
-                checkbox.checked = true;
-            });
-            updateSelectedCount();
-        });
-        clearAll?.addEventListener('click', () => {
-            checkboxes.forEach((checkbox) => {
-                checkbox.checked = false;
-            });
-            updateSelectedCount();
-        });
-        updateSelectedCount();
-    });
 })();

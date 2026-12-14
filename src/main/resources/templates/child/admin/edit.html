@@ -11,7 +11,12 @@
 <main class="page-shell">
     <section class="child-admin-content child-edit-page-content">
         <div class="admin-page-heading child-page-heading">
-            <h1 th:text="#{child.management.edit.heading}">학생 정보 수정</h1>
+            <div class="admin-title">
+                <a class="page-back" th:href="@{/admin/children/{childId}(childId=${child.id})}">
+                    <span class="visually-hidden" th:text="#{child.management.detail.title}"></span>
+                </a>
+                <h1 th:text="#{child.management.edit.heading}">학생 정보 수정</h1>
+            </div>
         </div>
 
         <div class="child-edit-layout">
@@ -75,9 +80,6 @@
                 <div class="admin-form-actions child-edit-actions">
                     <button class="button primary" type="submit"
                             th:text="#{child.management.edit.submit}">변경사항 저장</button>
-                    <a class="button secondary"
-                       th:href="@{/admin/children/{childId}(childId=${child.id})}"
-                       th:text="#{child.management.edit.cancel}">수정 취소</a>
                 </div>
                 <p id="child-edit-submit-status" class="submit-status" role="status"
                    aria-live="polite" aria-atomic="true" data-submit-status

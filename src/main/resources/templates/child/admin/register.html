@@ -12,7 +12,12 @@
 <main class="page-shell">
     <section class="child-registration-page-content">
         <div class="admin-page-heading child-registration-heading">
-            <h1 th:text="#{child.register.heading}">학생 등록</h1>
+            <div class="admin-title">
+                <a class="page-back" th:href="@{/admin/children}">
+                    <span class="visually-hidden" th:text="#{navigation.studentList}"></span>
+                </a>
+                <h1 th:text="#{child.register.heading}">학생 등록</h1>
+            </div>
         </div>
 
         <form id="childRegistrationForm" class="child-registration-form" th:action="@{/admin/children}" method="post"
@@ -169,8 +174,6 @@
 
             <div class="admin-form-actions child-registration-actions">
                 <button class="button primary" type="submit" th:text="#{child.register.submit}">학생 등록</button>
-                <a class="button secondary" th:href="@{/admin/children}"
-                   th:text="#{common.cancel}">취소</a>
             </div>
 
             <p id="child-registration-submit-status" class="field-help submit-status" role="status"

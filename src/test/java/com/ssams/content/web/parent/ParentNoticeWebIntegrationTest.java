@@ -376,7 +376,7 @@ class ParentNoticeWebIntegrationTest {
                         "class=\"selector-label\""
                 );
         assertThat(currentDetail.getResponse().getContentAsString())
-                .contains("notice-reader-back", "&lt;script&gt;alert(1)&lt;/script&gt;")
+                .contains("page-back", "&lt;script&gt;alert(1)&lt;/script&gt;")
                 .doesNotContain(
                         "class=\"child-selector",
                         "aria-label=\"자녀 선택\"",

@@ -140,7 +140,7 @@ class AdminScheduleWebIntegrationTest {
                         "class=\"app-layout admin-app-page admin-schedule-page schedule-calendar-page\""
                 )))
                 .andExpect(content().string(containsString(
-                        "class=\"card admin-calendar-card schedule-calendar-card\""
+                        "class=\"app-panel parent-calendar\""
                 )))
                 .andExpect(content().string(containsString("수업 관리")))
                 .andExpect(content().string(containsString(
@@ -163,15 +163,15 @@ class AdminScheduleWebIntegrationTest {
                         "href=\"/admin/schedule?date=2026-10-01\""
                 )))
                 .andExpect(content().string(containsString(
-                        "admin-calendar-month-navigation schedule-calendar-month-navigation"
+                        "parent-calendar-month-navigation schedule-calendar-month-navigation"
                 )))
                 .andExpect(content().string(containsString(
-                        "admin-calendar-month-button schedule-calendar-month-button"
+                        "parent-calendar-month-button schedule-calendar-month-button"
                 )))
                 .andExpect(content().string(stringContainsInOrder(
-                        "class=\"admin-calendar-filter\"",
-                        "class=\"admin-calendar-focus-date\"",
-                        "href=\"/admin/schedule?date=2026-09-10\""
+                        "class=\"button secondary compact-button parent-calendar-today-button\"",
+                        "class=\"parent-calendar-legend admin-calendar-filter\"",
+                        "id=\"agenda-heading\""
                 )))
                 .andExpect(content().string(containsString(
                         "href=\"/admin/schedule?date=2026-09-10\""
@@ -181,36 +181,34 @@ class AdminScheduleWebIntegrationTest {
                         "data-calendar-day-url=\"/admin/schedule?date=2026-09-10\""
                 )))
                 .andExpect(content().string(containsString(
-                        "admin-calendar-grid schedule-calendar-grid"
+                        "parent-calendar-grid schedule-calendar-grid"
                 )))
                 .andExpect(content().string(containsString(
-                        "admin-calendar-weekdays schedule-calendar-weekdays"
+                        "parent-calendar-weekdays schedule-calendar-weekdays"
                 )))
                 .andExpect(content().string(containsString(
-                        "admin-calendar-week schedule-calendar-week"
+                        "parent-calendar-week schedule-calendar-week"
                 )))
                 .andExpect(content().string(containsString(
-                        "admin-calendar-day schedule-calendar-day"
+                        "parent-calendar-day schedule-calendar-day"
                 )))
                 .andExpect(content().string(containsString(
-                        "admin-calendar-day-header schedule-calendar-day-header"
+                        "parent-calendar-day-header schedule-calendar-day-header"
                 )))
                 .andExpect(content().string(containsString(
-                        "class=\"admin-calendar-day-number schedule-calendar-day-number\""
+                        "class=\"parent-calendar-day-number schedule-calendar-day-number\""
                 )))
                 .andExpect(content().string(containsString(
                         "data-calendar-closure-manage-url=\"/admin/schedule/closures?date=2026-09-10\""
                 )))
-                .andExpect(content().string(containsString("class=\"admin-calendar-mobile-preview\"")))
+                .andExpect(content().string(containsString("class=\"parent-calendar-marks\"")))
                 .andExpect(content().string(containsString("data-calendar-preview-kind=\"LESSON\"")))
                 .andExpect(content().string(containsString("data-calendar-preview-kind=\"EVENT\"")))
                 .andExpect(content().string(containsString("data-calendar-preview-kind=\"CLOSURE\"")))
-                .andExpect(content().string(containsString("data-calendar-preview-overflow")))
-                .andExpect(content().string(containsString("data-calendar-day-dialog")))
-                .andExpect(content().string(containsString("aria-labelledby=\"calendar-dialog-title\"")))
-                .andExpect(content().string(containsString("data-calendar-dialog-close")))
-                .andExpect(content().string(containsString("class=\"admin-calendar-mobile-fallback\"")))
-                .andExpect(content().string(containsString("aria-label=\"2026년 9월 10일 목요일 일정 목록\"")))
+                .andExpect(content().string(not(containsString("data-calendar-preview-overflow"))))
+                .andExpect(content().string(not(containsString("<dialog"))))
+                .andExpect(content().string(containsString("class=\"app-panel parent-schedule-agenda admin-calendar-agenda\"")))
+                .andExpect(content().string(containsString("9월 10일 목요일</h2>")))
                 .andExpect(content().string(containsString("시간 변경")))
                 .andExpect(content().string(containsString("휴강")))
                 .andExpect(content().string(containsString("휴관 제외")))
@@ -272,63 +270,20 @@ class AdminScheduleWebIntegrationTest {
     @Test
     @DisplayName("관리자 달력은 학부모 달력과 같은 격자와 모바일 날짜 표시 크기를 사용한다")
     void calendarStylesShareParentVisualContract() throws Exception {
-        // given: 공통 달력 골격, 관리자 달력 상호작용, 관리 화면 규칙을 나눠 담은 CSS 리소스
-        String css = new ClassPathResource("static/css/schedule-calendar.css")
-                .getContentAsString(StandardCharsets.UTF_8);
-        String adminCss = new ClassPathResource("static/css/admin-schedule.css")
-                .getContentAsString(StandardCharsets.UTF_8);
+        // given: 관리자와 학부모가 함께 사용하는 달력 스타일
+        var shared = new ClassPathResource("static/css/schedule-calendar.css");
+        var layout = new ClassPathResource("static/css/parent-schedule.css");
 
-        // when: 관리자 전용 모바일 규칙과 파일 끝의 공통 모바일·390px 계약을 구분해 확인
-        int sharedMobileStart = css.lastIndexOf("@media (max-width: 767px)");
-        String adminMobile = css.substring(
-                css.indexOf("@media (max-width: 767px)"),
-                sharedMobileStart
-        );
-        String sharedMobile = css.substring(sharedMobileStart);
-        String narrow = css.substring(css.lastIndexOf("@media (max-width: 390px)"));
+        // when: 날짜 격자와 화면 크기별 배치 규칙을 읽음
+        String grid = shared.getContentAsString(StandardCharsets.UTF_8);
+        String calendar = layout.getContentAsString(StandardCharsets.UTF_8);
 
-        // then: 공통 CSS가 달력 골격을 소유하고 관리자는 버튼 우선순위·미리보기 공간과 관리 화면만 보완함
-        assertThat(css).contains(
-                ".schedule-calendar-card {\n    width: min(100%, 1180px);",
-                ".admin-app-page.admin-schedule-page .schedule-calendar-month-button {",
-                ".schedule-calendar-grid {\n    min-width: 0;\n    overflow: hidden;",
-                ".schedule-calendar-day {\n    min-width: 0;\n    min-height: 142px;",
-                ".schedule-calendar-day-number {\n    width: 36px;\n"
-                        + "    min-width: 36px;\n    height: 36px;\n    min-height: 36px;",
-                ".schedule-calendar-day.is-focused .schedule-calendar-day-number",
-                ".admin-calendar-day {\n    padding: 6px;",
-                ".admin-calendar-day-link:focus-visible {\n    outline: 3px solid var(--focus-ring-color);\n"
-                        + "    outline-offset: -3px;"
-        );
-        assertThat(adminMobile).contains(
-                ".schedule-calendar-day.admin-calendar-day {\n        min-height: 88px;",
-                ".admin-calendar-day-link {\n        width: 44px;\n"
-                        + "        min-width: 44px;\n        min-height: 44px;"
-        );
-        assertThat(sharedMobile).contains(
-                ".schedule-calendar-day {\n        min-height: 80px;",
-                ".schedule-calendar-day-number {\n        width: 34px;\n"
-                        + "        min-width: 34px;\n        height: 34px;\n        min-height: 34px;"
-        );
-        assertThat(narrow).contains(
-                ".schedule-calendar-day {\n        min-height: 76px;",
-                ".schedule-calendar-day.admin-calendar-day {\n        min-height: 84px;"
-        );
-        assertThat(adminCss).contains(
-                ".admin-schedule-page .compact-schedule-facts {",
-                ".admin-schedule-page .calendar-occurrence-actions {",
-                ".admin-schedule-page .calendar-time-change-form {",
-                ".admin-schedule-page .calendar-closure-create-form {",
-                ".admin-schedule-page .calendar-closure-list {"
-        );
-        assertThat(css).doesNotContain(
-                ".calendar-management-card {",
-                ".compact-schedule-facts {",
-                ".calendar-occurrence-actions {",
-                ".calendar-time-change-form {",
-                ".calendar-closure-create-form {",
-                ".calendar-closure-list {"
-        );
+        // then: 7열 달력과 포커스 표시를 유지하고 PC에서는 달력과 선택일 목록을 나란히 배치
+        assertThat(grid).contains("grid-template-columns: repeat(7, minmax(0, 1fr))",
+                ".schedule-calendar-day.is-focused .schedule-calendar-day-number");
+        assertThat(calendar).contains(".parent-calendar-day-link:focus-visible",
+                "min-height: clamp(46px, 7svh, 60px)",
+                "grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr)");
     }
 
     private static CalendarMonth emptyMonth(LocalDate focusDate) {

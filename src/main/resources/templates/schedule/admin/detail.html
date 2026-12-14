@@ -12,7 +12,12 @@
     <section class="card schedule-card schedule-page-content">
         <div class="admin-page-heading">
             <div>
-                <h1 th:text="#{schedule.detail.heading}">수업 상세</h1>
+                <div class="admin-title">
+                    <a class="page-back" th:href="${scheduleLessonReturnTo}">
+                        <span class="visually-hidden" th:text="${scheduleLessonReturnsToCalendar} ? #{navigation.lessonManagement} : #{schedule.list.heading}"></span>
+                    </a>
+                    <h1 th:text="#{schedule.detail.heading}">수업 상세</h1>
+                </div>
                 <p class="schedule-rule-title">
                     <span th:each="weekday, state : ${lesson.weekdays}">
                         <span th:text="#{schedule.weekday.__${weekday}__}">월</span><span
@@ -187,8 +192,6 @@
             <a class="button danger" th:if="${lesson.lifecycle.name() == 'ACTIVE'}"
                th:href="@{/admin/schedule/lessons/{id}/end(id=${lesson.id})}"
                th:text="#{schedule.detail.end}">수업 종료</a>
-            <a class="button secondary" th:href="${scheduleLessonReturnTo}"
-               th:text="${scheduleLessonReturnsToCalendar} ? #{schedule.backToCalendar} : #{schedule.backToList}">수업 관리로 돌아가기</a>
         </div>
     </section>
 </main>

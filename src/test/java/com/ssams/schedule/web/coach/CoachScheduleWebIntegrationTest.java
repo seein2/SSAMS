@@ -110,7 +110,7 @@ class CoachScheduleWebIntegrationTest {
                         "전체 시설 점검", "17:30", "18:00", "시간 변경", "휴강", "휴관 제외",
                         "href=\"" + attendancePath(firstLesson, DATE) + "\"",
                         "href=\"" + attendancePath(secondLesson, DATE) + "\"",
-                        "data-calendar-day-dialog", "data-calendar-filter=\"LESSON\"")
+                        "admin-calendar-agenda", "data-calendar-filter=\"LESSON\"")
                 .doesNotContain("/admin/schedule", "수업 관리", "휴관일 관리", "특별 일정 관리",
                         "data-calendar-closure-manage-url", "href=\"\"",
                         "href=\"" + attendancePath(secondLesson, DATE.plusWeeks(1)) + "\"",

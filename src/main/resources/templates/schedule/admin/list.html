@@ -10,7 +10,10 @@
 <main class="page-shell">
     <section class="card schedule-card schedule-page-content">
         <div class="admin-page-heading">
-            <div>
+            <div class="admin-title">
+                <a class="page-back" th:href="@{/admin/schedule}">
+                    <span class="visually-hidden" th:text="#{navigation.lessonManagement}"></span>
+                </a>
                 <h1 th:text="#{schedule.list.heading}">수업 관리</h1>
             </div>
             <a class="button primary schedule-add-button" th:href="@{/admin/schedule/lessons/new}"
@@ -34,6 +37,7 @@
                             </span>
                             <span th:text="${' ' + #temporals.format(lesson.startTime, 'HH:mm')}"> 17:00</span>
                         </span>
+                        <span class="dashboard-card-detail" aria-hidden="true"><span th:text="#{parent.dashboard.detail}">상세</span> ›</span>
                         <span class="schedule-list-meta">
                             <span th:text="#{schedule.field.startDate}">수업 시작일</span>
                             <span aria-hidden="true">:</span>
@@ -47,10 +51,6 @@
             </li>
         </ul>
 
-        <div class="admin-page-actions schedule-page-actions">
-            <a class="button secondary" th:href="@{/admin/schedule}"
-               th:text="#{schedule.backToCalendar}">일정 관리로 돌아가기</a>
-        </div>
     </section>
 </main>
 </body>

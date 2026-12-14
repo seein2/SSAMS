@@ -13,7 +13,12 @@
         <div class="attendance-register-card">
             <header class="attendance-register-header">
                 <div>
-                    <h1 th:text="#{attendance.page.heading}">출석부</h1>
+                    <div class="admin-title">
+                        <a class="page-back" th:href="@{/}">
+                            <span class="visually-hidden" th:text="#{navigation.admin}"></span>
+                        </a>
+                        <h1 th:text="#{attendance.page.heading}">출석부</h1>
+                    </div>
                     <p class="attendance-register-date">
                         <time th:datetime="${attendanceDate}"
                               th:text="${#temporals.format(attendanceDate, 'EEEE')}">
@@ -158,10 +163,6 @@
                             th:text="#{attendance.save}">저장</button>
                 </div>
             </form>
-        </div>
-        <div class="admin-page-actions">
-            <a class="button secondary" th:href="@{/}"
-               th:text="#{attendance.page.backHome}">홈으로 돌아가기</a>
         </div>
     </section>
 </main>

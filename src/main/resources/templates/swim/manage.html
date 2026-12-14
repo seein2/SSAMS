@@ -12,10 +12,7 @@
 <main class="page-shell">
     <section class="swim-content">
         <nav th:replace="~{swim/navigation :: areas('records')}"></nav>
-        <header class="admin-page-heading swim-page-heading">
-            <h1 th:text="#{swim.manage.title}">기록 관리</h1>
-            <a class="button secondary" th:href="@{/records/main/history}" th:text="#{swim.history.link}">전체 기록 이력</a>
-        </header>
+        <h1 class="visually-hidden" th:text="#{swim.manage.title}">기록 관리</h1>
         <th:block th:replace="~{fragments/admin-feedback :: messages(${recordSuccess}, null)}"></th:block>
 
         <form class="swim-filters swim-panel" th:action="@{/records/main}" method="get" data-record-filters>
@@ -39,11 +36,14 @@
         <section class="swim-panel" aria-labelledby="swim-roster-heading">
             <header class="swim-section-heading">
                 <h2 id="swim-roster-heading" th:text="#{swim.roster.heading}">기록 입력</h2>
+                <a class="dashboard-card-detail" th:href="@{/records/main/history}">
+                    <span th:text="#{swim.history.link}">전체 기록 이력</span> <span aria-hidden="true">›</span>
+                </a>
             </header>
             <div class="swim-student-search" data-record-student-search hidden>
-                <label for="recordStudentSearch" th:text="#{swim.roster.search.label}">학생 이름 검색</label>
+                <label class="visually-hidden" for="recordStudentSearch" th:text="#{swim.roster.search.label}">학생 이름 검색</label>
                 <input id="recordStudentSearch" type="search" maxlength="100" autocomplete="off"
-                       aria-describedby="recordStudentSearchCount">
+                       th:placeholder="#{swim.roster.search.label}" aria-describedby="recordStudentSearchCount">
                 <p id="recordStudentSearchCount" class="field-help" role="status" aria-live="polite"
                    data-record-student-count
                    th:attr="data-count-message=#{swim.roster.search.count},data-empty-message=#{swim.roster.search.empty}"></p>
@@ -119,8 +119,11 @@
                         <p class="swim-row-feedback" role="status" aria-live="polite" hidden data-record-feedback></p>
                     </fieldset>
                 </div>
-                <button class="button primary swim-save-button" type="submit" data-record-submit
-                        th:unless="${#lists.isEmpty(recordBatchForm.entries)}" th:text="#{swim.save}">저장</button>
+                <div class="swim-save-bar" th:unless="${#lists.isEmpty(recordBatchForm.entries)}">
+                    <span role="status" th:attr="data-changed-count=#{swim.changedCount}"></span>
+                    <button class="button primary swim-save-button" type="submit" data-record-submit
+                            th:text="#{swim.save}">저장</button>
+                </div>
             </form>
         </section>
     </section>

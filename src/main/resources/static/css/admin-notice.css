@@ -17,54 +17,21 @@
     margin-top: var(--space-section);
 }
 
-.admin-notice-page .notice-admin-list {
-    display: grid;
-    gap: 0;
-    margin: var(--space-section) 0 0;
-    padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--admin-border);
-    border-radius: var(--radius-panel);
-    background: var(--admin-surface);
-    list-style: none;
+.admin-notice-page .notice-reading {
+    max-width: 820px;
 }
 
-.admin-notice-page .notice-admin-list > li + li {
-    border-top: 1px solid var(--admin-border);
+.notice-reading .admin-page-heading {
+    margin-bottom: 12px;
 }
 
-.admin-notice-page .notice-admin-row {
-    min-width: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: stretch;
+.notice-reading .notice-reader-link h2 {
+    font-weight: 700;
 }
 
-.admin-notice-page .notice-admin-row:hover {
-    background: var(--admin-primary-soft);
-}
-
-.admin-notice-page .notice-admin-link {
-    min-width: 0;
-    display: grid;
-    align-content: center;
-    gap: 6px;
-    padding: 14px 16px;
-    color: inherit;
-    text-decoration: none;
-}
-
-.admin-notice-page .notice-admin-link:focus-visible {
-    outline: 3px solid var(--focus-ring-color);
-    outline-offset: -3px;
-}
-
-.admin-notice-page .notice-admin-title {
-    overflow: hidden;
-    color: var(--admin-text);
-    font-size: var(--font-size-body);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.notice-admin-meta > * + *::before {
+    content: "·";
+    margin-right: 7px;
 }
 
 .admin-notice-page .notice-admin-meta {
@@ -239,15 +206,6 @@
     color: var(--admin-muted);
 }
 
-.admin-notice-page .notice-target-actions {
-    display: flex;
-    gap: 8px;
-}
-
-.admin-notice-page .notice-target-actions .button {
-    color: var(--admin-primary-strong);
-}
-
 .admin-notice-page .notice-target-list {
     overflow: hidden;
     border: 1px solid var(--admin-border);
@@ -326,46 +284,46 @@
 }
 
 .admin-notice-page .notice-detail-heading h1 {
+    font-size: 1.25rem;
+    line-height: 1.45;
+    word-break: keep-all;
     margin: 0;
     overflow-wrap: anywhere;
 }
 
-.admin-notice-page .notice-facts {
-    display: grid;
-    margin: var(--space-section) 0 0;
-    padding: 0 20px;
-    overflow: hidden;
-    border: 1px solid var(--admin-border);
-    border-radius: var(--radius-panel);
-    background: var(--admin-surface);
+.notice-facts, .notice-facts > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    color: var(--admin-muted);
+    font-size: var(--font-size-label);
 }
 
-.admin-notice-page .notice-facts > div {
-    display: grid;
-    grid-template-columns: minmax(130px, 0.3fr) minmax(0, 1fr);
-    gap: 16px;
-    padding: 14px 0;
+.notice-facts {
+    padding-bottom: 18px;
     border-bottom: 1px solid var(--admin-border);
 }
 
-.admin-notice-page .notice-facts > div:last-child {
-    border-bottom: 0;
-}
-
-.admin-notice-page .notice-facts dt {
-    color: var(--admin-muted);
-    font-size: var(--font-size-caption);
-    font-weight: 600;
-}
-
-.admin-notice-page .notice-facts dd {
+.notice-facts dd {
     margin: 0;
-    font-weight: 600;
 }
 
-.admin-notice-page .notice-detail-content,
+.notice-detail-actions svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
 .admin-notice-page .notice-targets-section {
     margin-top: var(--space-section);
+}
+
+.admin-notice-page .notice-detail-card,
+.admin-notice-page .notice-targets-section {
     padding: 22px;
     border: 1px solid var(--admin-border);
     border-radius: var(--radius-panel);
@@ -402,14 +360,6 @@
         width: 100%;
     }
 
-    .admin-notice-page .notice-admin-list {
-        margin-top: 18px;
-    }
-
-    .admin-notice-page .notice-admin-link {
-        padding: 12px;
-    }
-
     .admin-notice-page .notice-form {
         gap: 16px;
         margin-top: 18px;
@@ -438,15 +388,7 @@
         flex-direction: column;
     }
 
-    .admin-notice-page .notice-target-actions .button {
-        flex: 1;
-    }
-
-    .admin-notice-page .notice-facts {
-        padding-inline: 16px;
-    }
-
-    .admin-notice-page .notice-detail-content,
+    .admin-notice-page .notice-detail-card,
     .admin-notice-page .notice-targets-section {
         padding: 18px 16px;
     }
@@ -455,10 +397,5 @@
 @media (max-width: 480px) {
     .admin-notice-page .notice-form {
         padding-inline: 12px;
-    }
-
-    .admin-notice-page .notice-facts > div {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 6px;
     }
 }

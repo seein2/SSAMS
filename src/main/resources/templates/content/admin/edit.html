@@ -12,7 +12,12 @@
 <main class="page-shell">
     <section class="card form-card notice-form-card notice-page-content">
         <div class="admin-page-heading">
-            <h1 th:text="#{notice.edit.heading}">공지 수정</h1>
+            <div class="admin-title">
+                <a class="page-back" th:href="@{/admin/notices/{id}(id=${notice.id})}">
+                    <span class="visually-hidden" th:text="#{notice.detail.title}"></span>
+                </a>
+                <h1 th:text="#{notice.edit.heading}">공지 수정</h1>
+            </div>
         </div>
         <noscript>
             <p class="alert warning" th:text="#{notice.javascriptRequired}">공개 범위를 변경하려면 JavaScript를 활성화해 주세요.</p>
@@ -31,8 +36,6 @@
 
             <div class="admin-form-actions notice-form-actions">
                 <button class="button primary" type="submit" th:text="#{notice.edit.submit}">변경 저장</button>
-                <a class="button secondary" th:href="@{/admin/notices/{id}(id=${notice.id})}"
-                   th:text="#{common.cancel}">취소</a>
             </div>
         </form>
         <p id="notice-edit-status" class="field-help submit-status" role="status"

@@ -166,7 +166,7 @@ class AdminChildManagementWebIntegrationTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andReturn();
 
-        // then: 이름·상태·수영 단계·대표 학부모가 보이고 연락처·수업은 숨겨지며 INACTIVE 행이 구분됨
+        // then: 이름·상태·대표 학부모가 보이고 수영 단계·연락처·수업은 숨겨지며 INACTIVE 행이 구분됨
         String html = result.getResponse().getContentAsString();
         assertThat(html)
                 .contains(
@@ -174,8 +174,8 @@ class AdminChildManagementWebIntegrationTest {
                         "나래",
                         "활성",
                         "비활성",
-                        "BLUE",
-                        "RED",
+                        "child-search.js",
+                        "dashboard-card-detail",
                         "활성 학생 학부모",
                         "비활성 학생 학부모",
                         "대표 학부모",
@@ -185,6 +185,7 @@ class AdminChildManagementWebIntegrationTest {
                         "child-management-item--inactive"
                 )
                 .doesNotContain(
+                        "swim-level-indicator",
                         "010-1111-1111",
                         "010-2222-2222",
                         "active-list@example.test",
@@ -207,7 +208,7 @@ class AdminChildManagementWebIntegrationTest {
     }
 
     @Test
-    @DisplayName("학생 목록은 이름·상태·검색 버튼만 한 검색 폼에 표시한다")
+    @DisplayName("학생 목록은 검색어와 선택한 상태를 실시간 검색 폼에 표시한다")
     void listRendersNameStatusAndSubmitInOneSearchForm() throws Exception {
         // given: 검색 폼과 학생 목록을 표시할 등록 학생
         saveManagedChild(
@@ -226,7 +227,7 @@ class AdminChildManagementWebIntegrationTest {
                 .andExpect(view().name("child/admin/list"))
                 .andReturn();
 
-        // then: 이름·상태를 GET으로 전송하는 폼과 검색 버튼만 표시되고 초기화는 없음
+        // then: 기존 검색 주소의 이름과 선택 상태를 유지하고 상태 선택지를 모두 표시
         assertThat(result.getResponse().getContentAsString())
                 .contains(
                         "action=\"/admin/children\"",
@@ -238,9 +239,10 @@ class AdminChildManagementWebIntegrationTest {
                         "value=\"검색\"",
                         "value=\"ACTIVE\"",
                         "value=\"INACTIVE\"",
-                        "selected=\"selected\"",
-                        "value=\"\">상태</option>",
-                        "class=\"button secondary\" type=\"submit\">검색</button>"
+                        "checked=\"checked\"",
+                        "type=\"radio\"",
+                        ">전체</span>",
+                        "data-filtered=\"true\""
                 )
                 .doesNotContain("초기화", "Clear filters");
     }
@@ -419,6 +421,7 @@ class AdminChildManagementWebIntegrationTest {
                         "action=\"/admin/children/" + child.getId()
                                 + "/lesson-participations\"",
                         "value=\"" + candidateLesson.getId() + "\"",
+                        "id=\"lessons\"",
                         "id=\"child-active-lessons-heading\"",
                         "수강 중",
                         "16:10",
@@ -432,6 +435,8 @@ class AdminChildManagementWebIntegrationTest {
                         "data-submit-once"
                 )
                 .doesNotContain(
+                        "href=\"#child-parent-heading\"",
+                        "href=\"#lessons\"",
                         "id=\"child-planned-lessons-heading\"",
                         "id=\"child-ended-lessons-heading\"",
                         "참여 예정",
@@ -664,7 +669,8 @@ class AdminChildManagementWebIntegrationTest {
         // then: 해당 학생의 선택 조건과 기간에 해당하는 두 기록을 그래프에 표시함
         var graph = (SwimRecordGraph) result.getModelAndView().getModel().get("recordGraph");
         assertThat(graph.points()).extracting(SwimRecordGraph.Point::time).containsExactly("1:05.00", "1:04.00");
-        assertThat(result.getResponse().getContentAsString()).contains("child-record-graph-title", "<polyline");
+        assertThat(result.getResponse().getContentAsString())
+                .contains("data-record-filters-auto-submit", "record-filters.js", "child-record-graph-title", "<polyline");
     }
 
     @Test

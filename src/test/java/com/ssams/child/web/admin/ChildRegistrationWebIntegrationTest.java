@@ -287,7 +287,7 @@ class ChildRegistrationWebIntegrationTest {
                 .andExpect(view().name("child/admin/register"))
                 .andReturn();
 
-        // then: 안내문 없이 공통 등록 레이아웃과 등록·취소 순서의 동작을 표시
+        // then: 제목 옆에서 목록으로 돌아갈 수 있고 하단에는 등록 버튼만 표시
         String html = result.getResponse().getContentAsString();
         assertThat(html)
                 .contains(
@@ -296,7 +296,6 @@ class ChildRegistrationWebIntegrationTest {
                         "child-registration-grid",
                         "child-registration-actions",
                         "href=\"/admin/children\"",
-                        "취소",
                         "학생 등록"
                 )
                 .doesNotContain(
@@ -307,9 +306,11 @@ class ChildRegistrationWebIntegrationTest {
                         "로그인 ID와 비밀번호는 받지 않습니다."
                 );
         assertThat(html).containsSubsequence(
-                "class=\"button primary\" type=\"submit\">학생 등록</button>",
-                "class=\"button secondary\" href=\"/admin/children\">취소</a>"
-        );
+                "class=\"admin-title\"",
+                "class=\"page-back\" href=\"/admin/children\"",
+                "<h1>학생 등록</h1>",
+                "class=\"button primary\" type=\"submit\">학생 등록</button>"
+        ).doesNotContain(">취소</a>");
     }
 
     @Test

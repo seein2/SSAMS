@@ -3,14 +3,15 @@
 <head>
     <th:block th:replace="~{fragments/admin-assets :: base}"></th:block>
     <title th:text="#{notice.list.title}">공지 관리</title>
+    <link rel="stylesheet" th:href="@{/css/notice-reader.css}">
     <link rel="stylesheet" th:href="@{/css/admin-notice.css}">
 </head>
 <body class="app-layout admin-app-page admin-notice-page">
 <div th:replace="~{fragments/app-header :: appHeader(${noticeReturnTo}, false, 'notice-management', null)}"></div>
 <main class="page-shell">
-    <section class="notice-page-content">
+    <section class="notice-page-content notice-reading">
         <div class="admin-page-heading">
-            <h1 th:text="#{notice.list.heading}">공지 관리</h1>
+            <h1 class="visually-hidden" th:text="#{notice.list.heading}">공지 관리</h1>
             <a class="button primary notice-add-button" th:href="@{/admin/notices/new}"
                th:text="#{notice.list.add}">공지 게시</a>
         </div>
@@ -20,20 +21,23 @@
         <p class="empty-state" th:if="${noticePage.empty}"
            th:text="#{notice.list.empty}">게시된 공지가 없습니다.</p>
 
-        <ul class="notice-admin-list" th:unless="${noticePage.empty}">
+        <ul class="app-panel notice-reader-list" th:unless="${noticePage.empty}">
             <li th:each="notice : ${noticePage.content}">
                 <article class="notice-admin-row">
-                    <a class="notice-admin-link" th:href="@{/admin/notices/{id}(id=${notice.id})}">
-                        <strong class="notice-admin-title" th:text="${notice.title}">공지 제목</strong>
+                    <a class="notice-reader-link" th:href="@{/admin/notices/{id}(id=${notice.id})}">
+                        <h2 th:text="${notice.title}">공지 제목</h2>
+                        <span class="dashboard-card-detail" aria-hidden="true"><span th:text="#{parent.dashboard.detail}">상세</span> ›</span>
                         <span class="notice-admin-meta">
                             <time th:datetime="${notice.createdAt}"
-                                  th:text="${#temporals.format(notice.createdAt, #messages.msg('notice.dateTimePattern'), 'Asia/Seoul')}">2026-09-04 10:00</time>
-                            <span class="status-pill" th:text="#{notice.audience.__${notice.audience}__}">전체 학생</span>
+                                  th:text="${#temporals.format(notice.createdAt, #messages.msg('parentRecord.datePattern'), 'Asia/Seoul')}">2026-09-04 10:00</time>
+                            <span th:text="#{notice.audience.__${notice.audience}__}">전체 학생</span>
                             <span th:if="${notice.audience.name() == 'SELECTED_CHILDREN'}"
                                   th:text="#{notice.targetCount(${notice.targetCount})}">3명</span>
                             <span th:if="${notice.imageCount > 0}"
                                   th:text="#{notice.images.count(${notice.imageCount})}">사진 2장</span>
                         </span>
+                        <span class="notice-reader-preview" th:if="${!#strings.isEmpty(notice.body)}"
+                              th:text="${#strings.abbreviate(notice.body, 160)}">본문</span>
                     </a>
                 </article>
             </li>

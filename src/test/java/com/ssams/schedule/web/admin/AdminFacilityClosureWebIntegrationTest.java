@@ -219,8 +219,8 @@ class AdminFacilityClosureWebIntegrationTest {
                 .andExpect(content().string(not(containsString("대한민국 공휴일 동기화"))))
                 .andExpect(content().string(not(containsString("/holidays/sync"))))
                 .andExpect(content().string(stringContainsInOrder(
-                        "class=\"calendar-closure-list\"",
-                        "data-closure-back-link"
+                        "data-closure-back-link",
+                        "class=\"calendar-closure-list\""
                 )));
         verify(closureService).findActiveBetween(
                 LocalDate.of(2026, 9, 1),
