@@ -303,6 +303,24 @@ class PasswordWebIntegrationTest {
     }
 
     @Test
+    @DisplayName("존재하지 않는 학생을 지정하면 학부모 비밀번호를 초기화하지 않는다")
+    void resetRejectsMissingChildWithoutIssuingPassword() throws Exception {
+        // given: 활성 학부모와 존재하지 않는 학생 번호를 가진 관리자 요청
+        AppUser admin = account(UserRole.ADMIN);
+        AppUser parent = account(UserRole.PARENT);
+        String hash = parent.getPasswordHash();
+
+        // when: 유효한 관리자 인증과 CSRF 토큰으로 초기화 요청
+        var result = mvc.perform(post(resetPath(parent)).with(user(SsamsPrincipal.from(admin))).with(csrf())
+                .param("returnChildId", Long.toString(Long.MAX_VALUE)));
+
+        // then: 요청을 거부하고 임시 비밀번호를 발급하거나 기존 비밀번호를 변경하지 않는다
+        result.andExpect(status().isForbidden());
+        assertThat(result.andReturn().getFlashMap().containsKey("resetPassword")).isFalse();
+        assertThat(parent.getPasswordHash()).isEqualTo(hash);
+    }
+
+    @Test
     @DisplayName("학생의 실제 대표 학부모와 다른 계정으로 초기화를 요청하면 거부한다")
     void resetRejectsMismatchedParent() throws Exception {
         // given: 학생의 학부모와 요청에서 바꿔 넣을 다른 학부모
