@@ -52,6 +52,33 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// 프로젝트 루트의 .env와 개인 사진 경로를 테스트에서 사용하지 않는다.
+	workingDir temporaryDir
+	environment 'SSAMS_OFFICIAL_HOLIDAY_SERVICE_KEY', ''
+	environment 'SSAMS_PUSH_PUBLIC_KEY', ''
+	environment 'SSAMS_PUSH_PRIVATE_KEY', ''
+	environment 'SSAMS_PUSH_SUBJECT', ''
+	doFirst {
+		environment 'SSAMS_NOTICE_IMAGE_DIRECTORY',
+			new File(System.getProperty('java.io.tmpdir'), "ssams-test-${UUID.randomUUID()}").absolutePath
+	}
 	// 컨텍스트마다 MySQL 컨테이너가 남으므로 로컬 전체 테스트의 동시 메모리 사용을 제한한다.
 	systemProperty 'spring.test.context.cache.maxSize', '4'
+}
+
+tasks.register('jsTest', Exec) {
+	group = 'verification'
+	description = 'Node.js 내장 실행기로 브라우저 로직을 검증한다.'
+	// fnm 등의 셸별 Node 경로는 Gradle 데몬 시작 시점과 다를 수 있다.
+	commandLine 'bash', '-c', 'shopt -s failglob; exec node --test src/test/js/*.test.cjs'
+}
+
+tasks.register('backupTest', Exec) {
+	group = 'verification'
+	description = '합성 데이터와 대역으로 백업 절차를 검증한다.'
+	commandLine 'bash', 'deploy/backup/test-backup.sh'
+}
+
+tasks.named('check') {
+	dependsOn 'jsTest', 'backupTest'
 }
