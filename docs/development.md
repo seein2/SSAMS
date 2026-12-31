@@ -48,6 +48,28 @@ node --test src/test/js/theme.test.cjs
 각각 `./gradlew test`, `node --test src/test/js/*.test.cjs`, `bash deploy/backup/test-backup.sh`로도 확인할 수 있다.
 `bootJar`는 배포용 패키징만 수행하므로 전체 검증을 별도로 마친다.
 
+### develop PR 검증
+
+[SSAMS CI](../.github/workflows/ci.yml)는 `develop` 대상 PR을 열거나 다시 열 때, 열린 PR의
+작업 브랜치에 커밋이 반영될 때 실행한다. 같은 PR에서 이전 실행은 취소한다. Push 전용 실행과
+경로별 생략 없이 단일 Job **SSAMS Verify**에서 PR의 임시 병합 결과를 검증한다.
+Ubuntu 24.04, Temurin 21, Node.js 24와 러너의 Docker를 사용한다. MySQL은 기존 Testcontainers가
+준비한다. 운영 키는 사용하지 않는다. 공식 Action을 갱신할 때 릴리스 태그와 전체 커밋 SHA를 함께 대조한다.
+
+- 로컬 재현은 `docker version` 확인 후 `./gradlew build --no-daemon`으로 한다.
+  PR의 Checks에서 실패 단계와 최초 오류를 확인한다. 30분 초과 시 이미지 다운로드와 테스트 시간을
+  구분하고 검사 생략 없이 원인을 해결한다. 로그에 환경 변수·자격 증명·개인정보를 출력하지 않는다.
+- 첫 실행과 같은 PR의 재실행에서 대기·Gradle 준비·빌드 시간과 캐시 적중 여부를 비교한다.
+  Gradle 캐시는 GitHub 표준 캐시를 쓰는 `basic`으로 구성하고 같은 저장소의 PR만 저장한다.
+  PR에서 생성한 캐시는 다른 PR과 공유되지 않는다.
+- **저장소 설정은 별도 적용한다.** 워크플로만으로 병합은 차단되지 않는다. 최근 7일 내 성공한
+  `SSAMS Verify`를 확인한 뒤 `protect-develop` Ruleset의 대상을 `develop`으로 한정한다.
+  PR 필수, 승인 0명, GitHub Actions의 해당 검사 필수, 최신 기준 브랜치 반영 필수, 강제 푸시·삭제 차단,
+  우회 대상 없음으로 활성화한다. 기존 Merge commit 방식을 유지한다.
+- 활성화 후 테스트 PR에서 검사 대기·실패 시 병합 차단과 최신 실행 성공 시 병합 가능 여부를 확인한다.
+  필수 검사 이름은 안정적으로 유지한다. 변경이 필요하면 새 검사를 병행해 성공을 확인하고 승인 후
+  필수 대상을 전환한 다음 이전 검사를 제거한다. 장애 시 같은 이름으로 워크플로를 복구하고 재검증한다.
+
 ### 무엇을 확인할 수 있는가
 
 - [ArchitectureTest](../src/test/java/com/ssams/ArchitectureTest.java)는 JDK의 jdeps로 컴파일된 클래스 간
