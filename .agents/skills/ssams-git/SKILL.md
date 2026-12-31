@@ -24,7 +24,9 @@ description: SSAMS 기능·수정 요청을 구현하기 전 브랜치를 준비
 1. origin의 develop과 작업 브랜치 최신 상태를 조회한다. 기준 브랜치 이동, 알 수 없는 커밋, 다른 PR이나 작업자와의 충돌이 있으면 중단한다. 기존 검토된 커밋은 유지하고 남은 변경만 경로별로 `git add -- <파일>` 한다. 매 단위마다 `git diff --cached --check`와 `git diff --cached`로 범위를 대조한 뒤 커밋한다.
 2. 작업 트리가 깨끗하고 전체 커밋과 diff가 승인 범위와 일치하면 HEAD SHA를 기록한다. `git push -u origin "HEAD:refs/heads/$branch"`로 해당 브랜치만 보낸다. 이미 같은 SHA가 올라가 있다면 재전송하지 않는다.
 3. GitHub에서 같은 저장소의 head 작업 브랜치와 base develop이 일치하는 열린 PR을 찾아 재사용하거나 없으면 생성한다. 한국어 제목·본문에 목적, 변경 요약, 실행한 검증과 남은 위험을 적고 PR 링크를 알린다. 원문 로그·개인정보는 제외한다.
-4. PR이 초안이 아니며 충돌 없이 병합 가능하고 필수 검사·리뷰가 충족됐는지 확인한다. 대기 중이거나 상태를 확인할 수 없으면 병합과 정리를 보류한다. 대상 저장소·base·head와 SHA를 다시 대조하고 GitHub 병합 도구에 `merge_method=merge`, `expected_head_sha=<승인된 HEAD>`를 지정한다. 실패나 응답 유실 시 PR 상태부터 재조회한다.
+4. [develop PR 검증](../../../docs/development.md#develop-pr-검증)에 따라 해당 PR의 최신 승인 HEAD에 연결된 `ci.yml`의 `pull_request` 실행을 확인한다. GitHub Actions의 최신 실행과 `SSAMS Verify` Job이 모두 `completed` 및 `success`여야 한다. PR 번호·head SHA·base를 대조하고 임시 병합 커밋과 작업 HEAD를 혼동하지 않는다. 이전 실행의 성공, 빈 상태 목록, 동일 이름의 외부 검사, 생략·취소·시간 초과는 통과 근거로 쓰지 않는다.
+5. 대기·실행 중이면 실행 링크를 공유하고 간격을 두어 상태를 확인한다. 30분이 지나도 미완료이거나 실행을 식별할 수 없으면 병합·정리를 보류하고 상태를 보고한다. 실패 시 최초 오류와 위치를 확인하고 코드 변경이 필요하면 검토 단계로 돌아간다.
+6. 병합 직전에 최신 CI 성공과 검토 범위가 그대로인지, 초안이 아니며 충돌 없이 병합 가능하고 모든 필수 검사·리뷰가 충족됐는지 다시 확인한다. 대상 저장소·base·head와 SHA를 다시 대조하고 GitHub 병합 도구에 `merge_method=merge`, `expected_head_sha=<승인된 HEAD>`를 지정한다. 실패나 응답 유실 시 PR 상태부터 재조회한다.
 
 ## 병합 확인과 정리
 
