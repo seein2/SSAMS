@@ -213,6 +213,7 @@ class NoticePushServiceTest {
         var source = new ResourceBundleMessageSource();
         source.setBasename("messages");
         source.setDefaultEncoding("UTF-8");
+        source.setFallbackToSystemLocale(false);
         return new NoticePushService(subscriptions, users, children, notices,
                 pushSettings, client, executor, new LocalizedMessages(source), jsonMapper, transactions);
     }
