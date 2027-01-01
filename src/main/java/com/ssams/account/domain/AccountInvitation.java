@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -75,7 +76,9 @@ public class AccountInvitation {
         }
 
         LocalDateTime issuedAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
-        LocalDateTime expiration = Objects.requireNonNull(expiresAt, "expiresAt must not be null");
+        // MySQL DATETIME(6)에 저장할 때 반올림으로 초대 유효 시간이 늘어나지 않게 한다.
+        LocalDateTime expiration = Objects.requireNonNull(expiresAt, "expiresAt must not be null")
+                .truncatedTo(ChronoUnit.MICROS);
         if (!expiration.isAfter(issuedAt)) {
             throw new IllegalArgumentException("초대 만료 시각은 발급 시각보다 이후여야 합니다.");
         }
