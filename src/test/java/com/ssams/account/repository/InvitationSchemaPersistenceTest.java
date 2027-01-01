@@ -74,6 +74,25 @@ class InvitationSchemaPersistenceTest {
     }
 
     @Test
+    void invitationExpiryMatchesStoredMicrosecondsWithoutRoundingUp() {
+        // given: 마이크로초 미만의 값이 있는 만료 시각과 초대 대기 학부모
+        AppUser parent = appUserRepository.save(AppUser.createInvitedParent("테스트 학부모", null, null));
+        LocalDateTime issuedAt = LocalDateTime.of(2026, 8, 25, 0, 0, 0, 123_456_789);
+        LocalDateTime expiresAt = issuedAt.plusHours(72);
+
+        // when: 초대를 저장하고 영속성 컨텍스트를 비운 뒤 DB에서 다시 조회
+        AccountInvitation issued = invitationRepository.saveAndFlush(
+                AccountInvitation.issue(parent, TOKEN_HASH, expiresAt, issuedAt)
+        );
+        entityManager.clear();
+        AccountInvitation stored = invitationRepository.findById(issued.getId()).orElseThrow();
+
+        // then: 만료 시각을 올림하지 않고 발급 결과와 저장값을 마이크로초까지 일치시킴
+        assertThat(issued.getExpiresAt()).isEqualTo(expiresAt.withNano(123_456_000));
+        assertThat(stored.getExpiresAt()).isEqualTo(issued.getExpiresAt());
+    }
+
+    @Test
     void databaseRejectsCredentialsOnInvitedParent() {
         AppUser parent = appUserRepository.saveAndFlush(
                 AppUser.createInvitedParent("테스트 학부모", null, null)
